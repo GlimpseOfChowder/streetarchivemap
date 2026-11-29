@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=20261130q">
+  <link rel="stylesheet" href="styles.css?v=20261130r">
 </head>
 <body>
 
@@ -71,8 +71,10 @@
           <ul id="acct-posts" class="acct-posts"></ul>
           <div class="acct-actions"><button id="acct-profile" class="btn sm">My profile</button><button class="btn sm" data-feedback>💬 Feedback</button><button class="btn sm" data-install hidden>📲 Install app</button><button id="acct-push" class="btn sm" hidden>🔕 Notifications off</button><button id="acct-admin" class="btn sm btn-accent" hidden>Admin panel</button><button id="acct-signout" class="btn sm">Sign out</button></div>
         </div>
-        <div class="site-soc" data-site-soc hidden></div>
-        <p class="menu-foot">Turf data is community-submitted. · <a href="privacy.html">Privacy</a><span data-tip-wrap hidden> · <a href="#" data-tip>☕ Support the developer</a></span></p>
+        <div class="menu-foot">
+          <div class="site-soc" data-site-soc hidden></div>
+          <p>Turf data is community-submitted. · <a href="privacy.html">Privacy</a><span data-tip-wrap hidden> · <a href="#" data-tip>☕ Support the developer</a></span></p>
+        </div>
       </div>
     </div>
 
@@ -452,10 +454,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261130q"></script>
-  <script src="js/backend.js?v=20261130q"></script>
-  <script src="data/crews.js?v=20261130q"></script>
-  <script src="data/events.js?v=20261130q"></script>
+  <script src="js/config.js?v=20261130r"></script>
+  <script src="js/backend.js?v=20261130r"></script>
+  <script src="data/crews.js?v=20261130r"></script>
+  <script src="data/events.js?v=20261130r"></script>
   <div id="tip-panel" class="modal" hidden>
     <div class="modal-card tip-card" role="dialog" aria-modal="true" aria-labelledby="tip-title">
       <button class="modal-x" data-tip-close aria-label="Close">×</button>
@@ -480,7 +482,7 @@
     </div>
   </div>
   <datalist id="ph-areas"></datalist>
-  <script src="data/ph-places.js?v=20261130q"></script>
-  <script src="script.js?v=20261130q"></script>
+  <script src="data/ph-places.js?v=20261130r"></script>
+  <script src="script.js?v=20261130r"></script>
 </body>
 </html>

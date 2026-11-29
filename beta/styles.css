@@ -677,10 +677,11 @@ a.mname { color: var(--text); text-decoration: none; }
 .mem-grp[open] > summary .chev { transform: rotate(90deg); }
 .mem-grp > .member-list { padding: 0 8px 8px; }
 /* the site's own socials */
-.site-soc { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.site-soc { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .site-soc[hidden] { display: none; }
-.site-soc .follow-lbl { font-size: 12px; color: var(--muted); margin-right: 4px; }
-.site-soc .soc { width: 28px; height: 28px; font-size: 10px; }
+.site-soc .follow-lbl { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-right: auto; }
+.site-soc .soc { width: 32px; height: 32px; font-size: 11px; }
+.menu-foot p { margin: 0; }
 
 /* who a meet is for */
 .meet-aud { position: absolute; right: -8px; bottom: -6px; width: 18px; height: 18px; border-radius: 50%; background: #0b0d12; border: 1px solid var(--line);
