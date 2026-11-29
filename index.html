@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=20261130c">
+  <link rel="stylesheet" href="styles.css?v=20261130f">
 </head>
 <body>
 
@@ -71,6 +71,7 @@
           <ul id="acct-posts" class="acct-posts"></ul>
           <div class="acct-actions"><button id="acct-profile" class="btn sm">My profile</button><button class="btn sm" data-feedback>💬 Feedback</button><button class="btn sm" data-install hidden>📲 Install app</button><button id="acct-push" class="btn sm" hidden>🔕 Notifications off</button><button id="acct-admin" class="btn sm btn-accent" hidden>Admin panel</button><button id="acct-signout" class="btn sm">Sign out</button></div>
         </div>
+        <p class="menu-foot">Turf data is community-submitted. · <a href="privacy.html">Privacy</a></p>
       </div>
     </div>
 
@@ -360,6 +361,7 @@
         <label>Mods / build notes <span class="muted">(optional)</span><textarea name="mods" rows="3" maxlength="500" placeholder="Coilovers, 15&quot; TE37s, intake, tune…"></textarea></label>
         <label>Photo <span class="muted">(optional)</span><input id="car-photo" type="file" accept="image/*"></label>
         <div id="car-preview" class="car-preview"></div>
+        <button type="button" class="btn sm" id="car-adjust" hidden>✂️ Adjust photo</button>
         <p id="car-photo-note" class="muted small"></p>
         <div class="modal-actions"><button type="button" class="btn" data-car-close>Cancel</button><button id="car-save" type="submit" class="btn btn-accent">Save</button></div>
       </form>
@@ -415,12 +417,21 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261130c"></script>
-  <script src="js/backend.js?v=20261130c"></script>
-  <script src="data/crews.js?v=20261130c"></script>
-  <script src="data/events.js?v=20261130c"></script>
+  <script src="js/config.js?v=20261130f"></script>
+  <script src="js/backend.js?v=20261130f"></script>
+  <script src="data/crews.js?v=20261130f"></script>
+  <script src="data/events.js?v=20261130f"></script>
+  <div id="crop-panel" class="modal crop-modal" hidden>
+    <div class="modal-card crop-card" role="dialog" aria-modal="true" aria-labelledby="crop-title">
+      <h2 id="crop-title">Adjust photo</h2>
+      <p class="muted small">Drag to move · pinch or use the slider to zoom</p>
+      <div class="crop-stage" id="crop-stage"><img id="crop-img" alt="" draggable="false"></div>
+      <label class="crop-zoom"><span>−</span><input id="crop-zoom" type="range" min="1" max="4" step="0.01" value="1" aria-label="Zoom"><span>+</span></label>
+      <div class="modal-actions"><button type="button" class="btn" data-crop-cancel>Cancel</button><button type="button" class="btn btn-accent" data-crop-ok>Use photo</button></div>
+    </div>
+  </div>
   <datalist id="ph-areas"></datalist>
-  <script src="data/ph-places.js?v=20261130c"></script>
-  <script src="script.js?v=20261130c"></script>
+  <script src="data/ph-places.js?v=20261130f"></script>
+  <script src="script.js?v=20261130f"></script>
 </body>
 </html>

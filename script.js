@@ -1886,10 +1886,91 @@
     if (car) ["year", "make", "model", "nickname", "kind", "mods"].forEach(function (k) { f.elements[k].value = car[k] == null ? "" : car[k]; });
     var prev = $("#car-preview");
     prev.innerHTML = car && car.photo_url ? "<img src='" + esc(car.photo_url) + "' alt=''>" : "";
-    $("#car-photo-note").textContent = car && car.photo_url ? "Pick a new photo to replace it." : "One photo — it's shrunk on your phone before uploading.";
+    $("#car-photo-note").textContent = car && car.photo_url ? "Pick a new photo, or adjust the current one." : "One photo — you'll frame it before it uploads.";
+    $("#car-adjust").hidden = !(car && car.photo_url);
     $("#car-panel").hidden = false;
   }
   function closeCarForm() { $("#car-panel").hidden = true; carEditing = null; carBlob = null; }
+  /* ---------------- photo cropper: pick the part of the photo to show ---------------- */
+  // src: a File from the phone, or the address of a photo already uploaded.
+  // opt: { aspect: width/height, width: output px, round: show a circle guide, maxKB, title }
+  function loadImg(src) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image(), u = typeof src === "string" ? src : URL.createObjectURL(src);
+      if (typeof src === "string") img.crossOrigin = "anonymous";
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error(typeof src === "string" ? "Couldn't open that photo — pick it again from your phone." : "That file doesn't look like a photo (try a JPG or PNG).")); };
+      img.src = u;
+    });
+  }
+  function cropImage(src, opt) {
+    return loadImg(src).then(function (img) {
+      return new Promise(function (resolve, reject) {
+        var panel = $("#crop-panel"), stage = $("#crop-stage"), el = $("#crop-img"), zoom = $("#crop-zoom");
+        var IW = img.naturalWidth, IH = img.naturalHeight, W = 0, H = 0, base = 1, s = 1, x = 0, y = 0, pts = {};
+        stage.style.setProperty("--ar", opt.aspect); stage.classList.toggle("crop-round", !!opt.round);
+        $("#crop-title").textContent = opt.title || "Adjust photo";
+        el.src = img.src; panel.hidden = false;
+        function layout() { W = stage.clientWidth; H = stage.clientHeight; base = Math.max(W / IW, H / IH); }
+        function draw() {
+          var w = IW * base * s, h = IH * base * s;
+          x = Math.min(0, Math.max(W - w, x)); y = Math.min(0, Math.max(H - h, y));   // the photo always fills the frame
+          el.style.width = w + "px"; el.style.height = h + "px"; el.style.transform = "translate(" + x + "px," + y + "px)";
+        }
+        function zoomTo(ns, cx, cy) {
+          ns = Math.max(1, Math.min(4, ns));
+          if (cx == null) { cx = W / 2; cy = H / 2; }
+          x = cx - (cx - x) * ns / s; y = cy - (cy - y) * ns / s; s = ns; zoom.value = s; draw();
+        }
+        requestAnimationFrame(function () { layout(); s = 1; zoom.value = 1; x = (W - IW * base) / 2; y = (H - IH * base) / 2; draw(); });
+        function down(e) { try { stage.setPointerCapture(e.pointerId); } catch (x) {} pts[e.pointerId] = { x: e.clientX, y: e.clientY }; }
+        function move(e) {
+          var p = pts[e.pointerId]; if (!p) return;
+          var ids = Object.keys(pts);
+          if (ids.length === 1) { x += e.clientX - p.x; y += e.clientY - p.y; draw(); }
+          else if (ids.length === 2) {
+            var o = pts[ids[0] == e.pointerId ? ids[1] : ids[0]], r = stage.getBoundingClientRect();
+            var d0 = Math.hypot(p.x - o.x, p.y - o.y), d1 = Math.hypot(e.clientX - o.x, e.clientY - o.y);
+            if (d0 > 0) zoomTo(s * d1 / d0, (e.clientX + o.x) / 2 - r.left, (e.clientY + o.y) / 2 - r.top);
+          }
+          pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+        }
+        function up(e) { delete pts[e.pointerId]; }
+        function wheel(e) { e.preventDefault(); var r = stage.getBoundingClientRect(); zoomTo(s * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX - r.left, e.clientY - r.top); }
+        function slide() { zoomTo(+zoom.value); }
+        function resize() { var fx = -x / (IW * base * s), fy = -y / (IH * base * s); layout(); x = -fx * IW * base * s; y = -fy * IH * base * s; draw(); }
+        stage.addEventListener("pointerdown", down); stage.addEventListener("pointermove", move);
+        stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
+        stage.addEventListener("wheel", wheel, { passive: false }); zoom.addEventListener("input", slide); window.addEventListener("resize", resize);
+        function finish(ok) {
+          stage.removeEventListener("pointerdown", down); stage.removeEventListener("pointermove", move);
+          stage.removeEventListener("pointerup", up); stage.removeEventListener("pointercancel", up);
+          stage.removeEventListener("wheel", wheel); zoom.removeEventListener("input", slide); window.removeEventListener("resize", resize);
+          panel.hidden = true; $("[data-crop-ok]").onclick = $("[data-crop-cancel]").onclick = null;
+          if (!ok) { el.removeAttribute("src"); return resolve(null); }
+          var k = base * s, sx = -x / k, sy = -y / k, sw = W / k, sh = H / k;
+          var outW = Math.max(1, Math.round(Math.min(opt.width, sw))), outH = Math.max(1, Math.round(outW / opt.aspect));
+          (function encode(w, h, q) {
+            var c = document.createElement("canvas"); c.width = w; c.height = h;
+            var g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+            try {
+              c.toBlob(function (b) {
+                if (!b) return reject(new Error("Couldn't read that photo."));
+                if (b.size > (opt.maxKB || 450) * 1024 && w > 200) return q > 0.55 ? encode(w, h, q - 0.1) : encode(Math.round(w * 0.8), Math.round(h * 0.8), q);
+                el.removeAttribute("src"); resolve(b);
+              }, "image/jpeg", q);
+            } catch (err) { el.removeAttribute("src"); reject(new Error("Couldn't edit that photo here — pick it again from your phone.")); }
+          })(outW, outH, 0.86);
+        }
+        $("[data-crop-ok]").onclick = function () { finish(true); };
+        $("[data-crop-cancel]").onclick = function () { finish(false); };
+      });
+    });
+  }
+  var CROP_CAR = { aspect: 16 / 10, width: 1280, maxKB: 450, title: "Frame your car" };
+  var CROP_AVATAR = { aspect: 1, width: 400, round: true, maxKB: 280, title: "Adjust your photo" };
+  var CROP_LOGO = { aspect: 1, width: 400, round: true, maxKB: 280, title: "Adjust the crew logo" };
+
   // shrink a photo on the device: max 1280 px, JPEG, under ~450 KB
   function shrinkImage(file) {
     return new Promise(function (resolve, reject) {
@@ -1913,15 +1994,20 @@
       img.src = u;
     });
   }
-  $("#car-photo").addEventListener("change", function () {
-    var file = this.files && this.files[0]; if (!file) return;
-    $("#car-photo-note").textContent = "Preparing photo…";
-    shrinkImage(file).then(function (b) {
+  function useCarCrop(src) {
+    $("#car-photo-note").textContent = "Opening photo…";
+    return cropImage(src, CROP_CAR).then(function (b) {
+      if (!b) { $("#car-photo-note").textContent = carBlob ? "New photo ready — tap Save" : (carEditing && carEditing.photo_url ? "Pick a new photo, or adjust the current one." : "One photo — you'll frame it before it uploads."); return; }
       carBlob = b;
       $("#car-preview").innerHTML = "<img src='" + URL.createObjectURL(b) + "' alt=''>";
-      $("#car-photo-note").textContent = "Ready · " + Math.round(b.size / 1024) + " KB";
-    }).catch(function (e) { carBlob = null; $("#car-photo-note").textContent = e.message; });
+      $("#car-photo-note").textContent = "Ready · " + Math.round(b.size / 1024) + " KB — tap Save";
+    }).catch(function (e) { $("#car-photo-note").textContent = e.message; });
+  }
+  $("#car-photo").addEventListener("change", function () {
+    var file = this.files && this.files[0], input = this; if (!file) return;
+    useCarCrop(file).then(function () { input.value = ""; });
   });
+  $("#car-adjust").onclick = function () { if (carEditing && carEditing.photo_url) useCarCrop(carEditing.photo_url); };
   $("#car-form").addEventListener("submit", function (e) {
     e.preventDefault();
     var f = this, btn = $("#car-save");
@@ -2000,9 +2086,11 @@
   document.addEventListener("change", function (e) {
     if (e.target.id !== "logo-file") return;
     var file = e.target.files && e.target.files[0]; if (!file) return;
-    $("#logo-note").textContent = "Preparing logo…";
-    squareImage(file, 400).then(function (b) {
-      logoChoice = { blob: b }; renderLogoPreview(); e.target.value = "";
+    $("#logo-note").textContent = "Opening logo…";
+    cropImage(file, CROP_LOGO).then(function (b) {
+      e.target.value = "";
+      if (!b) { $("#logo-note").textContent = "Crew logo — square images look best."; return; }
+      logoChoice = { blob: b }; renderLogoPreview();
       $("#logo-note").textContent = "New logo ready · " + Math.round(b.size / 1024) + " KB — it uploads when you save";
     }).catch(function (err) { e.target.value = ""; $("#logo-note").textContent = err.message; });
   });
@@ -2095,8 +2183,10 @@
   document.addEventListener("change", function (e) {
     if (e.target.id !== "avatar-file") return;
     var file = e.target.files && e.target.files[0]; if (!file || !avatarChoice) return;
-    $("#avatar-note").textContent = "Preparing photo…";
-    squareImage(file, 400).then(function (b) {
+    $("#avatar-note").textContent = "Opening photo…";
+    cropImage(file, CROP_AVATAR).then(function (b) {
+      e.target.value = "";
+      if (!b) { $("#avatar-note").textContent = "Pick a photo — you'll frame it before it uploads."; return; }
       avatarChoice.blob = b; avatarChoice.changed = true;
       $("#avatar-preview").innerHTML = "<img src='" + URL.createObjectURL(b) + "' alt=''>";
       $("#avatar-note").textContent = "New photo ready · " + Math.round(b.size / 1024) + " KB — tap Save";
