@@ -67,7 +67,7 @@
     return { id: str(r.id), name: str(r.name), category: str(r.category) || "mechanic",
       tags: str(r.tags) ? str(r.tags).split(",").map(str).filter(Boolean) : [],
       area: str(r.area), phone: str(r.phone), hours: str(r.hours), link: str(r.link), details: str(r.details),
-      coords: [lat, lng], _src: "sheet" };
+      photo: /^https:\/\//i.test(str(r.photo)) ? str(r.photo) : "", coords: [lat, lng], _src: "sheet" };
   }
   function remoteEvent(r) {
     var lat = num(r.lat), lng = num(r.lng);
@@ -374,7 +374,8 @@
   function placePopup(p, br) {
     var c = catOf(p), here = br ? br.coords : p.coords, dest = here[0] + "," + here[1], link = safeUrl(p.link);
     var phone = (br && br.phone) || p.phone, hours = (br && br.hours) || p.hours, list = branchesOf(p.id);
-    var html = "<div class='pop'><span class='tag' style='background:" + c.color + "22;color:" + c.color + "'>" + esc(c.label) + "</span>";
+    var html = "<div class='pop'>" + (p.photo ? "<img class='pop-photo' src='" + esc(p.photo) + "' alt='' loading='lazy' onerror=\"this.remove()\">" : "") +
+      "<span class='tag' style='background:" + c.color + "22;color:" + c.color + "'>" + esc(c.label) + "</span>";
     html += "<h3>" + esc(p.name) + "</h3>";
     if (br ? br.area : p.area) html += "<div class='sub'>📍 " + esc(br ? br.area : p.area) + (list.length ? " · " + (br ? "branch" : "main") : "") + "</div>";
     if (p.tags.length) html += "<div class='ptags'>" + p.tags.map(function (t) { return "<span class='tag tag-type'>" + esc(t) + "</span>"; }).join("") + "</div>";
@@ -459,7 +460,8 @@
       return grpHtml("places", k, head, inCat.map(function (p) {
         var nb = branchesOf(p.id).length;
         return "<li class='card' data-goto-place='" + esc(p.id) + "' style='--c:" + c.color + "'>" +
-          "<div class='place-ico' style='--c:" + c.color + "'>" + placeSvg(p, 20) + "</div>" +
+          (p.photo ? "<div class='place-thumb' style='--c:" + c.color + "'><img src='" + esc(p.photo) + "' alt='' loading='lazy'></div>"
+                   : "<div class='place-ico' style='--c:" + c.color + "'>" + placeSvg(p, 20) + "</div>") +
           "<div class='meta'><h4>" + esc(p.name) + "</h4><p>" + esc(p.area || c.label) + (nb ? " · +" + nb + " branch" + (nb > 1 ? "es" : "") : "") +
           (myPos ? " · " + dist(p).toFixed(0) + " km" : "") + "</p>" +
           (p.tags.length ? "<p>" + esc(p.tags.join(" · ")) + "</p>" : "") + "</div></li>";
@@ -1991,6 +1993,7 @@
   var CROP_CAR = { aspect: 16 / 10, width: 1280, maxKB: 450, title: "Frame your ride" };
   var CROP_AVATAR = { aspect: 1, width: 400, round: true, maxKB: 280, title: "Adjust your photo" };
   var CROP_LOGO = { aspect: 1, width: 400, round: true, maxKB: 280, title: "Adjust the crew logo" };
+  var CROP_SHOP = { aspect: 16 / 10, width: 960, maxKB: 260, title: "Frame the shop photo" };
 
   // shrink a photo on the device: max 1280 px, JPEG, under ~450 KB
   function shrinkImage(file) {
@@ -2124,6 +2127,34 @@
   });
   document.addEventListener("input", function (e) { if (e.target.name === "name" && e.target.form === form) renderLogoPreview(); });
   document.addEventListener("reset", function (e) { if (e.target === form) { logoChoice = null; setTimeout(renderLogoPreview, 0); } }, true);
+
+  /* ---------------- shop photo upload ---------------- */
+  var shopChoice = null;   // { blob } = a new shop photo picked but not uploaded yet (uploads when the form is saved)
+  var SHOP_NOTE = "Optional — storefront or logo, we'll help you frame it.";
+  function renderShopPhoto() {
+    var el = $("#pphoto-preview"); if (!el || !form) return;
+    var v = (form.elements.pphoto.value || "").trim();
+    var src = shopChoice && shopChoice.blob ? URL.createObjectURL(shopChoice.blob) : (/^https:/i.test(v) ? v : "");
+    el.innerHTML = src ? "<img src='" + esc(src) + "' alt=''>" : "<span>🏪</span>";
+    $("#pphoto-clear").hidden = !src;
+  }
+  document.addEventListener("change", function (e) {
+    if (e.target.id !== "pphoto-file") return;
+    var file = e.target.files && e.target.files[0]; if (!file) return;
+    $("#pphoto-note").textContent = "Opening photo…";
+    cropImage(file, CROP_SHOP).then(function (b) {
+      e.target.value = "";
+      if (!b) { $("#pphoto-note").textContent = SHOP_NOTE; return; }
+      shopChoice = { blob: b }; renderShopPhoto();
+      $("#pphoto-note").textContent = "Photo ready · " + Math.round(b.size / 1024) + " KB — it uploads when you submit";
+    }).catch(function (err) { e.target.value = ""; $("#pphoto-note").textContent = err.message; });
+  });
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest("#pphoto-clear")) return;
+    shopChoice = null; form.elements.pphoto.value = ""; renderShopPhoto();
+    $("#pphoto-note").textContent = "No photo — the shop's type icon shows instead.";
+  });
+  document.addEventListener("reset", function (e) { if (e.target === form) { shopChoice = null; setTimeout(function () { renderShopPhoto(); var n = $("#pphoto-note"); if (n) n.textContent = SHOP_NOTE; }, 0); } }, true);
 
   /* ---------------- phone notifications (web push) ---------------- */
   var PUSH_KEY = (CFG.vapidPublicKey || "").trim();
@@ -2520,6 +2551,7 @@
   function showKind(k) {
     kind = k;
     if (k === "crew") renderLogoPreview();
+    if (k === "place") renderShopPhoto();
     $$(".seg-btn").forEach(function (x) { x.classList.toggle("active", x.dataset.kind === k); });
     $(".kind-meet").hidden = k !== "meet"; $(".kind-crew").hidden = k !== "crew"; $(".kind-place").hidden = k !== "place";
   }
@@ -2537,7 +2569,7 @@
   }
   function fillEdit(m, repost) {
     form.reset(); $("#out").hidden = true;
-    editing = { kind: m.kind, id: m.id, repost: repost };
+    editing = { kind: m.kind, id: m.id, repost: repost, photo: m.photo || "" };
     showKind(m.kind);
     setFormMode(true, m.kind);
     var set = function (n, v) { var el = form.elements[n]; if (el) el.value = v == null ? "" : v; };
@@ -2559,6 +2591,7 @@
       set("pname", m.name); set("pcategory", m.category || "mechanic"); renderTagChips();
       $$("#ptag-chips input").forEach(function (i) { i.checked = (m.tags || []).indexOf(i.value) > -1; });
       set("parea", m.area); set("hours", m.hours); set("phone", m.phone); set("plink", m.link); set("pdetails", m.details);
+      set("pphoto", m.photo || ""); shopChoice = null; renderShopPhoto(); $("#pphoto-note").textContent = SHOP_NOTE;
     }
     picked = (m.coords && isFinite(m.coords[0]) && m.coords[0] !== null) ? [m.coords[0], m.coords[1]] : null;
     if (picked) setPin(picked);
@@ -2787,6 +2820,26 @@
       if (!ca) { toast("Pick the area from the list", "Start typing your city, municipality or province and choose it from the suggestions."); form.elements.area.focus(); return; }
       form.elements.area.value = f.area = ca;
     }
+    if (kind === "place" && f.parea && f.parea.trim()) {
+      var pa = canonicalArea(f.parea);
+      if (!pa) { toast("Pick the area from the list", "Start typing the shop's city, municipality or province and choose it from the suggestions."); form.elements.parea.focus(); return; }
+      form.elements.parea.value = f.parea = pa;
+    }
+
+    // A new shop photo was picked: upload it first, then save the form with its link.
+    if ((editing ? editing.kind : kind) === "place" && shopChoice && shopChoice.blob && API) {
+      if (sending) return;
+      if (AUTH_ON && !authValid()) { updateGate(); toast("Please sign in again", "Your session expired."); return; }
+      sending = true;
+      var pb = $("#submit-go"), pbt = pb.textContent; pb.disabled = true; pb.textContent = "Uploading photo…";
+      api({ action: "upload_shop_photo", blob: shopChoice.blob }).then(function (r) {
+        if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't upload the photo");
+        form.elements.pphoto.value = r.url; shopChoice = null;
+        sending = false; pb.disabled = false; pb.textContent = pbt;
+        if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event("submit", { cancelable: true }));
+      }).catch(function (err) { sending = false; pb.disabled = false; pb.textContent = pbt; toast("Couldn't upload the photo", (err && err.message) || ""); });
+      return;
+    }
 
     // A new crew logo was picked: upload it first, then save the form with its link.
     if ((editing ? editing.kind : kind) === "crew" && logoChoice && logoChoice.blob && API) {
@@ -2811,7 +2864,7 @@
         ? { kind: "meet", title: f.title, type: f.type, host: f.host, visibility: f.visibility || "public", start: f.start, end: f.end, place: f.place, details: f.details, link: f.link }
         : k === "place"
         ? { kind: "place", name: f.pname, category: f.pcategory, area: f.parea, tags: new FormData(form).getAll("ptag").join(", "),
-            hours: f.hours, phone: f.phone, link: f.plink, details: f.pdetails }
+            hours: f.hours, phone: f.phone, link: f.plink, details: f.pdetails, photo: f.pphoto || "" }
         : { kind: "crew", name: f.name, club: f.club || "car", area: f.area, color: f.color, radius: f.radius, logo: logoPath, link: f.pagelink,
             links: [f.pagelink, f.pagelink2, f.pagelink3].filter(function (x) { return x && x.trim(); }), tags: f.tags };
       pl.lat = picked[0]; pl.lng = picked[1];
@@ -2824,6 +2877,7 @@
       sending = true;
       var sbtn = $("#submit-go"); sbtn.disabled = true; sbtn.textContent = "Saving…";
       var up = payloadFor(editing.kind); up.action = "update"; up.id = editing.id;
+      if (editing.kind === "place") up.old_photo = editing.photo || "";
       api(up)
         .then(function (r) {
           if (r.auth) { updateGate(); throw new Error("Please sign in again."); }
