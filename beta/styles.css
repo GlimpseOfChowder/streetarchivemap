@@ -171,7 +171,7 @@ body.panel-closed .legend { left: 12px; }
 .blip .initials { display: grid; place-items: center; height: 100%; font-weight: 700; font-size: 16px; color: var(--c); }
 .blip-wrap:hover .blip { transform: scale(1.12); }
 .blip-stack { display: flex; }
-.blip-stack .blip + .blip { margin-left: -16px; }
+.blip-stack .blip-slot + .blip-slot { margin-left: -16px; }
 .blip-name {
   position: absolute; top: 52px; left: 50%; transform: translateX(-50%);
   font-family: var(--graffiti); font-size: 20px; line-height: 1; white-space: nowrap; color: #fff;
@@ -620,3 +620,38 @@ a.mname { color: var(--text); text-decoration: none; }
 .crop-zoom input { flex: 1; accent-color: var(--acc); }
 #car-adjust { margin: 0 0 6px; }
 .car-preview img { width: 100%; max-width: 360px; max-height: none; height: auto; aspect-ratio: 16 / 10; object-fit: cover; }
+
+/* support / tips */
+.tip-card { max-width: 420px; width: 100%; text-align: center; }
+.tip-card .tip-opt { display: flex; justify-content: center; width: 100%; margin: 14px 0 6px; text-decoration: none; }
+.tip-gcash { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tip-gcash h5 { margin: 0 0 8px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.tip-gcash img { width: min(240px, 70%); border-radius: 12px; display: block; margin: 0 auto 8px; }
+.tip-gcash .btn { text-decoration: none; }
+
+/* motor clubs */
+.lg-emoji { font-style: normal; font-size: 12px; margin-right: 5px; line-height: 1; }
+.club-badge.mixed { width: auto; padding: 0 4px; border-radius: 10px; right: -10px; letter-spacing: -1px; }
+.club-badge { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%; background: #0b0d12; border: 1px solid var(--line); display: grid; place-items: center; font-size: 11px; line-height: 1; z-index: 2; }
+.blip-slot { position: relative; flex: none; }
+.club-tag { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: var(--muted); }
+.ride-pick { display: flex; gap: 8px; margin-bottom: 12px; }
+.ride-pick label { flex: 1; margin: 0; position: relative; }
+.ride-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.ride-pick span { display: block; text-align: center; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: #0b0d12; font-weight: 700; color: var(--muted); cursor: pointer; }
+.ride-pick input:checked + span { border-color: var(--acc); color: var(--text); background: rgba(255,212,0,.08); }
+.ride-pick input:focus-visible + span { outline: 2px solid var(--acc); }
+
+/* shop photos */
+.shop-photo-edit { display: flex; align-items: center; gap: 14px; margin: 4px 0 12px; }
+.shop-photo-edit > div:not(.pphoto-prev) { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.shop-photo-edit .muted { width: 100%; }
+.modal .shop-photo-edit label.btn { display: inline-flex; margin: 0; color: var(--text); letter-spacing: .03em; font-size: 13px; height: 34px; }
+.shop-photo-edit .btn.sm { height: 34px; }
+.pphoto-prev { width: 112px; aspect-ratio: 16 / 10; flex: none; border-radius: 10px; overflow: hidden; display: grid; place-items: center;
+  background: rgba(255,255,255,.05); border: 1px dashed var(--line); font-size: 26px; }
+.pphoto-prev img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pop-photo { display: block; width: calc(100% + 32px); margin: -14px -16px 10px; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 12px 12px 0 0; background: #0b0d12; }
+@media (max-width: 720px) { .pop-photo { width: calc(100% + 28px); margin: -12px -14px 10px; } }
+.place-thumb { width: 64px; height: 44px; flex: none; border-radius: 10px; overflow: hidden; border: 2px solid var(--c); background: #0b0d12; }
+.place-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }

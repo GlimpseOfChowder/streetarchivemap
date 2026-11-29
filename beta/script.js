@@ -31,6 +31,12 @@
 
   function start(REMOTE, bootNote) {
   var CFG = window.SA_CONFIG || {};
+  // Opened from the Google Play app? (Play's rules don't allow tip links inside it.) Remembered for this visit only.
+  var IN_PLAY_APP = false;
+  try {
+    if (/^android-app:\/\/com\.streetarchivemap\.app/i.test(document.referrer || "")) sessionStorage.setItem("sa:play", "1");
+    IN_PLAY_APP = sessionStorage.getItem("sa:play") === "1";
+  } catch (e) {}
   var CREWS = mergeById((window.SA_CREWS || []).slice(), (REMOTE.crews || []).map(remoteCrew).filter(Boolean));
   var RAW_EVENTS = mergeById((window.SA_EVENTS || []).slice(), (REMOTE.events || []).map(remoteEvent).filter(Boolean));
   var PLACES = (REMOTE.places || []).map(remotePlace).filter(Boolean);
@@ -52,7 +58,8 @@
     return { id: str(r.id), name: str(r.name), area: str(r.area), link: str(r.link), links: links, logo: goodLogo(logo),
       color: /^#[0-9a-f]{6}$/i.test(str(r.color)) ? str(r.color) : "#ff3b3b",
       tags: str(r.tags) ? str(r.tags).split(",").map(str).filter(Boolean) : [],
-      turf: { center: [lat, lng], radius: Math.round((num(r.radius_km) || 3) * 1000) }, verified: !!r.verified, _src: "sheet" };
+      turf: { center: [lat, lng], radius: Math.round((num(r.radius_km) || 3) * 1000) }, verified: !!r.verified,
+      club: ["car", "motor", "mixed"].indexOf(str(r.club)) > -1 ? str(r.club) : "car", _src: "sheet" };
   }
   function remotePlace(r) {
     var lat = num(r.lat), lng = num(r.lng);
@@ -60,7 +67,7 @@
     return { id: str(r.id), name: str(r.name), category: str(r.category) || "mechanic",
       tags: str(r.tags) ? str(r.tags).split(",").map(str).filter(Boolean) : [],
       area: str(r.area), phone: str(r.phone), hours: str(r.hours), link: str(r.link), details: str(r.details),
-      coords: [lat, lng], _src: "sheet" };
+      photo: /^https:\/\//i.test(str(r.photo)) ? str(r.photo) : "", coords: [lat, lng], _src: "sheet" };
   }
   function remoteEvent(r) {
     var lat = num(r.lat), lng = num(r.lng);
@@ -242,6 +249,9 @@
   var turfLayer = L.layerGroup().addTo(map);
   var blipLayer = L.layerGroup().addTo(map);
   var crewMarker = {}; // crew id -> marker
+  var CLUB = { car: { icon: "🚗", label: "Car club" }, motor: { icon: "🏍", label: "Motor club" }, mixed: { icon: "🚗🏍", label: "Car & motor club" } };
+  function clubOf(c) { return CLUB[c.club] || CLUB.car; }
+  function clubTag(c) { var k = clubOf(c); return "<span class='club-tag'>" + k.icon + " " + esc(k.label) + "</span>"; }
 
   turfs.forEach(function (t, i) {
     var colors = t.crews.map(function (c) { return c.color; });
@@ -258,9 +268,10 @@
 
     var pos = t.center || shape.getBounds().getCenter();
     var stack = t.crews.map(function (c) {
-      return "<div class='blip' style='--c:" + esc(c.color) + "'>" +
+      return "<div class='blip-slot'><div class='blip' style='--c:" + esc(c.color) + "'>" +
         (c.logo ? "<img src='" + esc(c.logo) + "' alt='' onerror=\"this.replaceWith(Object.assign(document.createElement('div'),{className:'initials',textContent:'" + esc(initials(c.name)) + "'}))\">"
-                : "<div class='initials'>" + esc(initials(c.name)) + "</div>") + "</div>";
+                : "<div class='initials'>" + esc(initials(c.name)) + "</div>") + "</div>" +
+        "<span class='club-badge" + (c.club === "mixed" ? " mixed" : "") + "' title='" + esc(clubOf(c).label) + "'>" + clubOf(c).icon + "</span></div>";
     }).join("");
     var w = 46 + (t.crews.length - 1) * 30;
     var names = t.crews.map(function (c) { return c.name; }).join(" & ");
@@ -284,7 +295,7 @@
       html += "<div class='crew-row' style='--c:" + esc(c.color) + "'>" +
         (c.logo ? "<img src='" + esc(c.logo) + "' alt=''>" : "") +
         "<div>" + (link ? "<a href='" + esc(link) + "' target='_blank' rel='noopener'>" + esc(c.name) + " ↗</a>" : "<b>" + esc(c.name) + "</b>") +
-        (c.verified ? " <span class='verified' title='Verified crew'>✔</span>" : "") +
+        (c.verified ? " <span class='verified' title='Verified crew'>✔</span>" : "") + "<br>" + clubTag(c) +
         (c.tags && c.tags.length ? "<br>" + c.tags.map(function (x) { return "<span class='tag tag-type'>" + esc(x) + "</span>"; }).join("") : "") +
         "</div></div>" + crewButtons(c) + adminButtons("crew", c);
     });
@@ -315,7 +326,8 @@
     detailing: { label: "Detailing",    color: "#c084fc", icon: "M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2Zm7 13 1 2.6 2.6 1-2.6 1L19 22l-1-2.4-2.6-1 2.6-1L19 15Z" },
     tint:      { label: "Tint & Wrap",  color: "#94a3b8", icon: "M3 5h18v4H3V5Zm0 6h18v8H3v-8Zm2 2v4h14v-4H5Z" },
     tires:     { label: "Tires & Mags", color: "#f97316", icon: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12Zm0 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z" },
-    parts:     { label: "Parts",        color: "#facc15", icon: "M21 7.5 12 2 3 7.5v9L12 22l9-5.5v-9ZM12 4.3l6.4 3.9L12 12 5.6 8.2 12 4.3Z" }
+    parts:     { label: "Parts",        color: "#facc15", icon: "M21 7.5 12 2 3 7.5v9L12 22l9-5.5v-9ZM12 4.3l6.4 3.9L12 12 5.6 8.2 12 4.3Z" },
+    motoshop:  { label: "Motor shop",   color: "#f43f5e", icon: "M5 18a3 3 0 1 1 0-6 3 3 0 0 1 0 6Zm14 0a3 3 0 1 1 0-6 3 3 0 0 1 0 6ZM5 16a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm14 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2ZM14 5h3l2.5 6.2A4.5 4.5 0 0 0 15 14h-4l-2-4H5.5L7 8h4l1 2h2.2L13.4 7H14V5Z" }
   };
   var PLACE_TAGS = ["JDM", "Euro", "American", "Korean", "Diesel", "Tuning / ECU", "Engine", "Transmission", "Suspension",
     "Brakes", "Bodywork / Paint", "Electrical", "Aircon", "Exhaust", "Wheels / Alignment", "Ceramic coating", "PPF",
@@ -328,7 +340,8 @@
     detailing: ["Ceramic coating", "PPF", "Interior", "Bodywork / Paint", "Motorcycle"],
     tint:      ["PPF", "Ceramic coating", "Motorcycle"],
     tires:     ["Wheels / Alignment", "Brakes", "Suspension", "Motorcycle", "24/7"],
-    parts:     ["JDM", "Euro", "American", "Korean", "Diesel", "Engine", "Suspension", "Exhaust", "Brakes", "Electrical", "Motorcycle"]
+    parts:     ["JDM", "Euro", "American", "Korean", "Diesel", "Engine", "Suspension", "Exhaust", "Brakes", "Electrical", "Motorcycle"],
+    motoshop:  ["Tuning / ECU", "Engine", "Suspension", "Brakes", "Electrical", "Exhaust", "Wheels / Alignment", "Bodywork / Paint", "24/7"]
   };
   function catOf(p) { return PLACE_CATS[p.category] || PLACE_CATS.mechanic; }
   function placeSvg(p, size) { return "<svg viewBox='0 0 24 24' width='" + size + "' height='" + size + "'><path d='" + catOf(p).icon + "'/></svg>"; }
@@ -361,7 +374,8 @@
   function placePopup(p, br) {
     var c = catOf(p), here = br ? br.coords : p.coords, dest = here[0] + "," + here[1], link = safeUrl(p.link);
     var phone = (br && br.phone) || p.phone, hours = (br && br.hours) || p.hours, list = branchesOf(p.id);
-    var html = "<div class='pop'><span class='tag' style='background:" + c.color + "22;color:" + c.color + "'>" + esc(c.label) + "</span>";
+    var html = "<div class='pop'>" + (p.photo ? "<img class='pop-photo' src='" + esc(p.photo) + "' alt='' loading='lazy' onerror=\"this.remove()\">" : "") +
+      "<span class='tag' style='background:" + c.color + "22;color:" + c.color + "'>" + esc(c.label) + "</span>";
     html += "<h3>" + esc(p.name) + "</h3>";
     if (br ? br.area : p.area) html += "<div class='sub'>📍 " + esc(br ? br.area : p.area) + (list.length ? " · " + (br ? "branch" : "main") : "") + "</div>";
     if (p.tags.length) html += "<div class='ptags'>" + p.tags.map(function (t) { return "<span class='tag tag-type'>" + esc(t) + "</span>"; }).join("") + "</div>";
@@ -446,7 +460,8 @@
       return grpHtml("places", k, head, inCat.map(function (p) {
         var nb = branchesOf(p.id).length;
         return "<li class='card' data-goto-place='" + esc(p.id) + "' style='--c:" + c.color + "'>" +
-          "<div class='place-ico' style='--c:" + c.color + "'>" + placeSvg(p, 20) + "</div>" +
+          (p.photo ? "<div class='place-thumb' style='--c:" + c.color + "'><img src='" + esc(p.photo) + "' alt='' loading='lazy'></div>"
+                   : "<div class='place-ico' style='--c:" + c.color + "'>" + placeSvg(p, 20) + "</div>") +
           "<div class='meta'><h4>" + esc(p.name) + "</h4><p>" + esc(p.area || c.label) + (nb ? " · +" + nb + " branch" + (nb > 1 ? "es" : "") : "") +
           (myPos ? " · " + dist(p).toFixed(0) + " km" : "") + "</p>" +
           (p.tags.length ? "<p>" + esc(p.tags.join(" · ")) + "</p>" : "") + "</div></li>";
@@ -470,7 +485,7 @@
     meetMarker[e.id] = m;
   });
 
-  var TYPE_LABEL = { meet: "Meet", cruise: "Cruise", show: "Car show", track: "Track day" };
+  var TYPE_LABEL = { meet: "Meet", cruise: "Cruise / Ride", show: "Show", track: "Track day" };
   function meetPopup(e) {
     var host = crewById[e.host];
     var reminders = store.get("reminders", {});
@@ -879,8 +894,14 @@
     if (CITY_PROV[first]) return CITY_PROV[first];
     return parts[parts.length - 1];
   }
+  var crewClub = "all";   // all / car / motor (mixed clubs show in both)
   function renderCrews() {
     $("#crew-count").textContent = CREWS.length;
+    var hasMotor = CREWS.some(function (c) { return c.club === "motor" || c.club === "mixed"; });
+    $("#crew-filters").hidden = !hasMotor;
+    $("#crew-filters").innerHTML = [["all", "All"], ["car", "🚗 Car clubs"], ["motor", "🏍 Motor clubs"]].map(function (x) {
+      return "<button class='chip" + (crewClub === x[0] ? " active" : "") + "' data-club='" + x[0] + "'>" + x[1] + "</button>"; }).join("");
+    $$("#crew-filters .chip").forEach(function (b) { b.onclick = function () { crewClub = b.dataset.club; renderCrews(); }; });
     var groups = {};   // key -> { name, items: { crewId: { crew, areas: [], spots: [] } } }
     function add(c, area, spot) {
       var name = regionOf(area), key = name.toLowerCase();
@@ -890,6 +911,7 @@
       if (spot) it.spots.push(spot);
     }
     CREWS.forEach(function (c) {
+      if (crewClub !== "all" && c.club !== crewClub && c.club !== "mixed") return;
       add(c, c.area, c.turf && c.turf.center);
       EXTRA_TURFS.forEach(function (x) { if (x.crew_id === c.id) add(c, str(x.area) || c.area, [num(x.lat), num(x.lng)]); });
     });
@@ -910,7 +932,7 @@
         return "<li class='card' data-goto-crew='" + esc(c.id) + "' style='--c:" + esc(c.color) + "'>" +
           (c.logo ? "<img class='logo' src='" + esc(c.logo) + "' alt=''>" : "<div class='logo'></div>") +
           "<div class='meta'><h4>" + esc(c.name) + "</h4><p>" + esc(it.areas.join(" · ") || c.area || "") + (isFinite(it.d) ? " · " + it.d.toFixed(0) + " km" : "") + "</p>" +
-          "<p>" + (n ? n + " upcoming meet" + (n > 1 ? "s" : "") : "No meets posted") + "</p></div></li>";
+          "<p>" + clubOf(c).icon + " " + esc(clubOf(c).label) + " · " + (n ? n + " upcoming meet" + (n > 1 ? "s" : "") : "No meets posted") + "</p></div></li>";
       }), open);
     }).join("") || "<li class='empty'>No crews yet.</li>";
     bindGroups($("#crew-list"));
@@ -1492,7 +1514,7 @@
     var h = "", c = crewById[id] || {}, link = safeUrl(c.link);
     var extras = EXTRA_TURFS.filter(function (x) { return x.crew_id === id; });
     h += "<div class='crew-head' style='--c:" + esc(c.color || "#ffd400") + "'>" + (c.logo ? "<img src='" + esc(c.logo) + "' alt=''>" : "") +
-      "<div><div class='muted small'>" + esc([c.area].concat(extras.map(function (x) { return x.area; })).filter(Boolean).join(" · ")) +
+      "<div><div class='muted small'>" + clubOf(c).icon + " " + esc(clubOf(c).label) + " · " + esc([c.area].concat(extras.map(function (x) { return x.area; })).filter(Boolean).join(" · ")) +
       (c.verified ? " · <span class='verified'>✔</span> Verified crew" : "") + "</div>" +
       socialRow(c.links && c.links.length ? c.links : [link], c.name) + "</div>" +
       (c.turf ? "<button class='btn sm' data-goto-crew='" + esc(id) + "'>Show on map</button>" : "") + "</div>";
@@ -1543,7 +1565,7 @@
     var cars = (r.cars || []).filter(function (x) { return names[x.owner]; });
     if (cars.length) {
       h += "<h5>Crew garage <b>" + cars.length + "</b></h5><div class='garage crew-garage'>" + cars.map(function (x) {
-        return "<div class='car-card'>" + (x.photo_url ? "<img src='" + esc(x.photo_url) + "' alt='' loading='lazy'>" : "<div class='car-ph'>🚗</div>") +
+        return "<div class='car-card'>" + (x.photo_url ? "<img src='" + esc(x.photo_url) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (x.vehicle === "motorcycle" ? "🏍" : "🚗") + "</div>") +
           "<div class='car-meta'><b>" + esc(x.nickname || carName(x)) + "</b>" + (x.nickname ? "<small>" + esc(carName(x)) + "</small>" : "") +
           "<a href='#' class='car-owner' data-profile='" + esc(x.owner) + "'>" + esc(names[x.owner]) + "</a></div></div>";
       }).join("") + "</div>";
@@ -1637,7 +1659,7 @@
   var MYRSVP = {};      // meet id -> car id ("" = no car) for meets you're pulling up to
   var MYCARS = null;    // your cars (loaded with your profile / when choosing a car)
   var FOUNDING_BEFORE = new Date("2027-03-01T00:00:00+08:00");
-  var KIND_LABEL = { daily: "Daily", project: "Project", track: "Track", show: "Show car", other: "Other" };
+  var KIND_LABEL = { daily: "Daily", project: "Project", track: "Track build", show: "Show build", other: "Other" };
   function carName(c) { return [c.year, c.make, c.model].filter(Boolean).join(" "); }
   var MYBASICS = null;   // { name, avatar } from your profile
   function applyBasics() {
@@ -1729,7 +1751,7 @@
       if (cars.length <= 1) return sendRsvp(id, cars[0] ? cars[0].id : "");
       var box = t.closest("[data-rsvp-box]").querySelector(".rsvp-extra");
       box.dataset.open = "cars";
-      box.innerHTML = "<span class='muted small'>Bringing which car?</span><div class='rsvp-cars'>" + cars.map(function (c) {
+      box.innerHTML = "<span class='muted small'>Bringing which ride?</span><div class='rsvp-cars'>" + cars.map(function (c) {
         return "<button class='btn sm' data-rsvp-car='" + esc(id) + "' data-car='" + esc(c.id) + "'>" + esc(c.nickname || carName(c)) + "</button>";
       }).join("") + "<button class='btn sm' data-rsvp-car='" + esc(id) + "' data-car=''>Not sure yet</button></div>";
     }).catch(function (e) { t.disabled = false; toast("Couldn't save", e.message); });
@@ -1759,7 +1781,7 @@
     if (r.crews.some(function (c) { return c.verified; })) b.push(["✔", "Verified crew"]);
     if (st.posted >= 5) b.push(["🎤", "Organizer · 5+ meets"]); else if (st.posted >= 1) b.push(["📣", "Meet host"]);
     if (st.attended >= 10) b.push(["🏆", "Veteran · 10+ meets"]); else if (st.attended >= 5) b.push(["🔥", "Regular · 5+ meets"]); else if (st.attended >= 1) b.push(["🚗", "First meet"]);
-    if (st.cars >= 3) b.push(["🔧", "Collector · 3+ cars"]); else if (st.cars >= 1) b.push(["🔧", "Garage"]);
+    if (st.cars >= 3) b.push(["🔧", "Collector · 3+ rides"]); else if (st.cars >= 1) b.push(["🔧", "Garage"]);
     return b;
   }
   // A social link shown as a small round icon (tooltip = where it goes) instead of the long address.
@@ -1791,7 +1813,7 @@
     var badges = badgesFor(r);
     if (badges.length) h += "<div class='badges'>" + badges.map(function (x) { return "<span class='badge-chip' title='" + esc(x[1]) + "'>" + x[0] + " " + esc(x[1]) + "</span>"; }).join("") + "</div>";
     if (p.bio) h += "<p class='prof-bio'>" + esc(p.bio).replace(/\n/g, "<br>") + "</p>";
-    if (r.me) h += "<div class='crew-actions'><button class='btn sm' data-prof-edit>Edit profile</button><button class='btn sm btn-accent' data-car-new>+ Add a car</button></div>";
+    if (r.me) h += "<div class='crew-actions'><button class='btn sm' data-prof-edit>Edit profile</button><button class='btn sm btn-accent' data-car-new>+ Add a ride</button></div>";
     // crews
     h += "<h5>Crews <b>" + r.crews.length + "</b></h5>";
     h += r.crews.length ? "<div class='prof-crews'>" + r.crews.map(function (c) {
@@ -1802,13 +1824,13 @@
     // garage
     h += "<h5>Garage <b>" + r.cars.length + "</b></h5>";
     h += r.cars.length ? "<div class='garage'>" + r.cars.map(function (c) {
-      return "<div class='car-card'>" + (c.photo_url ? "<img src='" + esc(c.photo_url) + "' alt='' loading='lazy'>" : "<div class='car-ph'>🚗</div>") +
+      return "<div class='car-card'>" + (c.photo_url ? "<img src='" + esc(c.photo_url) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (c.vehicle === "motorcycle" ? "🏍" : "🚗") + "</div>") +
         "<div class='car-meta'><b>" + esc(c.nickname || carName(c)) + "</b>" + (c.nickname ? "<small>" + esc(carName(c)) + "</small>" : "") +
         "<span class='tag tag-type'>" + esc(KIND_LABEL[c.kind] || c.kind) + "</span>" +
         (c.mods ? "<p>" + esc(c.mods).replace(/\n/g, "<br>") + "</p>" : "") +
         (r.me ? "<div class='mbtns'><button class='btn sm' data-car-edit='" + esc(c.id) + "'>Edit</button><button class='btn sm btn-danger' data-car-del='" + esc(c.id) + "'>Remove</button></div>" : "") +
         "</div></div>";
-    }).join("") + "</div>" : "<p class='muted small'>" + (r.me ? "Show off your build — tap + Add a car." : "No cars added yet.") + "</p>";
+    }).join("") + "</div>" : "<p class='muted small'>" + (r.me ? "Show off your build — tap + Add a ride." : "No rides added yet.") + "</p>";
     // meets
     if (r.me && r.going.length) {
       h += "<h5>Pulling up to</h5><ul class='member-list'>" + r.going.map(function (m) {
@@ -1882,7 +1904,8 @@
   function openCarForm(car) {
     carEditing = car || null; carBlob = null;
     var f = $("#car-form"); f.reset();
-    $("#car-title").textContent = car ? "Edit car" : "Add a car";
+    $("#car-title").textContent = car ? "Edit ride" : "Add a ride";
+    var vr = f.querySelector("[name=vehicle][value='" + (car && car.vehicle === "motorcycle" ? "motorcycle" : "car") + "']"); if (vr) vr.checked = true;
     if (car) ["year", "make", "model", "nickname", "kind", "mods"].forEach(function (k) { f.elements[k].value = car[k] == null ? "" : car[k]; });
     var prev = $("#car-preview");
     prev.innerHTML = car && car.photo_url ? "<img src='" + esc(car.photo_url) + "' alt=''>" : "";
@@ -1967,9 +1990,10 @@
       });
     });
   }
-  var CROP_CAR = { aspect: 16 / 10, width: 1280, maxKB: 450, title: "Frame your car" };
+  var CROP_CAR = { aspect: 16 / 10, width: 1280, maxKB: 450, title: "Frame your ride" };
   var CROP_AVATAR = { aspect: 1, width: 400, round: true, maxKB: 280, title: "Adjust your photo" };
   var CROP_LOGO = { aspect: 1, width: 400, round: true, maxKB: 280, title: "Adjust the crew logo" };
+  var CROP_SHOP = { aspect: 16 / 10, width: 960, maxKB: 260, title: "Frame the shop photo" };
 
   // shrink a photo on the device: max 1280 px, JPEG, under ~450 KB
   function shrinkImage(file) {
@@ -2019,10 +2043,12 @@
       btn.textContent = "Saving…";
       return api({ action: "save_car", id: carEditing && carEditing.id, year: f.elements.year.value, make: f.elements.make.value, model: f.elements.model.value,
                    nickname: f.elements.nickname.value, kind: f.elements.kind.value, mods: f.elements.mods.value,
+                   vehicle: (f.querySelector("[name=vehicle]:checked") || {}).value || "car",
                    photo_url: r.url || "", old_photo: carEditing ? carEditing.photo_url : "" });
     }).then(function (r) {
       if (!r.ok) throw new Error(r.error);
-      toast(carEditing ? "Car updated ✅" : "Added to your garage 🚗");
+      var moto = (f.querySelector("[name=vehicle]:checked") || {}).value === "motorcycle";
+      toast(carEditing ? "Ride updated ✅" : "Added to your garage " + (moto ? "🏍" : "🚗"));
       closeCarForm(); MYCARS = null; openProfile(auth && auth.id);
     }).catch(function (err) { toast("Couldn't save", err.message); })
       .then(function () { btn.disabled = false; btn.textContent = "Save"; });
@@ -2101,6 +2127,34 @@
   });
   document.addEventListener("input", function (e) { if (e.target.name === "name" && e.target.form === form) renderLogoPreview(); });
   document.addEventListener("reset", function (e) { if (e.target === form) { logoChoice = null; setTimeout(renderLogoPreview, 0); } }, true);
+
+  /* ---------------- shop photo upload ---------------- */
+  var shopChoice = null;   // { blob } = a new shop photo picked but not uploaded yet (uploads when the form is saved)
+  var SHOP_NOTE = "Optional — storefront or logo, we'll help you frame it.";
+  function renderShopPhoto() {
+    var el = $("#pphoto-preview"); if (!el || !form) return;
+    var v = (form.elements.pphoto.value || "").trim();
+    var src = shopChoice && shopChoice.blob ? URL.createObjectURL(shopChoice.blob) : (/^https:/i.test(v) ? v : "");
+    el.innerHTML = src ? "<img src='" + esc(src) + "' alt=''>" : "<span>🏪</span>";
+    $("#pphoto-clear").hidden = !src;
+  }
+  document.addEventListener("change", function (e) {
+    if (e.target.id !== "pphoto-file") return;
+    var file = e.target.files && e.target.files[0]; if (!file) return;
+    $("#pphoto-note").textContent = "Opening photo…";
+    cropImage(file, CROP_SHOP).then(function (b) {
+      e.target.value = "";
+      if (!b) { $("#pphoto-note").textContent = SHOP_NOTE; return; }
+      shopChoice = { blob: b }; renderShopPhoto();
+      $("#pphoto-note").textContent = "Photo ready · " + Math.round(b.size / 1024) + " KB — it uploads when you submit";
+    }).catch(function (err) { e.target.value = ""; $("#pphoto-note").textContent = err.message; });
+  });
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest("#pphoto-clear")) return;
+    shopChoice = null; form.elements.pphoto.value = ""; renderShopPhoto();
+    $("#pphoto-note").textContent = "No photo — the shop's type icon shows instead.";
+  });
+  document.addEventListener("reset", function (e) { if (e.target === form) { shopChoice = null; setTimeout(function () { renderShopPhoto(); var n = $("#pphoto-note"); if (n) n.textContent = SHOP_NOTE; }, 0); } }, true);
 
   /* ---------------- phone notifications (web push) ---------------- */
   var PUSH_KEY = (CFG.vapidPublicKey || "").trim();
@@ -2497,6 +2551,7 @@
   function showKind(k) {
     kind = k;
     if (k === "crew") renderLogoPreview();
+    if (k === "place") renderShopPhoto();
     $$(".seg-btn").forEach(function (x) { x.classList.toggle("active", x.dataset.kind === k); });
     $(".kind-meet").hidden = k !== "meet"; $(".kind-crew").hidden = k !== "crew"; $(".kind-place").hidden = k !== "place";
   }
@@ -2514,7 +2569,7 @@
   }
   function fillEdit(m, repost) {
     form.reset(); $("#out").hidden = true;
-    editing = { kind: m.kind, id: m.id, repost: repost };
+    editing = { kind: m.kind, id: m.id, repost: repost, photo: m.photo || "" };
     showKind(m.kind);
     setFormMode(true, m.kind);
     var set = function (n, v) { var el = form.elements[n]; if (el) el.value = v == null ? "" : v; };
@@ -2529,12 +2584,14 @@
     } else if (m.kind === "crew") {
       set("name", m.name); set("area", m.area); set("color", m.color || "#ff3b3b"); set("radius", m.radius || 3);
       var ls = m.links && m.links.length ? m.links : (m.link ? [m.link] : []);
+      set("club", m.club || "car");
       set("logo", (m.logo || "").replace(/^club_logos\//, "")); set("pagelink", ls[0] || ""); set("pagelink2", ls[1] || ""); set("pagelink3", ls[2] || ""); set("tags", m.tags);
       logoChoice = null; renderLogoPreview(); $("#logo-note").textContent = "Crew logo — square images look best, we'll crop it for you.";
     } else {
       set("pname", m.name); set("pcategory", m.category || "mechanic"); renderTagChips();
       $$("#ptag-chips input").forEach(function (i) { i.checked = (m.tags || []).indexOf(i.value) > -1; });
       set("parea", m.area); set("hours", m.hours); set("phone", m.phone); set("plink", m.link); set("pdetails", m.details);
+      set("pphoto", m.photo || ""); shopChoice = null; renderShopPhoto(); $("#pphoto-note").textContent = SHOP_NOTE;
     }
     picked = (m.coords && isFinite(m.coords[0]) && m.coords[0] !== null) ? [m.coords[0], m.coords[1]] : null;
     if (picked) setPin(picked);
@@ -2763,6 +2820,26 @@
       if (!ca) { toast("Pick the area from the list", "Start typing your city, municipality or province and choose it from the suggestions."); form.elements.area.focus(); return; }
       form.elements.area.value = f.area = ca;
     }
+    if (kind === "place" && f.parea && f.parea.trim()) {
+      var pa = canonicalArea(f.parea);
+      if (!pa) { toast("Pick the area from the list", "Start typing the shop's city, municipality or province and choose it from the suggestions."); form.elements.parea.focus(); return; }
+      form.elements.parea.value = f.parea = pa;
+    }
+
+    // A new shop photo was picked: upload it first, then save the form with its link.
+    if ((editing ? editing.kind : kind) === "place" && shopChoice && shopChoice.blob && API) {
+      if (sending) return;
+      if (AUTH_ON && !authValid()) { updateGate(); toast("Please sign in again", "Your session expired."); return; }
+      sending = true;
+      var pb = $("#submit-go"), pbt = pb.textContent; pb.disabled = true; pb.textContent = "Uploading photo…";
+      api({ action: "upload_shop_photo", blob: shopChoice.blob }).then(function (r) {
+        if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't upload the photo");
+        form.elements.pphoto.value = r.url; shopChoice = null;
+        sending = false; pb.disabled = false; pb.textContent = pbt;
+        if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event("submit", { cancelable: true }));
+      }).catch(function (err) { sending = false; pb.disabled = false; pb.textContent = pbt; toast("Couldn't upload the photo", (err && err.message) || ""); });
+      return;
+    }
 
     // A new crew logo was picked: upload it first, then save the form with its link.
     if ((editing ? editing.kind : kind) === "crew" && logoChoice && logoChoice.blob && API) {
@@ -2787,8 +2864,8 @@
         ? { kind: "meet", title: f.title, type: f.type, host: f.host, visibility: f.visibility || "public", start: f.start, end: f.end, place: f.place, details: f.details, link: f.link }
         : k === "place"
         ? { kind: "place", name: f.pname, category: f.pcategory, area: f.parea, tags: new FormData(form).getAll("ptag").join(", "),
-            hours: f.hours, phone: f.phone, link: f.plink, details: f.pdetails }
-        : { kind: "crew", name: f.name, area: f.area, color: f.color, radius: f.radius, logo: logoPath, link: f.pagelink,
+            hours: f.hours, phone: f.phone, link: f.plink, details: f.pdetails, photo: f.pphoto || "" }
+        : { kind: "crew", name: f.name, club: f.club || "car", area: f.area, color: f.color, radius: f.radius, logo: logoPath, link: f.pagelink,
             links: [f.pagelink, f.pagelink2, f.pagelink3].filter(function (x) { return x && x.trim(); }), tags: f.tags };
       pl.lat = picked[0]; pl.lng = picked[1];
       return pl;
@@ -2800,6 +2877,7 @@
       sending = true;
       var sbtn = $("#submit-go"); sbtn.disabled = true; sbtn.textContent = "Saving…";
       var up = payloadFor(editing.kind); up.action = "update"; up.id = editing.id;
+      if (editing.kind === "place") up.old_photo = editing.photo || "";
       api(up)
         .then(function (r) {
           if (r.auth) { updateGate(); throw new Error("Please sign in again."); }
@@ -2879,6 +2957,24 @@
   if (soon.length) setTimeout(function () {
     toast(soon.length === 1 ? "🏁 " + soon[0].title : "🏁 " + soon.length + " meets in the next 24h", soon.length === 1 ? countdown(soon[0]) + " · " + (soon[0].place || "") : "Check the Meets tab.", 7000);
   }, 900);
+
+  // "Support the developer" (website + home-screen app only — never in the Play app)
+  (function () {
+    var kofi = safeUrl(CFG.tipUrl), qr = /^[\w\/.\-]+\.(png|jpe?g|webp)$/i.test(CFG.gcashQr || "") ? CFG.gcashQr : "";
+    var show = !!(kofi || qr) && !IN_PLAY_APP;
+    $$("[data-tip]").forEach(function (a) { a.hidden = !show; });
+    $$("[data-tip-wrap]").forEach(function (w) { w.hidden = !show; });
+    if (!show) return;
+    $("#tip-kofi").hidden = !kofi; if (kofi) $("#tip-kofi").href = kofi;
+    $("#tip-gcash").hidden = !qr;
+    document.addEventListener("click", function (e) {
+      if (e.target.closest("[data-tip]")) {
+        e.preventDefault();
+        if (qr && !$("#tip-qr").getAttribute("src")) { $("#tip-qr").src = qr; $("#tip-qr-save").href = qr; }
+        $("#acct-menu").hidden = true; $("#tip-panel").hidden = false;
+      } else if (e.target.closest("[data-tip-close]") || e.target.id === "tip-panel") $("#tip-panel").hidden = true;
+    });
+  })();
 
   // Deep links: #meet=id or #crew=id
   function fromHash() {
