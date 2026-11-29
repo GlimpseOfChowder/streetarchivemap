@@ -60,7 +60,7 @@
   function load() {
     return ready.then(function () {
       return Promise.all([
-        sb.from("crews").select("id,name,area,color,radius_km,lat,lng,logo_url,link,tags,verified").eq("status", "live"),
+        sb.from("crews").select("id,name,area,color,radius_km,lat,lng,logo_url,link,links,tags,verified").eq("status", "live"),
         sb.from("meets").select("id,title,type,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,created_by,author:created_by(display_name)").eq("status", "live"),
         sb.from("places").select("id,name,category,tags,area,lat,lng,phone,hours,link,details").eq("status", "live"),
         sb.rpc("rsvp_counts"),
@@ -77,7 +77,7 @@
         branches: res[5] && !res[5].error ? res[5].data : [],
         crews: res[0].data.map(function (c) {
           return { id: c.id, name: c.name, area: c.area, color: c.color, radius_km: c.radius_km, lat: c.lat, lng: c.lng,
-                   logo: c.logo_url, link: c.link, tags: (c.tags || []).join(", "), verified: !!c.verified };
+                   logo: c.logo_url, link: c.link, links: linksOf(c), tags: (c.tags || []).join(", "), verified: !!c.verified };
         }),
         events: res[1].data.map(function (m) {
           return { id: m.id, title: m.title, type: m.type, host: m.host_crew || "", visibility: m.visibility,
@@ -125,7 +125,8 @@
               color: /^#[0-9a-f]{6}$/i.test(d.color || "") ? d.color : "#ff3b3b",
               radius_km: Math.min(30, Math.max(0.5, Number(d.radius) || 3)), lat: lat, lng: lng,
               logo_url: url(d.logo) || (/^club_logos\/[\w.\-]+$/.test(d.logo || "") ? d.logo : ""),
-              link: url(d.link), tags: tagList(d.tags) };
+              link: "", links: cleanLinks(d.links !== undefined ? d.links : d.link, socialLink), tags: tagList(d.tags) };
+      row.link = row.links[0] || "";
       base = slug(d.name);
     } else if (d.kind === "place") {
       if (!clean(d.name)) return { error: "Shop name is required." };
@@ -172,7 +173,7 @@
         it.start = toLocal(x.start_at); it.end = toLocal(x.end_at); it.place = x.place; it.details = x.details; it.link = x.link;
       } else if (d.kind === "crew") {
         it.name = x.name; it.area = x.area; it.color = x.color; it.radius = x.radius_km; it.logo = x.logo_url;
-        it.link = x.link; it.tags = (x.tags || []).join(", ");
+        it.link = x.link; it.links = linksOf(x); it.tags = (x.tags || []).join(", ");
       } else {
         it.name = x.name; it.category = x.category; it.area = x.area; it.tags = x.tags || []; it.hours = x.hours;
         it.phone = x.phone; it.link = x.link; it.details = x.details;
@@ -211,7 +212,7 @@
   function profile(d) {
     var id = d.user_id || uid(), me = id === uid();
     var qs = [
-      sb.from("profiles").select("id,display_name,avatar_url,bio,link,created_at,is_admin").eq("id", id).maybeSingle(),
+      sb.from("profiles").select("id,display_name,avatar_url,bio,link,links,created_at,is_admin").eq("id", id).maybeSingle(),
       sb.rpc("profile_stats", { uid: id }),
       sb.from("crew_members").select("crew_id,role,status,crew:crew_id(name,logo_url,color,verified,status)").eq("user_id", id).eq("status", "active"),
       sb.from("cars").select("*").eq("owner", id).order("created_at"),
@@ -224,7 +225,7 @@
       if (!p) return { ok: false, error: "This profile doesn't exist anymore." };
       var st = (res[1].data && res[1].data[0]) || {};
       return { ok: true, me: me, profile: {
-          id: p.id, name: p.display_name, avatar: p.avatar_url, bio: p.bio, link: p.link, joined: p.created_at, admin: !!p.is_admin },
+          id: p.id, name: p.display_name, avatar: p.avatar_url, bio: p.bio, link: p.link, links: linksOf(p), joined: p.created_at, admin: !!p.is_admin },
         stats: { posted: +st.meets_posted || 0, attended: +st.meets_attended || 0, cars: +st.cars || 0, led: +st.crews_led || 0 },
         crews: res[2].data.filter(function (x) { return x.crew && x.crew.status === "live"; }).map(function (x) {
           return { id: x.crew_id, role: x.role, name: x.crew.name, logo: x.crew.logo_url, color: x.crew.color, verified: !!x.crew.verified }; }),
@@ -236,6 +237,13 @@
     });
   }
   function multiline(s, max) { return String(s == null ? "" : s).replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, max); }
+  // up to 3 social links (old rows only have the single "link")
+  function linksOf(x) { return x && x.links && x.links.length ? x.links : (x && x.link ? [x.link] : []); }
+  function cleanLinks(list, fix) {
+    var out = [];
+    (Array.isArray(list) ? list : [list]).forEach(function (s) { var u = fix(s); if (u && out.indexOf(u) < 0 && out.length < 3) out.push(u.slice(0, 200)); });
+    return out;
+  }
   function socialLink(s) {
     s = String(s || "").trim();
     if (/^@[\w.]{1,40}$/.test(s)) return "https://instagram.com/" + s.slice(1);   // "@handle" = Instagram
@@ -244,7 +252,8 @@
   }
   function avatarPath(u) { var m = /\/object\/public\/avatars\/(.+)$/.exec(u || ""); return m ? m[1] : ""; }
   function saveProfile(d) {
-    var row = { display_name: clean(d.name, 40), bio: multiline(d.bio, 300), link: socialLink(d.link) };
+    var links = cleanLinks(d.links !== undefined ? d.links : d.link, socialLink);
+    var row = { display_name: clean(d.name, 40), bio: multiline(d.bio, 300), link: links[0] || "", links: links };
     if (!row.display_name) return Promise.resolve({ ok: false, error: "Your name can't be empty." });
     if (d.avatar !== undefined) row.avatar_url = d.avatar || "";
     return sb.from("profiles").update(row).eq("id", uid()).select("id").then(function (r) {
