@@ -599,6 +599,8 @@ a.mname { color: var(--text); text-decoration: none; }
 
 /* social links as small round icons (profile + crew panels) */
 .soc-row { display: flex; gap: 6px; margin-top: 6px; }
-.soc { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--sb); color: #fff; text-decoration: none; font-size: 11px; letter-spacing: .02em; border: 1px solid rgba(255,255,255,.12); transition: transform .15s; }
-.soc:hover { transform: scale(1.08); }
-.soc svg { fill: #fff; }
+.soc { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #161b26; color: var(--text); text-decoration: none; font-size: 11px; font-weight: 800; letter-spacing: .03em; border: 1px solid var(--line); transition: color .15s, border-color .15s, transform .15s; }
+.soc:hover, .soc:focus-visible { color: var(--acc); border-color: var(--acc); transform: scale(1.06); }
+.soc svg { fill: currentColor; }
+
+.link-more { margin-top: 6px; }

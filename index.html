@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=20261130a">
+  <link rel="stylesheet" href="styles.css?v=20261130b">
 </head>
 <body>
 
@@ -215,7 +215,11 @@
             </div>
             <input type="hidden" name="logo">
           </div>
-          <label>FB / IG page<input name="pagelink" type="url" placeholder="https://facebook.com/…"></label>
+          <label>Crew pages <span class="muted">(up to 3 — FB, IG, TikTok…)</span>
+            <input name="pagelink" type="url" placeholder="https://facebook.com/…">
+            <input name="pagelink2" type="url" placeholder="https://instagram.com/… (optional)" class="link-more">
+            <input name="pagelink3" type="url" placeholder="https://tiktok.com/@… (optional)" class="link-more">
+          </label>
           <label>Style tags (optional)<input name="tags" placeholder="JDM, Stance, Euro"></label>
         </div>
 
@@ -411,10 +415,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261130a"></script>
-  <script src="js/backend.js?v=20261130a"></script>
-  <script src="data/crews.js?v=20261130a"></script>
-  <script src="data/events.js?v=20261130a"></script>
-  <script src="script.js?v=20261130a"></script>
+  <script src="js/config.js?v=20261130b"></script>
+  <script src="js/backend.js?v=20261130b"></script>
+  <script src="data/crews.js?v=20261130b"></script>
+  <script src="data/events.js?v=20261130b"></script>
+  <script src="script.js?v=20261130b"></script>
 </body>
 </html>
