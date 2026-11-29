@@ -75,6 +75,7 @@
     return { id: str(r.id), title: str(r.title), type: str(r.type) || "meet", host: str(r.host),
       start: str(r.start), end: str(r.end) || undefined, place: str(r.place), coords: [lat, lng],
       details: str(r.details), link: str(r.link), visibility: str(r.visibility) || "public",
+      audience: ["car", "motor"].indexOf(str(r.audience)) > -1 ? str(r.audience) : "all",
       by: str(r.by), by_id: str(r.by_id), _src: "sheet" };
   }
   var TZ = "Asia/Manila";
@@ -326,6 +327,11 @@
       if (on) { if (!turfLayer.hasLayer(t._shape)) turfLayer.addLayer(t._shape); if (!blipLayer.hasLayer(t._marker)) blipLayer.addLayer(t._marker); }
       else { turfLayer.removeLayer(t._shape); blipLayer.removeLayer(t._marker); }
     });
+    Object.keys(meetMarker).forEach(function (id) {
+      var e = eventById[id], m = meetMarker[id]; if (!e || !m) return;
+      var on = e.audience === "all" ? (showClub.car || showClub.motor) : showClub[e.audience];
+      if (on) { if (!meetLayer.hasLayer(m)) meetLayer.addLayer(m); } else meetLayer.removeLayer(m);
+    });
     ["car", "motor"].forEach(function (k) { var b = $("#btn-" + k); b.classList.toggle("active", showClub[k]); b.setAttribute("aria-pressed", showClub[k] ? "true" : "false"); });
   }
   ["car", "motor"].forEach(function (k) {
@@ -493,13 +499,17 @@
   }
 
   /* ---------------- meets ---------------- */
+  var AUD = { all: { icon: "🚗🏍", label: "Everyone" }, car: { icon: "🚗", label: "Cars" }, motor: { icon: "🏍", label: "Motors" } };
+  function audOf(e) { return AUD[e.audience] || AUD.all; }
   var FLAG = "<svg viewBox='0 0 24 24'><path d='M5 3h2v18H5V3Zm3 1h11l-2 4 2 4H8V4Z'/></svg>";
   var meetLayer = L.layerGroup().addTo(map);
   var meetMarker = {};
   EVENTS.forEach(function (e) {
+    if (e.audience !== "car" && e.audience !== "motor") e.audience = "all";
     var icon = L.divIcon({
       className: "blip-wrap", iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -14],
-      html: "<div class='meet-blip" + (isLive(e) ? " live" : "") + "'><div class='pulse'></div><div class='core'>" + FLAG + "</div></div>"
+      html: "<div class='meet-blip" + (isLive(e) ? " live" : "") + "'><div class='pulse'></div><div class='core'>" + FLAG + "</div>" +
+        (e.audience !== "all" ? "<span class='meet-aud'>" + AUD[e.audience].icon + "</span>" : "") + "</div>"
     });
     var m = L.marker(e.coords, { icon: icon, title: e.title, zIndexOffset: 500 })
       .bindPopup(function () { return meetPopup(e); }, { maxWidth: Math.min(320, window.innerWidth - 50), autoPanPaddingTopLeft: [12, 80], autoPanPaddingBottomRight: [12, 90] });
@@ -514,7 +524,7 @@
     var link = safeUrl(e.link);
     var dest = e.coords[0] + "," + e.coords[1];
     var html = "<div class='pop'>";
-    html += "<span class='tag tag-type'>" + esc(TYPE_LABEL[e.type] || "Meet") + "</span>" + (e.sample ? "<span class='tag tag-sample'>Sample</span>" : "") + (e.visibility === "crew" ? "<span class='tag tag-sample'>Crew only</span>" : "") + (isLive(e) ? "<span class='tag tag-live'>Live</span>" : "");
+    html += "<span class='tag tag-type'>" + esc(TYPE_LABEL[e.type] || "Meet") + "</span>" + "<span class='tag tag-aud'>" + audOf(e).icon + " " + esc(audOf(e).label) + "</span>" + (e.sample ? "<span class='tag tag-sample'>Sample</span>" : "") + (e.visibility === "crew" ? "<span class='tag tag-sample'>Crew only</span>" : "") + (isLive(e) ? "<span class='tag tag-live'>Live</span>" : "");
     html += "<h3>" + esc(e.title) + "</h3>";
     html += "<div class='sub'><span class='when'>" + esc(fmtFull.format(e.startD)) + (e.end ? " – " + esc(fmtTime.format(e.endD)) : "") + "</span> · <span class='countdown'>" + esc(countdown(e)) + "</span></div>";
     if (host) html += "<div class='crew-row' style='--c:" + esc(host.color) + "'>" + (host.logo ? "<img src='" + esc(host.logo) + "' alt=''>" : "") + "<div>Hosted by <a data-goto-crew='" + esc(host.id) + "' href='#'>" + esc(host.name) + "</a></div></div>";
@@ -549,6 +559,7 @@
   function closePanelOnMobile() { if (mq.matches) setSheet("peek"); }
   function focusMeet(id) {
     var e = eventById[id], m = meetMarker[id]; if (!e) return;
+    if (m && !meetLayer.hasLayer(m)) { if (e.audience === "motor") showClub.motor = true; else showClub.car = true; applyClubFilter(); }
     closePanelOnMobile();
     map.flyTo(e.coords, Math.max(map.getZoom(), 14), { duration: 0.8 });
     map.once("moveend", function () { m.openPopup(); });
@@ -878,7 +889,7 @@
       return "<li class='card' data-goto-meet='" + esc(e.id) + "' style='--c:" + esc(host ? host.color : "var(--acc)") + "'>" +
         "<div class='date'><b>" + esc(fmtDay.format(e.startD)) + "</b><span>" + esc(fmtMon.format(e.startD)) + "</span></div>" +
         "<div class='meta'><h4>" + (isNew(e) ? "<span class='tag tag-new'>New</span>" : "") + (e.sample ? "<span class='tag tag-sample'>Sample</span>" : "") + (rem[e.id] ? "🔔 " : "") + esc(e.title) + "</h4>" +
-        "<p><span class='countdown'>" + esc(countdown(e)) + "</span> · " + esc(fmtTime.format(e.startD)) + (host ? " · " + esc(host.name) : "") + dist +
+        "<p>" + audOf(e).icon + " <span class='countdown'>" + esc(countdown(e)) + "</span> · " + esc(fmtTime.format(e.startD)) + (host ? " · " + esc(host.name) : "") + dist +
         (GOING[e.id] ? " · <span class='going-n'>🚗 " + GOING[e.id] + "</span>" : "") + (MYRSVP && MYRSVP[e.id] !== undefined ? " <span class='going-me'>✓ going</span>" : "") + "</p>" +
         "<p>" + esc(e.place || "") + "</p></div></li>";
     }).join("");
@@ -2546,7 +2557,14 @@
   }
   renderHostOptions("");
 
-  form.elements.host.addEventListener("change", function () { updateVisibilityField("host"); });
+  var audTouched = false;
+  form.elements.host.addEventListener("change", function () {
+    updateVisibilityField("host");
+    var c = crewById[form.elements.host.value];
+    if (!audTouched) form.elements.audience.value = c ? ({ car: "car", motor: "motor" }[c.club] || "all") : "all";
+  });
+  form.elements.audience.addEventListener("change", function () { audTouched = true; });
+  document.addEventListener("reset", function (e) { if (e.target === form) audTouched = false; }, true);
   form.elements.visibility.addEventListener("change", function () { updateVisibilityField("visibility"); });
   function openModal() { if (editing) { editing = null; form.reset(); renderTagChips(); picked = null; $("#pick-coords").textContent = "No location yet"; } setFormMode(false); updateVisibilityField();
     if (authValid()) loadMyCrews();   // pick up crews you joined since the page loaded
@@ -2602,7 +2620,7 @@
     var set = function (n, v) { var el = form.elements[n]; if (el) el.value = v == null ? "" : v; };
     if (m.kind === "meet") {
       renderHostOptions(m.host || "");
-      set("title", m.title); set("type", m.type || "meet"); set("host", m.host || "");
+      set("title", m.title); set("type", m.type || "meet"); set("host", m.host || ""); set("audience", m.audience || "all"); audTouched = true;
       set("start_date", (m.start || "").slice(0, 10)); set("start_time", (m.start || "").slice(11, 16));
       set("end_date", (m.end || "").slice(0, 10)); set("end_time", (m.end || "").slice(11, 16));
       set("place", m.place); set("details", m.details); set("link", m.link);
@@ -2888,7 +2906,7 @@
 
     function payloadFor(k) {
       var pl = k === "meet"
-        ? { kind: "meet", title: f.title, type: f.type, host: f.host, visibility: f.visibility || "public", start: f.start, end: f.end, place: f.place, details: f.details, link: f.link }
+        ? { kind: "meet", title: f.title, type: f.type, audience: f.audience || "all", host: f.host, visibility: f.visibility || "public", start: f.start, end: f.end, place: f.place, details: f.details, link: f.link }
         : k === "place"
         ? { kind: "place", name: f.pname, category: f.pcategory, area: f.parea, tags: new FormData(form).getAll("ptag").join(", "),
             hours: f.hours, phone: f.phone, link: f.plink, details: f.pdetails, photo: f.pphoto || "" }
