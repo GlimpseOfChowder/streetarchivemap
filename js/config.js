@@ -40,5 +40,8 @@ window.SA_CONFIG = {
   // It's shown on the website and home-screen app only — never inside the Google Play app.
   tipUrl: "https://ko-fi.com/streetarchivemap",
   // GCash / InstaPay QR image for local supporters (same rule: never shown in the Play app). "" to hide.
-  gcashQr: "img/gcash-qr.png"
+  gcashQr: "img/gcash-qr.png",
+
+  // The site's own social pages (Facebook, Instagram, TikTok…). Shown as icons in the footer. [] to hide.
+  siteSocials: ["https://www.facebook.com/profile.php?id=61596995583608", "https://www.instagram.com/streetarchivemap/"]
 };
