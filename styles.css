@@ -596,3 +596,9 @@ a.mname { color: var(--text); text-decoration: none; }
 .locs li.here .lname { font-weight: 700; color: var(--acc); }
 .locs .btn.sm { height: 28px; padding: 0 8px; font-size: 12px; }
 .locs .add-branch { margin-top: 6px; }
+
+/* social links as small round icons (profile + crew panels) */
+.soc-row { display: flex; gap: 6px; margin-top: 6px; }
+.soc { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--sb); color: #fff; text-decoration: none; font-size: 11px; letter-spacing: .02em; border: 1px solid rgba(255,255,255,.12); transition: transform .15s; }
+.soc:hover { transform: scale(1.08); }
+.soc svg { fill: #fff; }
