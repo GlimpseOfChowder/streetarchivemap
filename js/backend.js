@@ -64,7 +64,8 @@
         sb.from("meets").select("id,title,type,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,created_by,author:created_by(display_name)").eq("status", "live"),
         sb.from("places").select("id,name,category,tags,area,lat,lng,phone,hours,link,details").eq("status", "live"),
         sb.rpc("rsvp_counts"),
-        sb.from("crew_turfs").select("id,crew_id,area,lat,lng,radius_km")
+        sb.from("crew_turfs").select("id,crew_id,area,lat,lng,radius_km"),
+        sb.from("place_branches").select("id,place_id,area,lat,lng,phone,hours")
       ]);
     }).then(function (res) {
       res.slice(0, 3).forEach(function (r) { if (r.error) throw r.error; });
@@ -73,6 +74,7 @@
       return {
         going: going,
         turfs: res[4] && !res[4].error ? res[4].data : [],
+        branches: res[5] && !res[5].error ? res[5].data : [],
         crews: res[0].data.map(function (c) {
           return { id: c.id, name: c.name, area: c.area, color: c.color, radius_km: c.radius_km, lat: c.lat, lng: c.lng,
                    logo: c.logo_url, link: c.link, tags: (c.tags || []).join(", "), verified: !!c.verified };
@@ -350,6 +352,17 @@
   }
   function deleteTurf(d) { return sb.from("crew_turfs").delete().eq("id", d.id).select("id").then(expectOne); }
 
+  /* ---------- shop branches (whoever added the shop, or the site admin) ---------- */
+  function saveBranch(d) {
+    var lat = Number(d.lat), lng = Number(d.lng);
+    if (!isFinite(lat) || !isFinite(lng)) return Promise.resolve({ ok: false, error: "Pick the branch location on the map." });
+    var row = { area: clean(d.area, 80), lat: lat, lng: lng, phone: clean(d.phone, 40).replace(/[^\d+\-() ]/g, ""), hours: clean(d.hours, 80) };
+    if (!row.area) return Promise.resolve({ ok: false, error: "Add the branch's area (e.g. Angeles, Pampanga)." });
+    var q = d.id ? sb.from("place_branches").update(row).eq("id", d.id) : sb.from("place_branches").insert(Object.assign({ place_id: d.place_id }, row));
+    return q.select("id").then(expectOne);
+  }
+  function deleteBranch(d) { return sb.from("place_branches").delete().eq("id", d.id).select("id").then(expectOne); }
+
   /* ---------- feedback ---------- */
   // Works signed in or not; only the admin can read it back.
   function sendFeedback(d) {
@@ -575,6 +588,8 @@
       if (d.action === "feedback_list") return feedbackList();
       if (d.action === "save_turf") return saveTurf(d);
       if (d.action === "delete_turf") return deleteTurf(d);
+      if (d.action === "save_branch") return saveBranch(d);
+      if (d.action === "delete_branch") return deleteBranch(d);
       if (d.action === "feedback_action") return feedbackAction(d);
       if (d.action === "admin_list") return adminList();
       if (String(d.action || "").indexOf("admin_") === 0) return adminAction(d);
