@@ -1,7 +1,7 @@
 {
-  "name": "Street Archive: Car Scene Map",
+  "name": "Street Archive: Car & Motor Scene Map",
   "short_name": "Street Archive",
-  "description": "Car crews, turf, meets, cruises, car shows and shops in the Philippines — on one map.",
+  "description": "Car and motor crews, turf, meets, rides, shows and shops in the Philippines — on one map.",
   "id": "./",
   "start_url": "./?source=app",
   "scope": "./",
