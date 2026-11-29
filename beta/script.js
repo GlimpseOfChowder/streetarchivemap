@@ -845,10 +845,39 @@
     }).join("");
   }
 
-  // "Capas, Tarlac" -> "Tarlac"; "Pampanga" -> "Pampanga" (the last part of the area is the group)
+  /* ---------------- areas: official list of PH provinces / cities / municipalities ---------------- */
+  var PH = window.SA_PH || {};
+  var AREA_LC = {}, PROV_LC = {}, CITY_PROV = {};   // lower-case lookups
+  Object.keys(PH).forEach(function (prov) {
+    AREA_LC[prov.toLowerCase()] = prov; PROV_LC[prov.toLowerCase()] = prov;
+    PH[prov].forEach(function (c) {
+      AREA_LC[(c + ", " + prov).toLowerCase()] = c + ", " + prov;
+      [c, c.replace(/ City$/, "")].forEach(function (n) {
+        n = n.toLowerCase(); CITY_PROV[n] = CITY_PROV[n] === undefined ? prov : (CITY_PROV[n] === prov ? prov : null);   // null = name used in 2+ provinces
+      });
+    });
+  });
+  function canonicalArea(v) { return AREA_LC[String(v || "").trim().replace(/\s+/g, " ").replace(/\s*,\s*/g, ", ").toLowerCase()] || ""; }
+  var areaListReady = false;
+  function fillAreaList() {   // the suggestion list is big, so it's built the first time someone types an area
+    if (areaListReady || !$("#ph-areas")) return; areaListReady = true;
+    var h = [];
+    Object.keys(PH).sort().forEach(function (prov) {
+      h.push("<option value='" + esc(prov) + "'>Whole province</option>");
+      PH[prov].forEach(function (c) { h.push("<option value='" + esc(c + ", " + prov) + "'></option>"); });
+    });
+    $("#ph-areas").innerHTML = h.join("");
+  }
+  document.addEventListener("focusin", function (e) { if (e.target.getAttribute && e.target.getAttribute("list") === "ph-areas") fillAreaList(); });
+  // Which province an area belongs to — works for picked areas and older typed ones ("Tarlac City", "Manila", "Clark, Pampanga").
   function regionOf(area) {
     var parts = String(area || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean);
-    return parts.length ? parts[parts.length - 1] : "Other";
+    if (!parts.length) return "Other";
+    var last = parts[parts.length - 1].toLowerCase(), first = parts[0].toLowerCase();
+    if (PROV_LC[last]) return PROV_LC[last];
+    if (CITY_PROV[last]) return CITY_PROV[last];
+    if (CITY_PROV[first]) return CITY_PROV[first];
+    return parts[parts.length - 1];
   }
   function renderCrews() {
     $("#crew-count").textContent = CREWS.length;
@@ -2130,6 +2159,11 @@
     if (!picked) { toast("Pick the location first", "Tap “📍 Pick location on map”."); return; }
     var f = this, btn = $("#turf-save"); btn.disabled = true; btn.textContent = "Saving…";
     var isBranch = turfEditing.mode === "branch";
+    var ta = f.elements.area.value.trim();
+    if (ta) {
+      if (!canonicalArea(ta)) { btn.disabled = false; btn.textContent = "Save"; toast("Pick the area from the list", "Start typing the city, municipality or province and choose it from the suggestions."); f.elements.area.focus(); return; }
+      f.elements.area.value = canonicalArea(ta);
+    }
     api(isBranch
       ? { action: "save_branch", id: turfEditing.id, place_id: turfEditing.place_id, area: f.elements.area.value, phone: f.elements.phone.value, hours: f.elements.hours.value, lat: picked[0], lng: picked[1] }
       : { action: "save_turf", id: turfEditing.id, crew_id: turfEditing.crew_id, area: f.elements.area.value, radius: f.elements.radius.value, lat: picked[0], lng: picked[1] })
@@ -2634,6 +2668,11 @@
     if (kind === "crew" && !f.name) { toast("Crew name is required"); return; }
     if (kind === "place" && !f.pname) { toast("Shop / place name is required"); return; }
     if (kind === "place" && !API) { toast("Shops need the database", "Set supabaseUrl / supabaseKey in js/config.js."); return; }
+    if (kind === "crew" && f.area && f.area.trim()) {
+      var ca = canonicalArea(f.area);
+      if (!ca) { toast("Pick the area from the list", "Start typing your city, municipality or province and choose it from the suggestions."); form.elements.area.focus(); return; }
+      form.elements.area.value = f.area = ca;
+    }
 
     // A new crew logo was picked: upload it first, then save the form with its link.
     if ((editing ? editing.kind : kind) === "crew" && logoChoice && logoChoice.blob && API) {
