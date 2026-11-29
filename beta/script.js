@@ -1464,7 +1464,7 @@
     h += "<div class='crew-head' style='--c:" + esc(c.color || "#ffd400") + "'>" + (c.logo ? "<img src='" + esc(c.logo) + "' alt=''>" : "") +
       "<div><div class='muted small'>" + esc([c.area].concat(extras.map(function (x) { return x.area; })).filter(Boolean).join(" · ")) +
       (c.verified ? " · <span class='verified'>✔</span> Verified crew" : "") + "</div>" +
-      (link ? "<a class='prof-link' href='" + esc(link) + "' target='_blank' rel='noopener'>Crew page ↗</a>" : "") + "</div>" +
+      (link ? "<div class='soc-row'>" + socialIcon(link, c.name) + "</div>" : "") + "</div>" +
       (c.turf ? "<button class='btn sm' data-goto-crew='" + esc(id) + "'>Show on map</button>" : "") + "</div>";
     if (!canMembers && AUTH_ON) {
       var mm = MY[id];
@@ -1732,12 +1732,28 @@
     if (st.cars >= 3) b.push(["🔧", "Collector · 3+ cars"]); else if (st.cars >= 1) b.push(["🔧", "Garage"]);
     return b;
   }
+  // A social link shown as a small round icon (tooltip = where it goes) instead of the long address.
+  var SOCIAL = [
+    [/(^|\.)(facebook\.com|fb\.com|fb\.me|m\.me)$/, "Facebook", "FB", "#1877f2"],
+    [/(^|\.)instagram\.com$/, "Instagram", "IG", "linear-gradient(45deg,#f9ce34,#ee2a7b 55%,#6228d7)"],
+    [/(^|\.)tiktok\.com$/, "TikTok", "TT", "#111"],
+    [/(^|\.)(youtube\.com|youtu\.be)$/, "YouTube", "YT", "#ff0033"],
+    [/(^|\.)(x\.com|twitter\.com)$/, "X", "X", "#111"],
+    [/(^|\.)threads\.net$/, "Threads", "@", "#111"]
+  ];
+  function socialIcon(url, label) {
+    var host = ""; try { host = new URL(url).hostname.toLowerCase(); } catch (e) { return ""; }
+    var s = SOCIAL.filter(function (x) { return x[0].test(host); })[0];
+    var name = s ? s[1] : host.replace(/^www\./, "");
+    return "<a class='soc' href='" + esc(url) + "' target='_blank' rel='noopener' title='" + esc((label ? label + " on " : "") + name) + "' aria-label='" + esc(name) + "' style='--sb:" + (s ? s[3] : "#2a3142") + "'>" +
+      (s ? "<b>" + s[2] + "</b>" : "<svg viewBox='0 0 24 24' width='16' height='16'><path d='M10.6 13.4a1 1 0 0 1 0-1.4l3.5-3.5a1 1 0 1 1 1.4 1.4L12 13.4a1 1 0 0 1-1.4 0Zm-3.4 5.1a4 4 0 0 1-2.9-6.8l2.1-2.1a1 1 0 0 1 1.4 1.4l-2.1 2.1a2 2 0 0 0 2.9 2.9l2.1-2.1a1 1 0 1 1 1.4 1.4l-2.1 2.1a4 4 0 0 1-2.8 1.1Zm9.2-5.6a1 1 0 0 1-.7-1.7l2.1-2.1a2 2 0 0 0-2.9-2.9l-2.1 2.1a1 1 0 0 1-1.4-1.4l2.1-2.1a4 4 0 0 1 5.7 5.7l-2.1 2.1a1 1 0 0 1-.7.3Z'/></svg>") + "</a>";
+  }
   function renderProfile(r) {
     var p = r.profile, h = "";
     var joined = new Date(p.joined), link = safeUrl(p.link);
     h += "<div class='prof-head'><span class='mav lg'>" + (p.avatar ? "<img src='" + esc(p.avatar) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(p.name || "?")) + "</b>") + "</span>" +
       "<div><h2>" + esc(p.name || "Member") + "</h2><div class='muted small'>" + (isNaN(joined) ? "" : "Member since " + esc(fmtMon.format(joined)) + " " + joined.getFullYear() + " · ") + r.stats.attended + " meet" + (r.stats.attended === 1 ? "" : "s") + " attended</div>" +
-      (link ? "<a class='prof-link' href='" + esc(link) + "' target='_blank' rel='noopener'>" + esc(link.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")) + " ↗</a>" : "") + "</div></div>";
+      (link ? "<div class='soc-row'>" + socialIcon(link) + "</div>" : "") + "</div></div>";
     var badges = badgesFor(r);
     if (badges.length) h += "<div class='badges'>" + badges.map(function (x) { return "<span class='badge-chip' title='" + esc(x[1]) + "'>" + x[0] + " " + esc(x[1]) + "</span>"; }).join("") + "</div>";
     if (p.bio) h += "<p class='prof-bio'>" + esc(p.bio).replace(/\n/g, "<br>") + "</p>";
