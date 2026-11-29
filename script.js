@@ -282,6 +282,7 @@
     var m = L.marker(pos, { icon: icon, title: names, riseOnHover: true })
       .bindPopup(function () { return turfPopup(t); }, { maxWidth: Math.min(300, window.innerWidth - 50), autoPanPaddingTopLeft: [12, 80], autoPanPaddingBottomRight: [12, 90] });
     blipLayer.addLayer(m);
+    t._shape = shape; t._marker = m;
     // "Show on map" / share links go to a crew's main turf
     t.crews.forEach(function (c) { if (t.mains.indexOf(c.id) > -1 || !crewMarker[c.id]) { crewMarker[c.id] = m; c._turf = t; c._pos = pos; } });
   });
@@ -312,6 +313,27 @@
     t.crews.forEach(function (c) { html += reportLink("crew", c, t.crews.length > 1 ? c.name : ""); });
     return html + "</div>";
   }
+
+  // Car club / motor club filters (car & motor clubs show while either one is on)
+  var showClub = { car: true, motor: true };
+  function turfVisible(t) {
+    return t.crews.some(function (c) { var k = c.club || "car"; return k === "mixed" ? (showClub.car || showClub.motor) : showClub[k]; });
+  }
+  function applyClubFilter() {
+    turfs.forEach(function (t) {
+      if (!t._marker) return;
+      var on = turfVisible(t);
+      if (on) { if (!turfLayer.hasLayer(t._shape)) turfLayer.addLayer(t._shape); if (!blipLayer.hasLayer(t._marker)) blipLayer.addLayer(t._marker); }
+      else { turfLayer.removeLayer(t._shape); blipLayer.removeLayer(t._marker); }
+    });
+    ["car", "motor"].forEach(function (k) { var b = $("#btn-" + k); b.classList.toggle("active", showClub[k]); b.setAttribute("aria-pressed", showClub[k] ? "true" : "false"); });
+  }
+  ["car", "motor"].forEach(function (k) {
+    $("#btn-" + k).onclick = function () {
+      showClub[k] = !showClub[k]; map.closePopup(); applyClubFilter();
+      toast(showClub[k] ? (k === "car" ? "🚗 Car clubs shown" : "🏍 Motor clubs shown") : (k === "car" ? "Car clubs hidden" : "Motor clubs hidden"), "", 1500);
+    };
+  });
 
   $("#btn-turf").onclick = function () {
     var on = map.hasLayer(turfLayer);
@@ -534,6 +556,8 @@
   }
   function focusCrew(id) {
     var c = crewById[id], m = crewMarker[id]; if (!c || !m) return;
+    // a hidden club type comes back on when you jump to one of its crews
+    if (c._turf && !turfVisible(c._turf)) { if (c.club === "motor") showClub.motor = true; else showClub.car = true; applyClubFilter(); }
     closePanelOnMobile();
     map.flyTo(c._pos, Math.max(map.getZoom(), 12), { duration: 0.8 });
     map.once("moveend", function () { m.openPopup(); });

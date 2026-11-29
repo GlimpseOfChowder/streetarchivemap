@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=20261130m">
+  <link rel="stylesheet" href="styles.css?v=20261130n">
 </head>
 <body>
 
@@ -129,6 +129,8 @@
     <button id="btn-layer" class="round" title="Switch map style">
       <svg viewBox="0 0 24 24"><path d="m12 2 10 6-10 6L2 8l10-6Zm-8.3 9.9L12 17l8.3-5.1L22 13l-10 6-10-6 1.7-1.1Z"/></svg>
     </button>
+    <button id="btn-car" class="round active emo" title="Show / hide car clubs" aria-pressed="true"><span>🚗</span></button>
+    <button id="btn-motor" class="round active emo" title="Show / hide motor clubs" aria-pressed="true"><span>🏍</span></button>
     <button id="btn-places" class="round active" title="Show / hide shops">
       <svg viewBox="0 0 24 24"><path d="M22.7 19 13.6 9.9c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4Z"/></svg>
     </button>
@@ -443,10 +445,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261130m"></script>
-  <script src="js/backend.js?v=20261130m"></script>
-  <script src="data/crews.js?v=20261130m"></script>
-  <script src="data/events.js?v=20261130m"></script>
+  <script src="js/config.js?v=20261130n"></script>
+  <script src="js/backend.js?v=20261130n"></script>
+  <script src="data/crews.js?v=20261130n"></script>
+  <script src="data/events.js?v=20261130n"></script>
   <div id="tip-panel" class="modal" hidden>
     <div class="modal-card tip-card" role="dialog" aria-modal="true" aria-labelledby="tip-title">
       <button class="modal-x" data-tip-close aria-label="Close">×</button>
@@ -471,7 +473,7 @@
     </div>
   </div>
   <datalist id="ph-areas"></datalist>
-  <script src="data/ph-places.js?v=20261130m"></script>
-  <script src="script.js?v=20261130m"></script>
+  <script src="data/ph-places.js?v=20261130n"></script>
+  <script src="script.js?v=20261130n"></script>
 </body>
 </html>
