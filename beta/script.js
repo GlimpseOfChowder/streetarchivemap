@@ -334,35 +334,65 @@
   var placeById = {};
   PLACES.forEach(function (p) { placeById[p.id] = p; });
   var placeLayer = L.layerGroup().addTo(map);
-  var placeMarker = {};
+  var placeMarker = {}, branchMarker = {};
+  // Shop branches: same shop, more pins (each can have its own phone / hours).
+  var BRANCHES = (REMOTE.branches || []).filter(function (b) { return placeById[b.place_id] && num(b.lat) !== null && num(b.lng) !== null; })
+    .map(function (b) { return { id: str(b.id), place_id: str(b.place_id), area: str(b.area), phone: str(b.phone), hours: str(b.hours), coords: [num(b.lat), num(b.lng)] }; });
+  function branchesOf(pid) { return BRANCHES.filter(function (b) { return b.place_id === pid; }); }
+  function placeSpots(p) { return [p.coords].concat(branchesOf(p.id).map(function (b) { return b.coords; })); }
+  function nearestKm(spots) { return Math.min.apply(null, spots.map(function (s) { return km(myPos, s); })); }
+  function placeIcon(p) {
+    return L.divIcon({ className: "blip-wrap", iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -14],
+      html: "<div class='place-blip' style='--c:" + catOf(p).color + "'>" + placeSvg(p, 15) + "</div>" });
+  }
+  var POPUP_OPTS = { maxWidth: Math.min(320, window.innerWidth - 50), autoPanPaddingTopLeft: [12, 80], autoPanPaddingBottomRight: [12, 90] };
   PLACES.forEach(function (p) {
-    var c = catOf(p);
-    var icon = L.divIcon({ className: "blip-wrap", iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -14],
-      html: "<div class='place-blip' style='--c:" + c.color + "'>" + placeSvg(p, 15) + "</div>" });
-    var m = L.marker(p.coords, { icon: icon, title: p.name, zIndexOffset: 200 }).bindPopup(function () { return placePopup(p); }, { maxWidth: Math.min(320, window.innerWidth - 50), autoPanPaddingTopLeft: [12, 80], autoPanPaddingBottomRight: [12, 90] });
+    var m = L.marker(p.coords, { icon: placeIcon(p), title: p.name, zIndexOffset: 200 }).bindPopup(function () { return placePopup(p); }, POPUP_OPTS);
     placeLayer.addLayer(m); placeMarker[p.id] = m;
   });
-  function placePopup(p) {
-    var c = catOf(p), dest = p.coords[0] + "," + p.coords[1], link = safeUrl(p.link);
+  BRANCHES.forEach(function (b) {
+    var p = placeById[b.place_id];
+    var m = L.marker(b.coords, { icon: placeIcon(p), title: p.name + " · " + b.area, zIndexOffset: 200 }).bindPopup(function () { return placePopup(p, b); }, POPUP_OPTS);
+    placeLayer.addLayer(m); branchMarker[b.id] = m;
+  });
+  var MYPLACES = {};   // shops you added (you can manage their branches)
+  function canManagePlace(p) { return p._src === "sheet" && authValid() && (ROLE.admin || !!MYPLACES[p.id]); }
+  function placePopup(p, br) {
+    var c = catOf(p), here = br ? br.coords : p.coords, dest = here[0] + "," + here[1], link = safeUrl(p.link);
+    var phone = (br && br.phone) || p.phone, hours = (br && br.hours) || p.hours, list = branchesOf(p.id);
     var html = "<div class='pop'><span class='tag' style='background:" + c.color + "22;color:" + c.color + "'>" + esc(c.label) + "</span>";
     html += "<h3>" + esc(p.name) + "</h3>";
-    if (p.area) html += "<div class='sub'>📍 " + esc(p.area) + "</div>";
+    if (br ? br.area : p.area) html += "<div class='sub'>📍 " + esc(br ? br.area : p.area) + (list.length ? " · " + (br ? "branch" : "main") : "") + "</div>";
     if (p.tags.length) html += "<div class='ptags'>" + p.tags.map(function (t) { return "<span class='tag tag-type'>" + esc(t) + "</span>"; }).join("") + "</div>";
-    if (p.hours) html += "<p>🕒 " + esc(p.hours) + "</p>";
+    if (hours) html += "<p>🕒 " + esc(hours) + "</p>";
     if (p.details) html += "<p>" + esc(p.details) + "</p>";
     html += "<div class='actions'>";
-    if (p.phone) html += "<a class='btn sm btn-accent' href='tel:" + esc(p.phone.replace(/[^\d+]/g, "")) + "'>📞 Call</a>";
+    if (phone) html += "<a class='btn sm btn-accent' href='tel:" + esc(phone.replace(/[^\d+]/g, "")) + "'>📞 Call</a>";
     html += "<a class='btn sm' target='_blank' rel='noopener' href='https://waze.com/ul?ll=" + dest + "&navigate=yes'>Waze</a>";
     html += "<a class='btn sm' target='_blank' rel='noopener' href='https://www.google.com/maps/dir/?api=1&destination=" + dest + "'>Maps</a>";
     if (link) html += "<a class='btn sm' target='_blank' rel='noopener' href='" + esc(link) + "'>Page ↗</a>";
     html += "<button class='btn sm' data-share='place=" + esc(p.id) + "'>Share</button>";
-    return html + "</div>" + adminButtons("place", p) + reportLink("place", p) + "</div>";
+    html += "</div>";
+    // all locations of this shop (+ add / edit / remove for whoever added it, or the admin)
+    var mine = canManagePlace(p);
+    if (list.length || mine) {
+      html += "<div class='locs'><h5>Locations · " + (1 + list.length) + "</h5><ul>" +
+        "<li class='" + (br ? "" : "here") + "'><span class='lname'>" + esc(p.area || "Main") + " <small class='muted'>main</small></span>" +
+        (br ? "<button class='btn sm' data-loc-go='" + esc(p.id) + "'>Show</button>" : "") + "</li>" +
+        list.map(function (b) {
+          return "<li class='" + (br && br.id === b.id ? "here" : "") + "'><span class='lname'>" + esc(b.area) + "</span>" +
+            (br && br.id === b.id ? "" : "<button class='btn sm' data-loc-go='" + esc(p.id) + "' data-branch='" + esc(b.id) + "'>Show</button>") +
+            (mine ? "<button class='btn sm' data-branch-edit='" + esc(b.id) + "'>Edit</button><button class='btn sm btn-danger' data-branch-del='" + esc(b.id) + "'>Remove</button>" : "") + "</li>";
+        }).join("") + "</ul>" +
+        (mine && list.length < 9 ? "<button class='btn sm add-branch' data-branch-new='" + esc(p.id) + "'>+ Add branch</button>" : "") + "</div>";
+    }
+    return html + adminButtons("place", p) + reportLink("place", p) + "</div>";
   }
-  function focusPlace(id) {
-    var p = placeById[id], m = placeMarker[id]; if (!p) return;
+  function focusPlace(id, branchId) {
+    var p = placeById[id], m = branchId ? branchMarker[branchId] : placeMarker[id]; if (!p || !m) return;
     if (!map.hasLayer(placeLayer)) { map.addLayer(placeLayer); $("#btn-places").classList.add("active"); }
-    closePanelOnMobile();
-    map.flyTo(p.coords, Math.max(map.getZoom(), 15), { duration: 0.8 });
+    closePanelOnMobile(); map.closePopup();
+    map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 15), { duration: 0.8 });
     map.once("moveend", function () { m.openPopup(); });
     history.replaceState(null, "", "#place=" + encodeURIComponent(id));
   }
@@ -383,18 +413,45 @@
     $("#place-tag").hidden = !Object.keys(used).length;
   }
   $("#place-tag").onchange = function () { placeTag = this.value; renderPlaces(); };
+  /* grouped lists: open / closed state of each group (kept while the page is open) */
+  var OPEN_GRP = { crews: {}, places: {} };
+  function grpHtml(kind, key, head, items, open) {
+    return "<li class='grp" + (open ? " open" : "") + "' data-grp='" + esc(kind + "|" + key) + "'>" +
+      "<button type='button' class='grp-head' aria-expanded='" + (open ? "true" : "false") + "'>" + head +
+      "<span class='grp-n'>" + items.length + "</span><span class='chev'>›</span></button>" +
+      "<ul class='grp-list'>" + items.join("") + "</ul></li>";
+  }
+  function bindGroups(listEl) {
+    $$(".grp-head", listEl).forEach(function (b) {
+      b.onclick = function () {
+        var g = b.parentNode, k = g.dataset.grp.split("|"), open = !g.classList.contains("open");
+        g.classList.toggle("open", open); b.setAttribute("aria-expanded", open ? "true" : "false");
+        OPEN_GRP[k[0]][k.slice(1).join("|")] = open;
+      };
+    });
+  }
   function renderPlaces() {
     $("#place-count").textContent = PLACES.length;
-    var list = PLACES.filter(function (p) { return (placeCat === "all" || p.category === placeCat) && (!placeTag || p.tags.indexOf(placeTag) > -1); });
-    if (myPos) list.sort(function (a, b) { return km(myPos, a.coords) - km(myPos, b.coords); });
-    else list.sort(function (a, b) { return a.name.localeCompare(b.name); });
-    $("#place-list").innerHTML = list.length ? list.map(function (p) {
-      var c = catOf(p);
-      return "<li class='card' data-goto-place='" + esc(p.id) + "' style='--c:" + c.color + "'>" +
-        "<div class='place-ico' style='--c:" + c.color + "'>" + placeSvg(p, 20) + "</div>" +
-        "<div class='meta'><h4>" + esc(p.name) + "</h4><p>" + esc(c.label) + (p.area ? " · " + esc(p.area) : "") + (myPos ? " · " + km(myPos, p.coords).toFixed(0) + " km" : "") + "</p>" +
-        (p.tags.length ? "<p>" + esc(p.tags.join(" · ")) + "</p>" : "") + "</div></li>";
+    var list = PLACES.filter(function (p) { return !placeTag || p.tags.indexOf(placeTag) > -1; });
+    var dist = function (p) { return myPos ? nearestKm(placeSpots(p)) : 0; };
+    list.sort(function (a, b) { return myPos ? dist(a) - dist(b) : a.name.localeCompare(b.name); });
+    var cats = Object.keys(PLACE_CATS).filter(function (k) { return list.some(function (p) { return p.category === k; }); });
+    $("#place-hint").hidden = !list.length || cats.length < 2;
+    $("#place-list").innerHTML = list.length ? cats.map(function (k) {
+      var c = PLACE_CATS[k], inCat = list.filter(function (p) { return p.category === k; });
+      var open = OPEN_GRP.places[k] !== undefined ? OPEN_GRP.places[k] : (cats.length === 1 || !!placeTag);
+      var head = "<span class='grp-ico' style='--c:" + c.color + "'><svg viewBox='0 0 24 24' width='15' height='15'><path d='" + c.icon + "'/></svg></span>" +
+        "<span>" + esc(c.label) + (myPos ? " <span class='grp-sub'>· nearest " + dist(inCat[0]).toFixed(0) + " km</span>" : "") + "</span>";
+      return grpHtml("places", k, head, inCat.map(function (p) {
+        var nb = branchesOf(p.id).length;
+        return "<li class='card' data-goto-place='" + esc(p.id) + "' style='--c:" + c.color + "'>" +
+          "<div class='place-ico' style='--c:" + c.color + "'>" + placeSvg(p, 20) + "</div>" +
+          "<div class='meta'><h4>" + esc(p.name) + "</h4><p>" + esc(p.area || c.label) + (nb ? " · +" + nb + " branch" + (nb > 1 ? "es" : "") : "") +
+          (myPos ? " · " + dist(p).toFixed(0) + " km" : "") + "</p>" +
+          (p.tags.length ? "<p>" + esc(p.tags.join(" · ")) + "</p>" : "") + "</div></li>";
+      }), open);
     }).join("") : "<li class='empty'>" + (PLACES.length ? "Nothing matches that filter." : "No shops yet.<br>Know a good mechanic or car wash? Tap <b>+</b> → <b>Add a shop</b>.") + "</li>";
+    bindGroups($("#place-list"));
   }
 
   /* ---------------- meets ---------------- */
@@ -787,16 +844,46 @@
     }).join("");
   }
 
+  // "Capas, Tarlac" -> "Tarlac"; "Pampanga" -> "Pampanga" (the last part of the area is the group)
+  function regionOf(area) {
+    var parts = String(area || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+    return parts.length ? parts[parts.length - 1] : "Other";
+  }
   function renderCrews() {
     $("#crew-count").textContent = CREWS.length;
-    var sorted = CREWS.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
-    $("#crew-list").innerHTML = sorted.map(function (c) {
-      var n = EVENTS.filter(function (e) { return e.host === c.id; }).length;
-      return "<li class='card' data-goto-crew='" + esc(c.id) + "' style='--c:" + esc(c.color) + "'>" +
-        (c.logo ? "<img class='logo' src='" + esc(c.logo) + "' alt=''>" : "<div class='logo'></div>") +
-        "<div class='meta'><h4>" + esc(c.name) + "</h4><p>" + esc(c.area || "") + "</p>" +
-        "<p>" + (n ? n + " upcoming meet" + (n > 1 ? "s" : "") : "No meets posted") + "</p></div></li>";
+    var groups = {};   // key -> { name, items: { crewId: { crew, areas: [], spots: [] } } }
+    function add(c, area, spot) {
+      var name = regionOf(area), key = name.toLowerCase();
+      var g = groups[key] || (groups[key] = { name: name, items: {} });
+      var it = g.items[c.id] || (g.items[c.id] = { crew: c, areas: [], spots: [] });
+      if (area && it.areas.indexOf(area) < 0) it.areas.push(area);
+      if (spot) it.spots.push(spot);
+    }
+    CREWS.forEach(function (c) {
+      add(c, c.area, c.turf && c.turf.center);
+      EXTRA_TURFS.forEach(function (x) { if (x.crew_id === c.id) add(c, str(x.area) || c.area, [num(x.lat), num(x.lng)]); });
+    });
+    var near = function (spots) { return myPos && spots.length ? nearestKm(spots) : Infinity; };
+    var keys = Object.keys(groups).map(function (k) {
+      var g = groups[k], items = Object.keys(g.items).map(function (id) { return g.items[id]; });
+      items.forEach(function (it) { it.d = near(it.spots); });
+      items.sort(function (a, b) { return myPos ? a.d - b.d : a.crew.name.localeCompare(b.crew.name); });
+      return { key: k, name: g.name, items: items, d: Math.min.apply(null, items.map(function (it) { return it.d; })) };
+    });
+    keys.sort(function (a, b) { return myPos ? a.d - b.d : (a.key === "other") - (b.key === "other") || b.items.length - a.items.length || a.name.localeCompare(b.name); });
+    $("#crew-hint").hidden = keys.length < 2;
+    $("#crew-list").innerHTML = keys.map(function (g) {
+      var open = OPEN_GRP.crews[g.key] !== undefined ? OPEN_GRP.crews[g.key] : keys.length === 1;
+      var head = "<span>" + esc(g.name) + (myPos && isFinite(g.d) ? " <span class='grp-sub'>· " + g.d.toFixed(0) + " km</span>" : "") + "</span>";
+      return grpHtml("crews", g.key, head, g.items.map(function (it) {
+        var c = it.crew, n = EVENTS.filter(function (e) { return e.host === c.id; }).length;
+        return "<li class='card' data-goto-crew='" + esc(c.id) + "' style='--c:" + esc(c.color) + "'>" +
+          (c.logo ? "<img class='logo' src='" + esc(c.logo) + "' alt=''>" : "<div class='logo'></div>") +
+          "<div class='meta'><h4>" + esc(c.name) + "</h4><p>" + esc(it.areas.join(" · ") || c.area || "") + (isFinite(it.d) ? " · " + it.d.toFixed(0) + " km" : "") + "</p>" +
+          "<p>" + (n ? n + " upcoming meet" + (n > 1 ? "s" : "") : "No meets posted") + "</p></div></li>";
+      }), open);
     }).join("") || "<li class='empty'>No crews yet.</li>";
+    bindGroups($("#crew-list"));
   }
 
   /* ---------------- search ---------------- */
@@ -811,6 +898,11 @@
         out.push({ kind: "Crew", label: c.name, sub: x.area, go: function () { map.flyTo([num(x.lat), num(x.lng)], 13); } });
     });
     PLACES.forEach(function (p) { if ((p.name + " " + (p.area || "") + " " + p.tags.join(" ") + " " + catOf(p).label).toLowerCase().indexOf(q) > -1) out.push({ kind: catOf(p).label, label: p.name, sub: p.area, go: function () { focusPlace(p.id); } }); });
+    BRANCHES.forEach(function (b) {
+      var p = placeById[b.place_id];
+      if ((p.name + " " + b.area).toLowerCase().indexOf(q) > -1 && (p.area || "").toLowerCase().indexOf(q) < 0)
+        out.push({ kind: catOf(p).label, label: p.name, sub: b.area + " (branch)", go: function () { focusPlace(p.id, b.id); } });
+    });
     EVENTS.forEach(function (e) { if ((e.title + " " + (e.place || "")).toLowerCase().indexOf(q) > -1) out.push({ kind: "Meet", label: e.title, sub: fmtFull.format(e.startD), go: function () { focusMeet(e.id); } }); });
     return out.slice(0, 8);
   }
@@ -920,7 +1012,7 @@
       if (!meMarker) meMarker = L.marker(myPos, { icon: L.divIcon({ className: "", html: "<div class='me-dot'></div>", iconSize: [18, 18], iconAnchor: [9, 9] }), zIndexOffset: 1000 }).addTo(map);
       else meMarker.setLatLng(myPos);
       map.flyTo(myPos, 12);
-      renderMeets(); renderPlaces();
+      renderMeets(); renderPlaces(); renderCrews();
     }, function () {
       toast("Couldn't get your location", "Allow location access in your browser settings.");
       if (meetFilter === "near") { meetFilter = "all"; $$("#meet-filters .chip").forEach(function (x) { x.classList.toggle("active", x.dataset.f === "all"); }); renderMeets(); }
@@ -944,7 +1036,7 @@
     if (!resp || !resp.credential) { toast("Sign-in failed", "Please try again."); return; }
     BE.signInWithGoogle(resp.credential).then(function (u) {
       auth = u;
-      renderAccount(); updateGate(); loadRole(); loadMyCrews(); MYCARS = null; loadMyRsvps(); loadMyBasics(); checkPush();
+      renderAccount(); updateGate(); loadRole(); loadMyCrews(); MYCARS = null; loadMyRsvps(); loadMyBasics(); checkPush(); loadMyPlaces();
       toast("Signed in", "Welcome, " + ((auth && auth.name) || "").split(" ")[0] + "!");
       // crew-only meets you belong to appear after a refresh of the data
       BE.load().then(function (d) { cacheSet(d); }).catch(function () {});
@@ -956,7 +1048,7 @@
       var g = gis(); if (g) g.disableAutoSelect();
       renderAccount(); updateGate(); $("#acct-menu").hidden = true;
       ROLE = { admin: false, trusted: false }; $("#acct-admin").hidden = true; document.body.classList.remove("is-admin");
-      MY = {}; adminWaiting = 0; renderMyCrews(); MYRSVP = {}; MYCARS = null; renderMeets(); renderHostOptions("");
+      MY = {}; MYPLACES = {}; adminWaiting = 0; renderMyCrews(); MYRSVP = {}; MYCARS = null; renderMeets(); renderHostOptions("");
       // forget crew-only meets on this device
       var c = cacheGet(); if (c && c.events) { c.events = c.events.filter(function (x) { return x.visibility !== "crew"; }); cacheSet(c); }
       toast("Signed out");
@@ -1029,7 +1121,7 @@
     BE.onAuthChange(function () {
       var was = auth && auth.id;
       auth = BE.user(); applyBasics(); renderAccount(); updateGate();
-      if ((auth && auth.id) !== was) { MYBASICS = null; loadRole(); loadMyCrews(); MYCARS = null; loadMyRsvps(); loadMyBasics(); checkPush(); }   // signed in / out / switched account
+      if ((auth && auth.id) !== was) { MYBASICS = null; loadRole(); loadMyCrews(); MYCARS = null; loadMyRsvps(); loadMyBasics(); checkPush(); loadMyPlaces(); }   // signed in / out / switched account
     });
     $("#acct-btn").onclick = function (e) {
       e.stopPropagation();
@@ -1254,6 +1346,12 @@
   if (BE) BE.memberCounts().then(function (n) { MEMBERS_N = n || {}; }).catch(function () {});
   function runsCrew(id) { var m = MY[id]; return !!(m && m.status === "active" && (m.role === "owner" || m.role === "admin")); }
   function memberOf(id) { var m = MY[id]; return !!(m && m.status === "active"); }
+  function loadMyPlaces() {
+    if (!AUTH_ON || !authValid()) { MYPLACES = {}; return; }
+    api({ action: "mine" }).then(function (r) {
+      MYPLACES = {}; ((r && r.items) || []).forEach(function (x) { if (x.kind === "place") MYPLACES[x.id] = 1; });
+    }).catch(function () {});
+  }
   function loadMyCrews() {
     if (!AUTH_ON || !authValid()) { MY = {}; renderMyCrews(); return Promise.resolve(); }
     return api({ action: "my_crews" }).then(function (r) {
@@ -1306,6 +1404,7 @@
       api({ action: "join_crew", crew_id: j.dataset.join }).then(function (r) {
         if (!r.ok) throw new Error(r.error);
         toast(r.status === "active" ? "You're in ✅" : "Request sent ✅", r.status === "active" ? "" : "The crew's admins (or the site admin) will accept it.", 5000);
+        if (r.status !== "active") setTimeout(function () { maybeAskPush("join"); }, 1200);
         return loadMyCrews();
       }).then(function () { map.closePopup(); }).catch(function (err) { j.disabled = false; toast("Couldn't send", err.message); });
       return;
@@ -1816,6 +1915,7 @@
     BE.ready.then(loadMyRsvps);
     BE.ready.then(loadMyBasics);
     BE.ready.then(checkPush);
+    BE.ready.then(loadMyPlaces);
   }
 
   /* ---------------- profile photo: crop to a square on the phone, upload ---------------- */
@@ -1912,7 +2012,7 @@
     }).then(savePushSub).then(function (r) {
       if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't save");
       pushOn = true; refreshPushButton();
-      toast("Notifications on 🔔", ROLE.admin ? "You'll get a ping here for join requests and posts waiting for approval." : "You'll get a ping here when someone asks to join your crew.", 6000);
+      toast("Notifications on 🔔", ROLE.admin ? "You'll get a ping here for join requests and posts waiting for approval." : runsAnything() ? "You'll get a ping here when someone asks to join your crew." : "You'll get a ping here when you're accepted or your post is approved.", 6000);
     }).catch(function (e) { toast("Couldn't turn on notifications", (e && e.message) || ""); });
   }
   function forgetPushDevice() {   // stop notifications for this account on this device
@@ -1922,12 +2022,13 @@
       return api({ action: "push_remove", endpoint: x.sub.endpoint }).catch(function () {}).then(function () { return x.sub.unsubscribe(); });
     }).catch(function () {}).then(function () { pushOn = false; refreshPushButton(); });
   }
-  function maybeAskPush() {
-    if (!pushChecked || pushOn || !authValid() || !runsAnything() || !pushSupported() || (IS_IOS && !IS_STANDALONE)) return;
+  function maybeAskPush(why) {   // why: "join" / "post" = you're waiting on an answer
+    if (!pushChecked || pushOn || !authValid() || !(why || runsAnything()) || !pushSupported() || (IS_IOS && !IS_STANDALONE)) return;
     if (Notification.permission === "denied" || Date.now() < store.get("pushAskSnooze", 0) || $("#push-ask")) return;
     var el = document.createElement("div"); el.className = "toast"; el.id = "push-ask";
     el.innerHTML = "<b>Get notified on this device?</b><span class='muted'>" +
-      (ROLE.admin ? "When someone asks to join a crew or a post needs your approval." : "When someone asks to join your crew.") +
+      (why === "join" ? "We'll ping you as soon as the crew accepts you." : why === "post" ? "We'll ping you as soon as it's approved and on the map." :
+       ROLE.admin ? "When someone asks to join a crew or a post needs your approval." : "When someone asks to join your crew.") +
       "</span><div class='toast-btns'><button class='btn sm btn-accent' data-push-on>Turn on</button><button class='btn sm' data-push-later>Not now</button></div>";
     $("#toasts").appendChild(el);
   }
@@ -1958,8 +2059,28 @@
 
   /* ---------------- extra turf locations: add / edit / remove ---------------- */
   var turfEditing = null, savedPicked = null;
+  function turfMode(branch) {
+    $$("#turf-panel .turf-only").forEach(function (el) { el.hidden = branch; });
+    $$("#turf-panel .branch-only").forEach(function (el) { el.hidden = !branch; });
+    $("#turf-desc").textContent = branch ? "Another location of this shop. It shows on the map with the same name and type — add its own phone or hours if they're different."
+      : "Another spot your crew holds. It shows on the map with your crew's name and logo.";
+    $("#turf-form").elements.area.required = branch;
+  }
+  function openBranchForm(placeId, b) {
+    map.closePopup();
+    turfEditing = { mode: "branch", place_id: placeId, id: b ? b.id : null };
+    savedPicked = picked;
+    picked = b ? b.coords.slice() : null;
+    var f = $("#turf-form"); f.reset(); turfMode(true);
+    f.elements.area.value = b ? b.area : ""; f.elements.phone.value = b ? b.phone : ""; f.elements.hours.value = b ? b.hours : "";
+    $("#turf-title").textContent = (b ? "Edit branch" : "Add branch") + " · " + ((placeById[placeId] || {}).name || "");
+    $("#turf-coords").textContent = picked ? picked.join(", ") : "No location yet";
+    if (picked) setPin(picked, true);
+    $("#turf-panel").hidden = false;
+  }
   function openTurfForm(crewId, turf) {
-    turfEditing = { crew_id: crewId, id: turf ? turf.id : null };
+    turfEditing = { mode: "crew", crew_id: crewId, id: turf ? turf.id : null };
+    turfMode(false);
     $("#crew-panel").hidden = true;
     savedPicked = picked;                      // don't disturb a half-filled post form
     picked = turf ? [num(turf.lat), num(turf.lng)] : null;
@@ -1984,13 +2105,38 @@
     e.preventDefault();
     if (!picked) { toast("Pick the location first", "Tap “📍 Pick location on map”."); return; }
     var f = this, btn = $("#turf-save"); btn.disabled = true; btn.textContent = "Saving…";
-    api({ action: "save_turf", id: turfEditing.id, crew_id: turfEditing.crew_id, area: f.elements.area.value, radius: f.elements.radius.value, lat: picked[0], lng: picked[1] })
+    var isBranch = turfEditing.mode === "branch";
+    api(isBranch
+      ? { action: "save_branch", id: turfEditing.id, place_id: turfEditing.place_id, area: f.elements.area.value, phone: f.elements.phone.value, hours: f.elements.hours.value, lat: picked[0], lng: picked[1] }
+      : { action: "save_turf", id: turfEditing.id, crew_id: turfEditing.crew_id, area: f.elements.area.value, radius: f.elements.radius.value, lat: picked[0], lng: picked[1] })
       .then(function (r) {
         if (!r.ok) throw new Error(r.error);
-        toast("Turf saved ✅", "Refreshing the map…", 2500);
+        toast(isBranch ? "Branch saved ✅" : "Turf saved ✅", "Refreshing the map…", 2500);
         setTimeout(function () { location.reload(); }, 900);
       }).catch(function (err) { toast("Couldn't save", err.message); })
       .then(function () { btn.disabled = false; btn.textContent = "Save"; });
+  });
+  document.addEventListener("click", function (e) {
+    var go = e.target.closest("[data-loc-go]"), bn = e.target.closest("[data-branch-new]"), be = e.target.closest("[data-branch-edit]"), bd = e.target.closest("[data-branch-del]");
+    if (!go && !bn && !be && !bd) return;
+    e.preventDefault(); e.stopPropagation();
+    if (go) { focusPlace(go.dataset.locGo, go.dataset.branch || null); return; }
+    if (!authValid()) { toast("Please sign in again"); return; }
+    if (bn) { openBranchForm(bn.dataset.branchNew, null); return; }
+    var b = BRANCHES.filter(function (x) { return x.id === (be || bd).dataset.branchEdit || x.id === (be || bd).dataset.branchDel; })[0];
+    if (!b) return;
+    if (be) { openBranchForm(b.place_id, b); return; }
+    if (!bd.classList.contains("confirm")) {
+      bd.classList.add("confirm"); bd.textContent = "Tap again";
+      setTimeout(function () { if (bd.isConnected) { bd.classList.remove("confirm"); bd.textContent = "Remove"; } }, 4000);
+      return;
+    }
+    bd.disabled = true;
+    api({ action: "delete_branch", id: b.id }).then(function (r) {
+      if (!r.ok) throw new Error(r.error);
+      toast("Branch removed", "Refreshing the map…", 2500);
+      setTimeout(function () { location.reload(); }, 900);
+    }).catch(function (err) { bd.disabled = false; toast("Couldn't remove", err.message); });
   });
   document.addEventListener("click", function (e) {
     var nw = e.target.closest("[data-turf-new]"), ed = e.target.closest("[data-turf-edit]"), dl = e.target.closest("[data-turf-del]"), sh = e.target.closest("[data-turf-show]");
@@ -2532,7 +2678,7 @@
           if (!res.ok) throw new Error(res.error || "Couldn't send");
           closeModal(); form.reset(); picked = null; $("#pick-coords").textContent = "No location yet"; $("#dt-hint").textContent = "";
           if (res.live) { toast("Posted — it's live ✅", "Refreshing the map…", 4000); setTimeout(function () { location.reload(); }, 1800); }
-          else toast("Sent for approval ✅", ({ meet: "Your meet", crew: "Your crew", place: "The shop" }[kind]) + " will show on the map once an admin approves it. Check “My posts” under your account.", 7000);
+          else { toast("Sent for approval ✅", ({ meet: "Your meet", crew: "Your crew", place: "The shop" }[kind]) + " will show on the map once an admin approves it. Check “My posts” under your account.", 7000); setTimeout(function () { maybeAskPush("post"); }, 1500); }
         })
         .catch(function (err) { toast("Couldn't send", (err && err.message && err.message !== "Failed to fetch") ? err.message : "Check your connection and try again."); })
         .then(function () { sending = false; btn.disabled = false; btn.textContent = "Submit for approval"; });

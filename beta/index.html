@@ -16,9 +16,9 @@
   <meta property="og:site_name" content="Street Archive">
   <meta name="twitter:card" content="summary_large_image">
   <meta property="og:url" content="https://glimpseofchowder.github.io/street-archive/">
-  <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" href="icons/favicon-32.png?v=2" sizes="32x32">
+  <link rel="manifest" href="manifest.webmanifest?v=2">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=20261129x">
+  <link rel="stylesheet" href="styles.css?v=20261129z">
 </head>
 <body>
 
@@ -101,12 +101,14 @@
     </section>
 
     <section id="tab-crews" class="tab-body" hidden>
+      <p class="list-hint muted small" id="crew-hint">Tap an area to see its crews.</p>
       <ul id="crew-list" class="list"></ul>
     </section>
 
     <section id="tab-places" class="tab-body" hidden>
-      <div class="chips" id="place-filters"></div>
+      <div class="chips" id="place-filters" hidden></div>
       <select id="place-tag" class="tag-select" aria-label="Specialty"><option value="">All specialties</option></select>
+      <p class="list-hint muted small" id="place-hint">Tap a type of shop to see the list.</p>
       <ul id="place-list" class="list"></ul>
     </section>
 
@@ -262,11 +264,15 @@
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="turf-title">
       <button class="modal-x" data-turf-close aria-label="Close">×</button>
       <h2 id="turf-title">Add turf location</h2>
-      <p class="muted small">Another spot your crew holds. It shows on the map with your crew's name and logo.</p>
+      <p class="muted small" id="turf-desc">Another spot your crew holds. It shows on the map with your crew's name and logo.</p>
       <form id="turf-form">
         <div class="row">
-          <label>Area <span class="muted">(optional)</span><input name="area" maxlength="80" placeholder="Angeles, Pampanga"></label>
-          <label>Turf radius (km)<input name="radius" type="number" min="0.5" max="30" step="0.5" value="3"></label>
+          <label>Area <span class="muted turf-only">(optional)</span><input name="area" maxlength="80" placeholder="Angeles, Pampanga"></label>
+          <label class="turf-only">Turf radius (km)<input name="radius" type="number" min="0.5" max="30" step="0.5" value="3"></label>
+        </div>
+        <div class="row branch-only" hidden>
+          <label>Branch phone <span class="muted">(optional)</span><input name="phone" maxlength="40" inputmode="tel" placeholder="Same as main if blank"></label>
+          <label>Branch hours <span class="muted">(optional)</span><input name="hours" maxlength="80" placeholder="Same as main if blank"></label>
         </div>
         <div class="pick">
           <button type="button" id="turf-pick" class="btn">📍 Pick location on map</button>
@@ -405,10 +411,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261129x"></script>
-  <script src="js/backend.js?v=20261129x"></script>
-  <script src="data/crews.js?v=20261129x"></script>
-  <script src="data/events.js?v=20261129x"></script>
-  <script src="script.js?v=20261129x"></script>
+  <script src="js/config.js?v=20261129z"></script>
+  <script src="js/backend.js?v=20261129z"></script>
+  <script src="data/crews.js?v=20261129z"></script>
+  <script src="data/events.js?v=20261129z"></script>
+  <script src="script.js?v=20261129z"></script>
 </body>
 </html>
