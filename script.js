@@ -271,7 +271,7 @@
       return "<div class='blip-slot'><div class='blip' style='--c:" + esc(c.color) + "'>" +
         (c.logo ? "<img src='" + esc(c.logo) + "' alt='' onerror=\"this.replaceWith(Object.assign(document.createElement('div'),{className:'initials',textContent:'" + esc(initials(c.name)) + "'}))\">"
                 : "<div class='initials'>" + esc(initials(c.name)) + "</div>") + "</div>" +
-        (c.club === "motor" || c.club === "mixed" ? "<span class='club-badge' title='" + esc(clubOf(c).label) + "'>🏍</span>" : "") + "</div>";
+        "<span class='club-badge" + (c.club === "mixed" ? " mixed" : "") + "' title='" + esc(clubOf(c).label) + "'>" + clubOf(c).icon + "</span></div>";
     }).join("");
     var w = 46 + (t.crews.length - 1) * 30;
     var names = t.crews.map(function (c) { return c.name; }).join(" & ");

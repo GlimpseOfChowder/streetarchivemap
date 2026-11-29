@@ -631,6 +631,7 @@ a.mname { color: var(--text); text-decoration: none; }
 
 /* motor clubs */
 .lg-emoji { font-style: normal; font-size: 12px; margin-right: 5px; line-height: 1; }
+.club-badge.mixed { width: auto; padding: 0 4px; border-radius: 10px; right: -10px; letter-spacing: -1px; }
 .club-badge { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%; background: #0b0d12; border: 1px solid var(--line); display: grid; place-items: center; font-size: 11px; line-height: 1; z-index: 2; }
 .blip-slot { position: relative; flex: none; }
 .club-tag { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: var(--muted); }
