@@ -1549,7 +1549,10 @@
           btn("decline", m.user_id, "Decline", "btn-danger") + "</span></li>";
       }).join("") + "</ul>" : "<p class='muted small'>No one waiting.</p>";
     }
-    h += "<h5>Members <b>" + active.length + "</b></h5><ul class='member-list'>" + active.map(function (m) {
+    var peek = active.slice(0, 5).map(function (m) { return "<span class='mav'>" + av(m) + "</span>"; }).join("");
+    h += "<details class='mem-grp'" + (active.length <= 4 ? " open" : "") + "><summary><span>Members <b>" + active.length + "</b></span>" +
+      (active.length ? "<span class='mem-peek'>" + peek + (active.length > 5 ? "<span class='mem-more'>+" + (active.length - 5) + "</span>" : "") + "</span>" : "") +
+      "<span class='chev'>›</span></summary><ul class='member-list'>" + active.map(function (m) {
       var b = "";
       if (canMembers && m.user_id !== me && m.role !== "owner") {
         if (m.role === "member") b += btn("promote", m.user_id, "Make admin", "");
@@ -1559,7 +1562,7 @@
       if (site && m.role !== "owner") b += btn("make_owner", m.user_id, "Make owner", "");
       return "<li><span class='mav'>" + av(m) + "</span><a href='#' class='mname' data-profile='" + esc(m.user_id) + "'>" + esc(m.name) + (m.user_id === me ? " <small>(you)</small>" : "") + "</a>" +
         "<span class='tag " + (m.role === "member" ? "tag-sample" : "tag-type") + "'>" + esc(ROLE_LABEL[m.role]) + "</span><span class='mbtns'>" + b + "</span></li>";
-    }).join("") + (active.length ? "" : "<li class='muted small'>No members yet.</li>") + "</ul>";
+    }).join("") + (active.length ? "" : "<li class='muted small'>No members yet.</li>") + "</ul></details>";
     // crew garage: everyone's cars
     var names = {}; active.forEach(function (m) { names[m.user_id] = m.name; });
     var cars = (r.cars || []).filter(function (x) { return names[x.owner]; });
@@ -2957,6 +2960,15 @@
   if (soon.length) setTimeout(function () {
     toast(soon.length === 1 ? "🏁 " + soon[0].title : "🏁 " + soon.length + " meets in the next 24h", soon.length === 1 ? countdown(soon[0]) + " · " + (soon[0].place || "") : "Check the Meets tab.", 7000);
   }, 900);
+
+  // The site's own social pages (footer on desktop, account menu on phones)
+  (function () {
+    var links = (CFG.siteSocials || []).map(safeUrl).filter(Boolean).slice(0, 4);
+    $$("[data-site-soc]").forEach(function (w) {
+      w.hidden = !links.length;
+      w.innerHTML = links.length ? "<span class='follow-lbl'>Follow us</span>" + links.map(function (u) { return socialIcon(u, "Street Archive"); }).join("") : "";
+    });
+  })();
 
   // "Support the developer" (website + home-screen app only — never in the Play app)
   (function () {
