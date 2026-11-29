@@ -137,6 +137,9 @@ input, select, textarea { font: inherit; }
 .round svg { width: 20px; fill: var(--text); }
 .round.active svg { fill: var(--acc); }
 .round:hover { border-color: var(--acc); }
+.round.emo span { font-size: 19px; line-height: 1; filter: grayscale(1); opacity: .45; transition: opacity .15s, filter .15s; }
+.round.emo.active span { filter: none; opacity: 1; }
+.round.emo.active { border-color: rgba(255,212,0,.55); }
 .layer-name {
   position: fixed; right: 64px; bottom: 150px; z-index: 900; padding: 4px 10px; border-radius: 6px;
   background: var(--panel); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: 12px;
