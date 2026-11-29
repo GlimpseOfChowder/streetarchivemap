@@ -34,5 +34,11 @@ window.SA_CONFIG = {
   cartoKeyLocal: "",
 
   // Optional: Messenger / FB page link for "Contact admin"
-  contactUrl: ""
+  contactUrl: "",
+
+  // "Support the developer" link (Ko-fi, Buy Me a Coffee, GCash page…). Leave "" to hide it.
+  // It's shown on the website and home-screen app only — never inside the Google Play app.
+  tipUrl: "https://ko-fi.com/streetarchivemap",
+  // GCash / InstaPay QR image for local supporters (same rule: never shown in the Play app). "" to hide.
+  gcashQr: "img/gcash-qr.png"
 };

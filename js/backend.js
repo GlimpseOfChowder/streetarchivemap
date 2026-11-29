@@ -60,7 +60,7 @@
   function load() {
     return ready.then(function () {
       return Promise.all([
-        sb.from("crews").select("id,name,area,color,radius_km,lat,lng,logo_url,link,links,tags,verified").eq("status", "live"),
+        sb.from("crews").select("id,name,area,color,radius_km,lat,lng,logo_url,link,links,tags,verified,club_type").eq("status", "live"),
         sb.from("meets").select("id,title,type,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,created_by,author:created_by(display_name)").eq("status", "live"),
         sb.from("places").select("id,name,category,tags,area,lat,lng,phone,hours,link,details").eq("status", "live"),
         sb.rpc("rsvp_counts"),
@@ -77,7 +77,7 @@
         branches: res[5] && !res[5].error ? res[5].data : [],
         crews: res[0].data.map(function (c) {
           return { id: c.id, name: c.name, area: c.area, color: c.color, radius_km: c.radius_km, lat: c.lat, lng: c.lng,
-                   logo: c.logo_url, link: c.link, links: linksOf(c), tags: (c.tags || []).join(", "), verified: !!c.verified };
+                   logo: c.logo_url, link: c.link, links: linksOf(c), tags: (c.tags || []).join(", "), verified: !!c.verified, club: c.club_type || "car" };
         }),
         events: res[1].data.map(function (m) {
           return { id: m.id, title: m.title, type: m.type, host: m.host_crew || "", visibility: m.visibility,
@@ -127,6 +127,7 @@
               logo_url: url(d.logo) || (/^club_logos\/[\w.\-]+$/.test(d.logo || "") ? d.logo : ""),
               link: "", links: cleanLinks(d.links !== undefined ? d.links : d.link, socialLink), tags: tagList(d.tags) };
       row.link = row.links[0] || "";
+      row.club_type = ["car", "motor", "mixed"].indexOf(d.club) > -1 ? d.club : "car";
       base = slug(d.name);
     } else if (d.kind === "place") {
       if (!clean(d.name)) return { error: "Shop name is required." };
@@ -173,7 +174,7 @@
         it.start = toLocal(x.start_at); it.end = toLocal(x.end_at); it.place = x.place; it.details = x.details; it.link = x.link;
       } else if (d.kind === "crew") {
         it.name = x.name; it.area = x.area; it.color = x.color; it.radius = x.radius_km; it.logo = x.logo_url;
-        it.link = x.link; it.links = linksOf(x); it.tags = (x.tags || []).join(", ");
+        it.link = x.link; it.links = linksOf(x); it.tags = (x.tags || []).join(", "); it.club = x.club_type || "car";
       } else {
         it.name = x.name; it.category = x.category; it.area = x.area; it.tags = x.tags || []; it.hours = x.hours;
         it.phone = x.phone; it.link = x.link; it.details = x.details;
@@ -308,7 +309,8 @@
   function saveCar(d) {
     var y = parseInt(d.year, 10);
     var row = { year: y >= 1950 && y <= 2030 ? y : null, make: clean(d.make, 40), model: clean(d.model, 60), nickname: clean(d.nickname, 40),
-                kind: ["daily", "project", "track", "show", "other"].indexOf(d.kind) > -1 ? d.kind : "daily", mods: multiline(d.mods, 500), photo_url: d.photo_url || "" };
+                kind: ["daily", "project", "track", "show", "other"].indexOf(d.kind) > -1 ? d.kind : "daily", mods: multiline(d.mods, 500), photo_url: d.photo_url || "",
+                vehicle: d.vehicle === "motorcycle" ? "motorcycle" : "car" };
     if (!row.make) return Promise.resolve({ ok: false, error: "Add the make (e.g. Honda)." });
     var q = d.id ? sb.from("cars").update(row).eq("id", d.id) : sb.from("cars").insert(row);
     return q.select("id").then(function (r) {
@@ -439,7 +441,7 @@
     ]).then(function (res) {
       res.forEach(function (r) { if (r.error) throw r.error; });
       var ids = res[0].data.filter(function (m) { return m.status === "active"; }).map(function (m) { return m.user_id; });
-      var carsQ = ids.length ? sb.from("cars").select("id,owner,year,make,model,nickname,kind,photo_url").in("owner", ids).order("created_at").limit(60) : Promise.resolve({ data: [] });
+      var carsQ = ids.length ? sb.from("cars").select("id,owner,year,make,model,nickname,kind,photo_url,vehicle").in("owner", ids).order("created_at").limit(60) : Promise.resolve({ data: [] });
       return Promise.resolve(carsQ).then(function (cr) { if (cr.error) throw cr.error; return [res, cr.data || []]; });
     }).then(function (both) {
       var res = both[0], cars = both[1];
