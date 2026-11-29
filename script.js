@@ -405,7 +405,7 @@
   function placePopup(p, br) {
     var c = catOf(p), here = br ? br.coords : p.coords, dest = here[0] + "," + here[1], link = safeUrl(p.link);
     var phone = (br && br.phone) || p.phone, hours = (br && br.hours) || p.hours, list = branchesOf(p.id);
-    var html = "<div class='pop'>" + (p.photo ? "<img class='pop-photo' src='" + esc(p.photo) + "' alt='' loading='lazy' onerror=\"this.remove()\">" : "") +
+    var html = "<div class='pop'>" + (p.photo ? "<div class='pop-photo' style=\"--img:url('" + esc(p.photo) + "')\"><img src='" + esc(p.photo) + "' alt='' loading='lazy' onerror=\"this.parentNode.remove()\"></div>" : "") +
       "<span class='tag' style='background:" + c.color + "22;color:" + c.color + "'>" + esc(c.label) + "</span>";
     html += "<h3>" + esc(p.name) + "</h3>";
     if (br ? br.area : p.area) html += "<div class='sub'>📍 " + esc(br ? br.area : p.area) + (list.length ? " · " + (br ? "branch" : "main") : "") + "</div>";
