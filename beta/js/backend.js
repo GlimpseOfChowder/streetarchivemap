@@ -44,6 +44,9 @@
   function fromLocal(s) { return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s || "") ? s + ":00+08:00" : null; }
   function slug(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "entry"; }
   function url(s) { s = String(s || "").trim(); return /^https?:\/\/[^\s"'<>]+$/i.test(s) ? s.slice(0, 300) : ""; }
+  // Shop photos must be a file uploaded to our own "avatars" bucket.
+  function ownPhoto(s) { s = String(s || "").trim(); return /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/avatars\/[\w\-\/.]+$/i.test(s) && s.length <= 300 ? s : ""; }
+  function avatarsPath(u) { var m = /\/object\/public\/avatars\/(.+)$/.exec(u || ""); return m ? m[1] : ""; }
   function clean(s, max) { return String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max || 200); }
   function tagList(s) { return (Array.isArray(s) ? s : String(s || "").split(",")).map(function (t) { return clean(t, 30); }).filter(Boolean).slice(0, 25); }
   function friendly(err) {
@@ -60,9 +63,9 @@
   function load() {
     return ready.then(function () {
       return Promise.all([
-        sb.from("crews").select("id,name,area,color,radius_km,lat,lng,logo_url,link,links,tags,verified").eq("status", "live"),
-        sb.from("meets").select("id,title,type,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,created_by,author:created_by(display_name)").eq("status", "live"),
-        sb.from("places").select("id,name,category,tags,area,lat,lng,phone,hours,link,details").eq("status", "live"),
+        sb.from("crews").select("id,name,area,color,radius_km,lat,lng,logo_url,link,links,tags,verified,club_type").eq("status", "live"),
+        sb.from("meets").select("id,title,type,audience,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,created_by,author:created_by(display_name)").eq("status", "live"),
+        sb.from("places").select("id,name,category,tags,area,lat,lng,phone,hours,link,details,photo_url").eq("status", "live"),
         sb.rpc("rsvp_counts"),
         sb.from("crew_turfs").select("id,crew_id,area,lat,lng,radius_km"),
         sb.from("place_branches").select("id,place_id,area,lat,lng,phone,hours")
@@ -77,16 +80,16 @@
         branches: res[5] && !res[5].error ? res[5].data : [],
         crews: res[0].data.map(function (c) {
           return { id: c.id, name: c.name, area: c.area, color: c.color, radius_km: c.radius_km, lat: c.lat, lng: c.lng,
-                   logo: c.logo_url, link: c.link, links: linksOf(c), tags: (c.tags || []).join(", "), verified: !!c.verified };
+                   logo: c.logo_url, link: c.link, links: linksOf(c), tags: (c.tags || []).join(", "), verified: !!c.verified, club: c.club_type || "car" };
         }),
         events: res[1].data.map(function (m) {
-          return { id: m.id, title: m.title, type: m.type, host: m.host_crew || "", visibility: m.visibility,
+          return { id: m.id, title: m.title, type: m.type, audience: m.audience || "all", host: m.host_crew || "", visibility: m.visibility,
                    start: toLocal(m.start_at), end: toLocal(m.end_at), place: m.place, lat: m.lat, lng: m.lng,
                    details: m.details, link: m.link, by_id: m.created_by || "", by: m.author && m.author.display_name ? m.author.display_name : "" };
         }),
         places: res[2].data.map(function (p) {
           return { id: p.id, name: p.name, category: p.category, tags: (p.tags || []).join(", "), area: p.area,
-                   lat: p.lat, lng: p.lng, phone: p.phone, hours: p.hours, link: p.link, details: p.details };
+                   lat: p.lat, lng: p.lng, phone: p.phone, hours: p.hours, link: p.link, details: p.details, photo: p.photo_url || "" };
         })
       };
     });
@@ -118,6 +121,7 @@
               start_at: start, end_at: fromLocal(d.end), place: clean(d.place, 120),
               lat: lat, lng: lng, details: clean(d.details, 500), link: url(d.link) };
       if (d.visibility != null) row.visibility = d.visibility === "crew" ? "crew" : "public";
+      row.audience = ["car", "motor", "all"].indexOf(d.audience) > -1 ? d.audience : "all";
       base = (slug(d.title) + "-" + d.start.slice(0, 10)).slice(0, 70);
     } else if (d.kind === "crew") {
       if (!clean(d.name)) return { error: "Crew name is required." };
@@ -127,12 +131,13 @@
               logo_url: url(d.logo) || (/^club_logos\/[\w.\-]+$/.test(d.logo || "") ? d.logo : ""),
               link: "", links: cleanLinks(d.links !== undefined ? d.links : d.link, socialLink), tags: tagList(d.tags) };
       row.link = row.links[0] || "";
+      row.club_type = ["car", "motor", "mixed"].indexOf(d.club) > -1 ? d.club : "car";
       base = slug(d.name);
     } else if (d.kind === "place") {
       if (!clean(d.name)) return { error: "Shop name is required." };
       row = { name: clean(d.name, 60), category: d.category || "mechanic", tags: tagList(d.tags), area: clean(d.area, 80),
               lat: lat, lng: lng, phone: clean(d.phone, 40).replace(/[^\d+\-() ]/g, ""), hours: clean(d.hours, 80),
-              link: url(d.link), details: clean(d.details, 500) };
+              link: url(d.link), details: clean(d.details, 500), photo_url: ownPhoto(d.photo) };
       base = slug(d.name);
     } else return { error: "Unknown submission type." };
     return { row: row, base: base };
@@ -151,12 +156,23 @@
     if (!tbl) return Promise.resolve({ ok: false, error: "Unknown type." });
     var b = buildRow(d);
     if (b.error) return Promise.resolve({ ok: false, error: b.error });
-    return sb.from(tbl).update(b.row).eq("id", d.id).select("id").then(expectOne);
+    return sb.from(tbl).update(b.row).eq("id", d.id).select("id").then(function (r) {
+      var res = expectOne(r);
+      // tidy up: remove the shop's previous photo when it was replaced (only works for the uploader's own files)
+      if (res.ok && d.kind === "place" && d.old_photo && d.old_photo !== b.row.photo_url && avatarsPath(d.old_photo))
+        sb.storage.from("avatars").remove([avatarsPath(d.old_photo)]);
+      return res;
+    });
   }
   function remove(d) {
     var tbl = table(d.kind);
     if (!tbl) return Promise.resolve({ ok: false, error: "Unknown type." });
-    return sb.from(tbl).delete().eq("id", d.id).select("id").then(expectOne);
+    return sb.from(tbl).delete().eq("id", d.id).select(d.kind === "place" ? "id,photo_url" : "id").then(function (r) {
+      var res = expectOne(r);
+      if (res.ok && d.kind === "place" && r.data[0].photo_url && avatarsPath(r.data[0].photo_url))
+        sb.storage.from("avatars").remove([avatarsPath(r.data[0].photo_url)]);
+      return res;
+    });
   }
 
   // One post, shaped for the edit form.
@@ -169,14 +185,14 @@
       if (!x) return { ok: false, error: "Not found, or you can't edit it." };
       var it = { kind: d.kind, id: x.id, status: x.status, coords: [x.lat, x.lng] };
       if (d.kind === "meet") {
-        it.title = x.title; it.type = x.type; it.host = x.host_crew || ""; it.visibility = x.visibility;
+        it.title = x.title; it.type = x.type; it.audience = x.audience || "all"; it.host = x.host_crew || ""; it.visibility = x.visibility;
         it.start = toLocal(x.start_at); it.end = toLocal(x.end_at); it.place = x.place; it.details = x.details; it.link = x.link;
       } else if (d.kind === "crew") {
         it.name = x.name; it.area = x.area; it.color = x.color; it.radius = x.radius_km; it.logo = x.logo_url;
-        it.link = x.link; it.links = linksOf(x); it.tags = (x.tags || []).join(", ");
+        it.link = x.link; it.links = linksOf(x); it.tags = (x.tags || []).join(", "); it.club = x.club_type || "car";
       } else {
         it.name = x.name; it.category = x.category; it.area = x.area; it.tags = x.tags || []; it.hours = x.hours;
-        it.phone = x.phone; it.link = x.link; it.details = x.details;
+        it.phone = x.phone; it.link = x.link; it.details = x.details; it.photo = x.photo_url || "";
       }
       return { ok: true, item: it };
     });
@@ -279,6 +295,14 @@
       return { ok: true, url: sb.storage.from("avatars").getPublicUrl(path).data.publicUrl };
     });
   }
+  // Shop photos live in the uploader's own folder of the "avatars" bucket too.
+  function uploadShopPhoto(d) {
+    var path = uid() + "/shop-" + Date.now().toString(36) + ".jpg";
+    return sb.storage.from("avatars").upload(path, d.blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false }).then(function (r) {
+      if (r.error) throw r.error;
+      return { ok: true, url: sb.storage.from("avatars").getPublicUrl(path).data.publicUrl };
+    });
+  }
   // Phone notifications: remember / forget this device for the signed-in person.
   function pushSave(d) {
     return sb.rpc("save_push_sub", { p_endpoint: d.endpoint, p_p256dh: d.p256dh, p_auth: d.auth }).then(function (r) {
@@ -308,7 +332,8 @@
   function saveCar(d) {
     var y = parseInt(d.year, 10);
     var row = { year: y >= 1950 && y <= 2030 ? y : null, make: clean(d.make, 40), model: clean(d.model, 60), nickname: clean(d.nickname, 40),
-                kind: ["daily", "project", "track", "show", "other"].indexOf(d.kind) > -1 ? d.kind : "daily", mods: multiline(d.mods, 500), photo_url: d.photo_url || "" };
+                kind: ["daily", "project", "track", "show", "other"].indexOf(d.kind) > -1 ? d.kind : "daily", mods: multiline(d.mods, 500), photo_url: d.photo_url || "",
+                vehicle: d.vehicle === "motorcycle" ? "motorcycle" : "car" };
     if (!row.make) return Promise.resolve({ ok: false, error: "Add the make (e.g. Honda)." });
     var q = d.id ? sb.from("cars").update(row).eq("id", d.id) : sb.from("cars").insert(row);
     return q.select("id").then(function (r) {
@@ -439,7 +464,7 @@
     ]).then(function (res) {
       res.forEach(function (r) { if (r.error) throw r.error; });
       var ids = res[0].data.filter(function (m) { return m.status === "active"; }).map(function (m) { return m.user_id; });
-      var carsQ = ids.length ? sb.from("cars").select("id,owner,year,make,model,nickname,kind,photo_url").in("owner", ids).order("created_at").limit(60) : Promise.resolve({ data: [] });
+      var carsQ = ids.length ? sb.from("cars").select("id,owner,year,make,model,nickname,kind,photo_url,vehicle").in("owner", ids).order("created_at").limit(60) : Promise.resolve({ data: [] });
       return Promise.resolve(carsQ).then(function (cr) { if (cr.error) throw cr.error; return [res, cr.data || []]; });
     }).then(function (both) {
       var res = both[0], cars = both[1];
@@ -579,6 +604,7 @@
       if (d.action === "save_profile") return saveProfile(d);
       if (d.action === "upload_avatar") return uploadAvatar(d);
       if (d.action === "upload_logo") return uploadLogo(d);
+      if (d.action === "upload_shop_photo") return uploadShopPhoto(d);
       if (d.action === "push_save") return pushSave(d);
       if (d.action === "push_remove") return pushRemove(d);
       if (d.action === "my_basics") return myBasics();
