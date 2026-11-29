@@ -655,3 +655,23 @@ a.mname { color: var(--text); text-decoration: none; }
 @media (max-width: 720px) { .pop-photo { width: calc(100% + 28px); margin: -12px -14px 10px; } }
 .place-thumb { width: 64px; height: 44px; flex: none; border-radius: 10px; overflow: hidden; border: 2px solid var(--c); background: #0b0d12; }
 .place-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* crew members: tap to expand */
+.mem-grp { margin: 14px 0 0; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.02); }
+.mem-grp > summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.mem-grp > summary::-webkit-details-marker { display: none; }
+.mem-grp > summary b { color: var(--text); margin-left: 4px; }
+.mem-grp > summary:hover { background: rgba(255,255,255,.04); border-radius: 12px; }
+.mem-peek { display: flex; margin-left: auto; align-items: center; }
+.mem-peek .mav { width: 26px; height: 26px; font-size: 11px; border: 2px solid #12151c; margin-left: -8px; }
+.mem-peek .mav:first-child { margin-left: 0; }
+.mem-more { margin-left: 6px; font-size: 12px; color: var(--muted); letter-spacing: 0; text-transform: none; font-weight: 700; }
+.mem-grp > summary .chev { font-size: 18px; line-height: 1; transition: transform .2s; }
+.mem-grp:not(:has(.mem-peek)) > summary .chev { margin-left: auto; }
+.mem-grp[open] > summary .chev { transform: rotate(90deg); }
+.mem-grp > .member-list { padding: 0 8px 8px; }
+/* the site's own socials */
+.site-soc { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.site-soc[hidden] { display: none; }
+.site-soc .follow-lbl { font-size: 12px; color: var(--muted); margin-right: 4px; }
+.site-soc .soc { width: 28px; height: 28px; font-size: 10px; }
