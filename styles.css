@@ -573,3 +573,26 @@ a.mname { color: var(--text); text-decoration: none; }
 .logo-edit .btn.sm { height: 34px; }
 /* buttons inside a toast (e.g. "Get notified?") */
 .toast-btns { display: flex; gap: 8px; margin-top: 10px; }
+
+/* grouped lists (crews by area, shops by type) */
+.list-hint { margin: 0 0 8px; }
+.grp { list-style: none; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.02); overflow: hidden; }
+.grp-head { width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: none; border: 0; color: var(--text); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; text-align: left; }
+.grp-head:hover { background: rgba(255,255,255,.04); }
+.grp-head .grp-ico { width: 28px; height: 28px; flex: none; border-radius: 8px; display: grid; place-items: center; background: rgba(255,255,255,.05); border: 2px solid var(--c, var(--acc)); }
+.grp-head .grp-ico svg { fill: var(--c, var(--acc)); }
+.grp-head .grp-sub { color: var(--muted); font-weight: 500; font-size: 13px; }
+.grp-head .grp-n { margin-left: auto; font-size: 12px; color: var(--muted); background: #222836; border-radius: 999px; padding: 2px 9px; }
+.grp-head .chev { color: var(--muted); transition: transform .2s; font-size: 18px; line-height: 1; }
+.grp.open .grp-head .chev { transform: rotate(90deg); }
+.grp-list { list-style: none; margin: 0; padding: 0 8px 8px; display: none; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.grp.open .grp-list { display: grid; }
+/* shop locations inside the popup */
+.locs { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.locs h5 { margin: 0 0 6px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.locs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.locs li { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.locs li .lname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.locs li.here .lname { font-weight: 700; color: var(--acc); }
+.locs .btn.sm { height: 28px; padding: 0 8px; font-size: 12px; }
+.locs .add-branch { margin-top: 6px; }
