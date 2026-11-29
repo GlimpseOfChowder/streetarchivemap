@@ -48,7 +48,8 @@
     if (!str(r.id) || !str(r.name) || lat === null || lng === null) return null;
     var logo = str(r.logo);
     if (logo && !/^https?:/i.test(logo) && !/^club_logos\//.test(logo)) logo = "club_logos/" + logo;
-    return { id: str(r.id), name: str(r.name), area: str(r.area), link: str(r.link), logo: goodLogo(logo),
+    var links = (Array.isArray(r.links) && r.links.length ? r.links : [r.link]).map(str).filter(Boolean).slice(0, 3);
+    return { id: str(r.id), name: str(r.name), area: str(r.area), link: str(r.link), links: links, logo: goodLogo(logo),
       color: /^#[0-9a-f]{6}$/i.test(str(r.color)) ? str(r.color) : "#ff3b3b",
       tags: str(r.tags) ? str(r.tags).split(",").map(str).filter(Boolean) : [],
       turf: { center: [lat, lng], radius: Math.round((num(r.radius_km) || 3) * 1000) }, verified: !!r.verified, _src: "sheet" };
@@ -1464,7 +1465,7 @@
     h += "<div class='crew-head' style='--c:" + esc(c.color || "#ffd400") + "'>" + (c.logo ? "<img src='" + esc(c.logo) + "' alt=''>" : "") +
       "<div><div class='muted small'>" + esc([c.area].concat(extras.map(function (x) { return x.area; })).filter(Boolean).join(" · ")) +
       (c.verified ? " · <span class='verified'>✔</span> Verified crew" : "") + "</div>" +
-      (link ? "<div class='soc-row'>" + socialIcon(link, c.name) + "</div>" : "") + "</div>" +
+      socialRow(c.links && c.links.length ? c.links : [link], c.name) + "</div>" +
       (c.turf ? "<button class='btn sm' data-goto-crew='" + esc(id) + "'>Show on map</button>" : "") + "</div>";
     if (!canMembers && AUTH_ON) {
       var mm = MY[id];
@@ -1748,12 +1749,16 @@
     return "<a class='soc' href='" + esc(url) + "' target='_blank' rel='noopener' title='" + esc((label ? label + " on " : "") + name) + "' aria-label='" + esc(name) + "' style='--sb:" + (s ? s[3] : "#2a3142") + "'>" +
       (s ? "<b>" + s[2] + "</b>" : "<svg viewBox='0 0 24 24' width='16' height='16'><path d='M10.6 13.4a1 1 0 0 1 0-1.4l3.5-3.5a1 1 0 1 1 1.4 1.4L12 13.4a1 1 0 0 1-1.4 0Zm-3.4 5.1a4 4 0 0 1-2.9-6.8l2.1-2.1a1 1 0 0 1 1.4 1.4l-2.1 2.1a2 2 0 0 0 2.9 2.9l2.1-2.1a1 1 0 1 1 1.4 1.4l-2.1 2.1a4 4 0 0 1-2.8 1.1Zm9.2-5.6a1 1 0 0 1-.7-1.7l2.1-2.1a2 2 0 0 0-2.9-2.9l-2.1 2.1a1 1 0 0 1-1.4-1.4l2.1-2.1a4 4 0 0 1 5.7 5.7l-2.1 2.1a1 1 0 0 1-.7.3Z'/></svg>") + "</a>";
   }
+  function socialRow(links, label) {
+    var list = (links || []).map(safeUrl).filter(Boolean).slice(0, 3);
+    return list.length ? "<div class='soc-row'>" + list.map(function (u) { return socialIcon(u, label); }).join("") + "</div>" : "";
+  }
   function renderProfile(r) {
     var p = r.profile, h = "";
     var joined = new Date(p.joined), link = safeUrl(p.link);
     h += "<div class='prof-head'><span class='mav lg'>" + (p.avatar ? "<img src='" + esc(p.avatar) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(p.name || "?")) + "</b>") + "</span>" +
       "<div><h2>" + esc(p.name || "Member") + "</h2><div class='muted small'>" + (isNaN(joined) ? "" : "Member since " + esc(fmtMon.format(joined)) + " " + joined.getFullYear() + " · ") + r.stats.attended + " meet" + (r.stats.attended === 1 ? "" : "s") + " attended</div>" +
-      (link ? "<div class='soc-row'>" + socialIcon(link) + "</div>" : "") + "</div></div>";
+      socialRow(p.links && p.links.length ? p.links : [link]) + "</div></div>";
     var badges = badgesFor(r);
     if (badges.length) h += "<div class='badges'>" + badges.map(function (x) { return "<span class='badge-chip' title='" + esc(x[1]) + "'>" + x[0] + " " + esc(x[1]) + "</span>"; }).join("") + "</div>";
     if (p.bio) h += "<p class='prof-bio'>" + esc(p.bio).replace(/\n/g, "<br>") + "</p>";
@@ -1791,7 +1796,7 @@
     }
     $("#profile-title").textContent = r.me ? "My profile" : "Profile";
     $("#profile-body").innerHTML = h;
-    $("#profile-body").dataset.json = JSON.stringify({ name: p.name, bio: p.bio, link: p.link, avatar: p.avatar });
+    $("#profile-body").dataset.json = JSON.stringify({ name: p.name, bio: p.bio, link: p.link, links: p.links && p.links.length ? p.links : (p.link ? [p.link] : []), avatar: p.avatar });
   }
   function closeProfile() { $("#profile-panel").hidden = true; profileId = null; }
   // jump to a meet / crew from a profile
@@ -1817,7 +1822,9 @@
         "<div id='avatar-note' class='muted small'>Square photos look best — we'll crop it for you.</div></div></div>" +
         "<label>Name<input name='name' maxlength='40' value='" + esc(cur.name || "") + "'></label>" +
         "<label>Bio <span class='muted'>(optional)</span><textarea name='bio' rows='3' maxlength='300' placeholder='Your build, your crew, what you drive…'>" + esc(cur.bio || "") + "</textarea></label>" +
-        "<label>Instagram / FB / TikTok <span class='muted'>(optional)</span><input name='link' maxlength='200' placeholder='@yourhandle or https://…' value='" + esc(cur.link || "") + "'></label>" +
+        "<label>Socials <span class='muted'>(up to 3 — Instagram, FB, TikTok…)</span>" +
+        [0, 1, 2].map(function (i) { var l = (cur.links || [])[i] || (i === 0 ? cur.link || "" : "");
+          return "<input name='link" + (i + 1) + "' maxlength='200' class='" + (i ? "link-more" : "") + "' placeholder='" + ["@yourhandle or https://…", "https://facebook.com/… (optional)", "https://tiktok.com/@… (optional)"][i] + "' value='" + esc(l) + "'>"; }).join("") + "</label>" +
         "<p class='muted small'>Your email is never shown.</p>" +
         "<div class='modal-actions'><button type='button' class='btn' data-prof-cancel>Cancel</button><button type='button' class='btn btn-accent' data-prof-save>Save</button></div></form>";
       return;
@@ -1826,7 +1833,8 @@
     var up = avatarChoice && avatarChoice.blob ? api({ action: "upload_avatar", blob: avatarChoice.blob }) : Promise.resolve({ ok: true, url: avatarChoice ? avatarChoice.url : undefined });
     up.then(function (u) {
       if (!u.ok) throw new Error(u.error || "Photo upload failed");
-      var d = { action: "save_profile", name: f.elements.name.value, bio: f.elements.bio.value, link: f.elements.link.value };
+      var d = { action: "save_profile", name: f.elements.name.value, bio: f.elements.bio.value,
+                links: [f.elements.link1.value, f.elements.link2.value, f.elements.link3.value].filter(function (x) { return x.trim(); }) };
       if (avatarChoice && avatarChoice.changed) { d.avatar = u.url || ""; d.old_avatar = avatarChoice.old; }
       return api(d).then(function (r) { return [r, d]; });
     }).then(function (rd) {
@@ -2396,7 +2404,8 @@
       $$("#submit-form input[type=date]").forEach(function (d) { d.min = ""; }); // past/ongoing meets are editable
     } else if (m.kind === "crew") {
       set("name", m.name); set("area", m.area); set("color", m.color || "#ff3b3b"); set("radius", m.radius || 3);
-      set("logo", (m.logo || "").replace(/^club_logos\//, "")); set("pagelink", m.link); set("tags", m.tags);
+      var ls = m.links && m.links.length ? m.links : (m.link ? [m.link] : []);
+      set("logo", (m.logo || "").replace(/^club_logos\//, "")); set("pagelink", ls[0] || ""); set("pagelink2", ls[1] || ""); set("pagelink3", ls[2] || ""); set("tags", m.tags);
       logoChoice = null; renderLogoPreview(); $("#logo-note").textContent = "Crew logo — square images look best, we'll crop it for you.";
     } else {
       set("pname", m.name); set("pcategory", m.category || "mechanic"); renderTagChips();
@@ -2650,7 +2659,8 @@
         : k === "place"
         ? { kind: "place", name: f.pname, category: f.pcategory, area: f.parea, tags: new FormData(form).getAll("ptag").join(", "),
             hours: f.hours, phone: f.phone, link: f.plink, details: f.pdetails }
-        : { kind: "crew", name: f.name, area: f.area, color: f.color, radius: f.radius, logo: logoPath, link: f.pagelink, tags: f.tags };
+        : { kind: "crew", name: f.name, area: f.area, color: f.color, radius: f.radius, logo: logoPath, link: f.pagelink,
+            links: [f.pagelink, f.pagelink2, f.pagelink3].filter(function (x) { return x && x.trim(); }), tags: f.tags };
       pl.lat = picked[0]; pl.lng = picked[1];
       return pl;
     }
