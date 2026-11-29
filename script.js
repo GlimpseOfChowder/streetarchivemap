@@ -134,17 +134,21 @@
   var crewById = {};
   CREWS.forEach(function (c) { crewById[c.id] = c; c.color = c.color || "#ffd400"; });
 
-  var EVENTS = RAW_EVENTS.map(function (e) {
+  var ALL_EVENTS = RAW_EVENTS.map(function (e) {
     var ev = Object.assign({}, e);
     ev.startD = parseDate(e.start);
     ev.endD = parseDate(e.end) || (ev.startD && new Date(ev.startD.getTime() + 4 * 36e5));
     return ev;
-  }).filter(function (ev) {
-    // hide 12 h after the event finished
-    return ev.startD && ev.coords && ev.endD.getTime() + 12 * 36e5 > Date.now();
-  }).sort(function (a, b) { return a.startD - b.startD; });
+  }).filter(function (ev) { return ev.startD && ev.coords; });
+  var KEEP_AFTER = 6 * 36e5, PAST_DAYS = 14;
+  // on the map + Meets list until 6 h after the meet finished
+  var EVENTS = ALL_EVENTS.filter(function (ev) { return ev.endD.getTime() + KEEP_AFTER > Date.now(); })
+    .sort(function (a, b) { return a.startD - b.startD; });
+  // then under "Past meets" in the list for two weeks (newest first)
+  var PAST = ALL_EVENTS.filter(function (ev) { var t = ev.endD.getTime() + KEEP_AFTER; return t <= Date.now() && t > Date.now() - PAST_DAYS * 864e5; })
+    .sort(function (a, b) { return b.startD - a.startD; });
   var eventById = {};
-  EVENTS.forEach(function (e) { eventById[e.id] = e; });
+  EVENTS.concat(PAST).forEach(function (e) { eventById[e.id] = e; });
   function isLive(ev) { var n = Date.now(); return ev.startD <= n && n <= ev.endD; }
 
   /* ---------------- map ---------------- */
@@ -337,7 +341,6 @@
   ["car", "motor"].forEach(function (k) {
     $("#btn-" + k).onclick = function () {
       showClub[k] = !showClub[k]; map.closePopup(); applyClubFilter();
-      toast(showClub[k] ? (k === "car" ? "🚗 Car clubs shown" : "🏍 Motor clubs shown") : (k === "car" ? "Car clubs hidden" : "Motor clubs hidden"), "", 1500);
     };
   });
 
@@ -533,8 +536,10 @@
     if (e.by_id) html += "<div class='posted-by'>Posted by <a href='#' data-profile='" + esc(e.by_id) + "'>" + esc(e.by || "a member") + "</a></div>";
     html += rsvpBlock(e);
     html += "<div class='actions'>";
-    html += "<button class='btn sm" + (reminders[e.id] ? " btn-accent" : "") + "' data-remind='" + esc(e.id) + "'>" + (reminders[e.id] ? "🔔 Reminder on" : "🔔 Remind me") + "</button>";
-    html += "<button class='btn sm' data-ics='" + esc(e.id) + "'>📅 Calendar</button>";
+    if (!meetOver(e)) {
+      html += "<button class='btn sm" + (reminders[e.id] ? " btn-accent" : "") + "' data-remind='" + esc(e.id) + "'>" + (reminders[e.id] ? "🔔 Reminder on" : "🔔 Remind me") + "</button>";
+      html += "<button class='btn sm' data-ics='" + esc(e.id) + "'>📅 Calendar</button>";
+    }
     html += "<a class='btn sm' target='_blank' rel='noopener' href='https://waze.com/ul?ll=" + dest + "&navigate=yes'>Waze</a>";
     html += "<a class='btn sm' target='_blank' rel='noopener' href='https://www.google.com/maps/dir/?api=1&destination=" + dest + "'>Maps</a>";
     html += "<button class='btn sm' data-share='meet=" + esc(e.id) + "'>Share</button>";
@@ -562,7 +567,11 @@
     if (m && !meetLayer.hasLayer(m)) { if (e.audience === "motor") showClub.motor = true; else showClub.car = true; applyClubFilter(); }
     closePanelOnMobile();
     map.flyTo(e.coords, Math.max(map.getZoom(), 14), { duration: 0.8 });
-    map.once("moveend", function () { m.openPopup(); });
+    map.once("moveend", function () {
+      if (m) m.openPopup();
+      else L.popup({ maxWidth: Math.min(320, window.innerWidth - 50), autoPanPaddingTopLeft: [12, 80], autoPanPaddingBottomRight: [12, 90] })
+        .setLatLng(e.coords).setContent(meetPopup(e)).openOn(map);   // past meet: no pin on the map any more
+    });
     history.replaceState(null, "", "#meet=" + encodeURIComponent(id));
   }
   function focusCrew(id) {
@@ -879,8 +888,16 @@
       if (!myPos) { $("#meet-list").innerHTML = "<li class='empty'>Finding your location…</li>"; return; }
       list.sort(function (a, b) { return km(myPos, a.coords) - km(myPos, b.coords); });
     }
+    var past = meetFilter === "all" && PAST.length ? "<li class='past-wrap'><details class='past-meets'><summary><span>Past meets <b>" + PAST.length + "</b></span><span class='chev'>›</span></summary><ul class='list'>" +
+      PAST.map(function (e) {
+        var host = crewById[e.host];
+        return "<li class='card past' data-goto-meet='" + esc(e.id) + "' style='--c:" + esc(host ? host.color : "var(--acc)") + "'>" +
+          "<div class='date'><b>" + esc(fmtDay.format(e.startD)) + "</b><span>" + esc(fmtMon.format(e.startD)) + "</span></div>" +
+          "<div class='meta'><h4>" + esc(e.title) + "</h4><p>" + audOf(e).icon + " " + esc(fmtTime.format(e.startD)) + (host ? " · " + esc(host.name) : "") +
+          (GOING[e.id] ? " · <span class='going-n'>🚗 " + GOING[e.id] + " pulled up</span>" : "") + "</p><p>" + esc(e.place || "") + "</p></div></li>";
+      }).join("") + "</ul></details></li>" : "";
     if (!list.length) {
-      $("#meet-list").innerHTML = "<li class='empty'>" + (meetFilter === "saved" ? "No reminders yet. Open a meet and tap 🔔." : "No meets here yet.<br>Hit <b>+ Submit</b> to post one.") + "</li>";
+      $("#meet-list").innerHTML = "<li class='empty'>" + (meetFilter === "saved" ? "No reminders yet. Open a meet and tap 🔔." : "No meets here yet.<br>Hit <b>+ Submit</b> to post one.") + "</li>" + past;
       return;
     }
     $("#meet-list").innerHTML = list.map(function (e) {
@@ -892,7 +909,7 @@
         "<p>" + audOf(e).icon + " <span class='countdown'>" + esc(countdown(e)) + "</span> · " + esc(fmtTime.format(e.startD)) + (host ? " · " + esc(host.name) : "") + dist +
         (GOING[e.id] ? " · <span class='going-n'>🚗 " + GOING[e.id] + "</span>" : "") + (MYRSVP && MYRSVP[e.id] !== undefined ? " <span class='going-me'>✓ going</span>" : "") + "</p>" +
         "<p>" + esc(e.place || "") + "</p></div></li>";
-    }).join("");
+    }).join("") + past;
   }
 
   /* ---------------- areas: official list of PH provinces / cities / municipalities ---------------- */
