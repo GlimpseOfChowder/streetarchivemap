@@ -127,7 +127,7 @@
       if (!clean(d.name)) return { error: "Crew name is required." };
       row = { name: clean(d.name, 60), area: clean(d.area, 80),
               color: /^#[0-9a-f]{6}$/i.test(d.color || "") ? d.color : "#ff3b3b",
-              radius_km: Math.min(30, Math.max(0.5, Number(d.radius) || 3)), lat: lat, lng: lng,
+              radius_km: Math.min(20, Math.max(0.5, Number(d.radius) || 3)), lat: lat, lng: lng,
               logo_url: url(d.logo) || (/^club_logos\/[\w.\-]+$/.test(d.logo || "") ? d.logo : ""),
               link: "", links: cleanLinks(d.links !== undefined ? d.links : d.link, socialLink), tags: tagList(d.tags) };
       row.link = row.links[0] || "";
@@ -405,7 +405,7 @@
   function saveTurf(d) {
     var lat = Number(d.lat), lng = Number(d.lng);
     if (!isFinite(lat) || !isFinite(lng)) return Promise.resolve({ ok: false, error: "Pick the location on the map." });
-    var row = { area: clean(d.area, 80), lat: lat, lng: lng, radius_km: Math.min(30, Math.max(0.5, Number(d.radius) || 3)) };
+    var row = { area: clean(d.area, 80), lat: lat, lng: lng, radius_km: Math.min(20, Math.max(0.5, Number(d.radius) || 3)) };
     var q = d.id ? sb.from("crew_turfs").update(row).eq("id", d.id) : sb.from("crew_turfs").insert(Object.assign({ crew_id: d.crew_id }, row));
     return q.select("id").then(expectOne);
   }
