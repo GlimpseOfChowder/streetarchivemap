@@ -118,16 +118,37 @@ Tiers live in `turf_km()` (database) and `TURF_TIERS` (script.js) — change bot
 
 ### Next features (ideas queue)
 
-- **Cruise routes** (requested by users who'd rather not juggle Waze / Google Maps): when posting a
-  Cruise / Ride, the host taps start → stops → end on the map. The route shows on the meet as a line in
-  the crew's colour, with a "Start cruise in Google Maps" button that opens Google Maps with all stops
-  loaded (max 9 waypoints in the URL). Optional: snap the preview line to real roads with a free routing
-  service (OpenRouteService / OSRM) — preview only.
+- **Convoy / cruise routes — phase 1 DONE (update 22):** every meet, show, cruise and shop has one
+  "Directions" button (Google Maps or Waze, from your current location). Any meet type can have an
+  optional route: the host taps a meet-up point + up to 7 stops in the post form ("🏁 Add a route"); it always
+  ends at the venue pin. The meet popup shows "🏁 Ride the route" (Google Maps: your location → meet-up →
+  stops → venue; Waze can't do stops) and "🗺 Show route" (dashed line in the host crew's colour).
   - **Phase 2, only if people ask for it:** a "Follow route" mode inside the app — GPS dot along the
     route, "in 300 m turn left" + spoken prompts (phone's built-in voice), screen kept awake (Wake Lock),
     re-route when off course (OpenRouteService free key, ~2,000 routes/day). Limits: no live traffic,
     guidance pauses when the screen locks or you switch apps, heavier on battery. Google's routing
     can't be used for this (their terms), so it must be a free routing service.
+- **Media (photographers / videographers)** — planned order, after the Play Store closed test starts:
+  1. *Free media features:* "📸 I'm media" choice at sign-up + in Edit profile (Media badge, up to 3 social
+     links); crews can tag a member as crew media; "📸 Media pulling up" section on meets; after a meet ends,
+     media add a link to their album (FB / IG / Google Drive) on the past meet. **No photo uploads of albums**
+     — 100–300 photos per media per meet would blow the free 1 GB storage + 5 GB/month egress.
+  2. *Media tab* (next to Places): media listed by area, socials, meets covered, small portfolio (~6 photos,
+     compressed like garage photos), big "Book / Message" button that opens their Messenger / IG / WhatsApp.
+     No built-in chat or booking system (spam, moderation, privacy).
+- **Money (start manual, automate later):**
+  - *Media Pro* (~₱99–149/mo): bigger portfolio (~24), top of Media tab in their area, ⭐ on meet pages,
+    ✔ verified, stats (profile views, Book taps).
+  - *Featured shop* (~₱199–399/mo): gallery, top of Shops list, highlighted pin, "Featured" tag.
+  - *Promoted event* (one-time ~₱149–299): pinned in Meets + pushed to meet-alert users in range.
+  - Crews stay free; never sell turf size (it's earned by members). Cosmetic extras at most.
+  - Phase 1: pay by GCash / Ko-fi, admin switches Pro on in the Admin panel with an expiry date.
+    Phase 2 (20+ paying): PayMongo (needs DTI/business) for auto-renewals.
+  - Play Store: digital perks bought *in* the app generally need Google Play Billing (~15%) and no links to
+    web payments — so purchases happen on the website only; the Play app hides the Upgrade button (same as
+    the tip link) and just shows the perks. Re-check Google's Payments policy before launching.
+  - Once there's real income, look into BIR registration.
+- **Crew GC link** instead of an in-app crew chat: a members-only "Join our group chat" link on the crew page.
 - Featured / sponsored shops (first money-making idea).
 - "Rate us on Google Play" link inside the Play app once it's live.
 

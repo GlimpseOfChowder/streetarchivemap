@@ -83,6 +83,13 @@
       area: str(r.area), phone: str(r.phone), hours: str(r.hours), link: str(r.link), details: str(r.details),
       photo: /^https:\/\//i.test(str(r.photo)) ? str(r.photo) : "", coords: [lat, lng], _src: "sheet" };
   }
+  // A meet's convoy route: up to 8 [lat, lng] points (meet-up point, then stops). Ends at the venue.
+  function cleanRoutePts(r) {
+    if (!Array.isArray(r)) return null;
+    var out = r.slice(0, 8).filter(function (p) { return Array.isArray(p) && isFinite(+p[0]) && isFinite(+p[1]) && p[0] !== null && p[1] !== null; })
+      .map(function (p) { return [+p[0], +p[1]]; });
+    return out.length ? out : null;
+  }
   function remoteEvent(r) {
     var lat = num(r.lat), lng = num(r.lng);
     if (!str(r.id) || !str(r.title) || !str(r.start) || lat === null || lng === null) return null;
@@ -90,6 +97,7 @@
       start: str(r.start), end: str(r.end) || undefined, place: str(r.place), coords: [lat, lng],
       details: str(r.details), link: str(r.link), visibility: str(r.visibility) || "public",
       audience: ["car", "motor"].indexOf(str(r.audience)) > -1 ? str(r.audience) : "all",
+      route: cleanRoutePts(r.route),
       by: str(r.by), by_id: str(r.by_id), _src: "sheet" };
   }
   var TZ = "Asia/Manila";
@@ -434,8 +442,7 @@
     if (p.details) html += "<p>" + esc(p.details) + "</p>";
     html += "<div class='actions'>";
     if (phone) html += "<a class='btn sm btn-accent' href='tel:" + esc(phone.replace(/[^\d+]/g, "")) + "'>📞 Call</a>";
-    html += "<a class='btn sm' target='_blank' rel='noopener' href='https://waze.com/ul?ll=" + dest + "&navigate=yes'>Waze</a>";
-    html += "<a class='btn sm' target='_blank' rel='noopener' href='https://www.google.com/maps/dir/?api=1&destination=" + dest + "'>Maps</a>";
+    html += dirMenu(dest, !phone);
     if (link) html += "<a class='btn sm' target='_blank' rel='noopener' href='" + esc(link) + "'>Page ↗</a>";
     html += "<button class='btn sm' data-share='place=" + esc(p.id) + "'>Share</button>";
     html += "</div>";
@@ -547,6 +554,21 @@
   });
 
   var TYPE_LABEL = { meet: "Meet", cruise: "Cruise / Ride", show: "Show", track: "Track day" };
+  // "Directions" → Google Maps or Waze, from wherever you are now.
+  function dirMenu(dest, accent) {
+    return "<button type='button' class='btn sm dir-btn" + (accent ? " btn-accent" : "") + "' data-dir>Directions</button><div class='dir-opts' hidden>" +
+      "<a class='btn sm' target='_blank' rel='noopener' href='https://www.google.com/maps/dir/?api=1&destination=" + dest + "'>Google Maps</a>" +
+      "<a class='btn sm' target='_blank' rel='noopener' href='https://waze.com/ul?ll=" + dest + "&navigate=yes'>Waze</a></div>";
+  }
+  // Google Maps from your location → meet-up point → stops → venue (Waze can't do stops).
+  function routeUrl(e) {
+    return "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + e.coords[0] + "," + e.coords[1] +
+      "&waypoints=" + e.route.map(function (p) { return p[0] + "," + p[1]; }).join("%7C");
+  }
+  function routeSummary(e) {
+    var n = e.route.length - 1;
+    return "Meet-up point" + (n ? " + " + n + " stop" + (n > 1 ? "s" : "") : "") + " → venue";
+  }
   function meetPopup(e) {
     var host = crewById[e.host];
     var reminders = store.get("reminders", {});
@@ -558,6 +580,7 @@
     html += "<div class='sub'><span class='when'>" + esc(fmtFull.format(e.startD)) + (e.end ? " – " + esc(fmtTime.format(e.endD)) : "") + "</span> · <span class='countdown'>" + esc(countdown(e)) + "</span></div>";
     if (host) html += "<div class='crew-row' style='--c:" + esc(host.color) + "'>" + (host.logo ? "<img src='" + esc(host.logo) + "' alt=''>" : "") + "<div>Hosted by <a data-goto-crew='" + esc(host.id) + "' href='#'>" + esc(host.name) + "</a></div></div>";
     if (e.place) html += "<p>📍 " + esc(e.place) + "</p>";
+    if (e.route) html += "<p class='route-sum' data-route-for='" + esc(e.id) + "'>🏁 Convoy route: " + esc(routeSummary(e)) + "</p>";
     if (e.details) html += "<p>" + esc(e.details) + "</p>";
     if (e.by_id) html += "<div class='posted-by'>Posted by <a href='#' data-profile='" + esc(e.by_id) + "'>" + esc(e.by || "a member") + "</a></div>";
     html += rsvpBlock(e);
@@ -566,13 +589,61 @@
       html += "<button class='btn sm" + (reminders[e.id] ? " btn-accent" : "") + "' data-remind='" + esc(e.id) + "'>" + (reminders[e.id] ? "🔔 Reminder on" : "🔔 Remind me") + "</button>";
       html += "<button class='btn sm' data-ics='" + esc(e.id) + "'>📅 Calendar</button>";
     }
-    html += "<a class='btn sm' target='_blank' rel='noopener' href='https://waze.com/ul?ll=" + dest + "&navigate=yes'>Waze</a>";
-    html += "<a class='btn sm' target='_blank' rel='noopener' href='https://www.google.com/maps/dir/?api=1&destination=" + dest + "'>Maps</a>";
+    if (e.route && !meetOver(e)) {
+      html += "<a class='btn sm btn-accent' target='_blank' rel='noopener' href='" + routeUrl(e) + "'>🏁 Ride the route</a>";
+      html += "<button class='btn sm' data-route-fit='" + esc(e.id) + "'>🗺 Show route</button>";
+    }
+    html += dirMenu(dest, !e.route || meetOver(e));
     html += "<button class='btn sm' data-share='meet=" + esc(e.id) + "'>Share</button>";
     if (link) html += "<a class='btn sm' target='_blank' rel='noopener' href='" + esc(link) + "'>Event page ↗</a>";
     html += "</div>" + adminButtons("meet", e) + crewAdminRow(e) + reportLink("meet", e) + "<div>";
     return html + "</div></div>";
   }
+
+  /* ---------------- convoy route line (shown while that meet's popup is open) ---------------- */
+  var routeShown = null, routePinned = false;
+  function routeLayer(pts, color) {
+    var g = L.layerGroup();
+    if (pts.length > 1) {
+      L.polyline(pts, { color: "#000", weight: 7, opacity: 0.45, interactive: false }).addTo(g);
+      L.polyline(pts, { color: color, weight: 4, dashArray: "10 8", interactive: false }).addTo(g);
+    }
+    return g;
+  }
+  function routeDot(p, i, color) {
+    return L.marker(p, { interactive: false, keyboard: false, zIndexOffset: 400, icon: L.divIcon({ className: "route-dot-wrap", iconSize: [24, 24], iconAnchor: [12, 12],
+      html: "<span class='route-dot' style='--c:" + esc(color) + "'>" + (i ? i : "🏁") + "</span>" }) });
+  }
+  function showRouteLine(e) {
+    hideRouteLine();
+    if (!e || !e.route) return;
+    var color = (crewById[e.host] || {}).color || "#ffd400";
+    routeShown = routeLayer(e.route.concat([e.coords]), color);
+    e.route.forEach(function (p, i) { routeDot(p, i, color).addTo(routeShown); });
+    routeShown.addTo(map);
+  }
+  function hideRouteLine() { routePinned = false; if (routeShown) { map.removeLayer(routeShown); routeShown = null; } }
+  map.on("popupopen", function (ev) {
+    var el = ev.popup.getElement(), r = el && el.querySelector("[data-route-for]");
+    if (r) showRouteLine(eventById[r.dataset.routeFor]); else hideRouteLine();
+  });
+  map.on("popupclose", function () { setTimeout(function () { if (!routePinned && (!map._popup || !map.hasLayer(map._popup))) hideRouteLine(); }, 0); });
+  map.on("click", function () { if (routePinned) hideRouteLine(); });
+  document.addEventListener("click", function (ev) {
+    var d = ev.target.closest("[data-dir]"); if (!d) return;
+    ev.preventDefault();
+    var o = d.parentNode.querySelector(".dir-opts"); if (!o) return;
+    o.hidden = !o.hidden; d.classList.toggle("open", !o.hidden);
+  });
+  document.addEventListener("click", function (ev) {
+    var t = ev.target.closest("[data-route-fit]"); if (!t) return;
+    ev.preventDefault();
+    var e = eventById[t.dataset.routeFit]; if (!e || !e.route) return;
+    routePinned = true; map.closePopup(); showRouteLine(e); routePinned = true;
+    closePanelOnMobile();
+    toast("🏁 " + e.title, "Convoy route shown — tap the map to hide it.", 3500);
+    map.fitBounds(L.latLngBounds(e.route.concat([e.coords])), { padding: [50, 50], maxZoom: 16 });
+  });
 
   /* ---------------- popup / list click delegation ---------------- */
   document.addEventListener("click", function (ev) {
@@ -2706,6 +2777,7 @@
     modal.hidden = false; updateGate(); resetDates(); }
   function closeModal() {
     if (editing && adminDirty) { setTimeout(function () { location.reload(); }, 300); }
+    if (routing) endRoute(true);
     modal.hidden = true; modal.classList.remove("picking"); $("#pick-hint").hidden = true; map.off("click", onPick);
     map.getContainer().classList.remove("picking-map");
     if (pickMarker) { map.removeLayer(pickMarker); pickMarker = null; }
@@ -2759,6 +2831,7 @@
       set("start_date", (m.start || "").slice(0, 10)); set("start_time", (m.start || "").slice(11, 16));
       set("end_date", (m.end || "").slice(0, 10)); set("end_time", (m.end || "").slice(11, 16));
       set("place", m.place); set("details", m.details); set("link", m.link);
+      route = cleanRoutePts(m.route) || []; routeInfo();
       set("visibility", m.visibility || "public"); updateVisibilityField();
       $$("#submit-form input[type=date]").forEach(function (d) { d.min = ""; }); // past/ongoing meets are editable
     } else if (m.kind === "crew") {
@@ -2817,6 +2890,7 @@
   // coordinates or a Google Maps link, or use the phone's GPS.
   var pickBefore = null, pickHost = null;
   function setPin(ll, fly) {
+    if (routing) { addRoutePt(ll, fly); return; }
     picked = [+(+ll[0]).toFixed(6), +(+ll[1]).toFixed(6)];
     if (pickMarker) pickMarker.setLatLng(picked);
     else {
@@ -2917,12 +2991,66 @@
       { enableHighAccuracy: true, timeout: 10000 });
   };
   $("#btn-pick").onclick = startPick;
-  $("#pick-done").onclick = endPick;
+  $("#pick-done").onclick = function () { if (routing) endRoute(false); else endPick(); };
   $("#pick-cancel").onclick = function () {
+    if (routing) { endRoute(true); return; }
     if (pickBefore) setPin(pickBefore);
     else { picked = null; if (pickMarker) { map.removeLayer(pickMarker); pickMarker = null; } $(pickHost && pickHost.id === "turf-panel" ? "#turf-coords" : "#pick-coords").textContent = "No location yet"; }
     endPick();
   };
+
+  /* ---------------- convoy route: tap meet-up point, then stops; it ends at the venue pin ---------------- */
+  var route = [], routing = false, routeBefore = null, routeDraft = null, MAX_ROUTE = 8;
+  function routeInfo() {
+    $("#route-info").textContent = route.length ? "🏁 " + routeSummary({ route: route }) + " (tap to edit)" : "No route — people go straight to the venue.";
+    $("#btn-route").textContent = route.length ? "🏁 Edit route" : "🏁 Add a route";
+    $("#route-clear").hidden = !route.length;
+  }
+  function drawRouteDraft() {
+    if (routeDraft) map.removeLayer(routeDraft);
+    routeDraft = routeLayer(route.concat(picked ? [picked] : []), "#ffd400");
+    route.forEach(function (p, i) { routeDot(p, i, "#ffd400").addTo(routeDraft); });
+    routeDraft.addTo(map);
+  }
+  function routeMsg() {
+    var left = MAX_ROUTE - route.length;
+    $("#pick-msg").textContent = !route.length ? "Tap the map (or search) for the meet-up point." :
+      left ? (route.length === 1 ? "Meet-up point set. " : "Stop " + (route.length - 1) + " added. ") + "Tap to add stops in order, or Done." + (picked ? "" : " (Pick the venue pin too — the route ends there.)")
+           : "That's the max (" + MAX_ROUTE + " points) — tap Done.";
+  }
+  function addRoutePt(ll, fly) {
+    if (route.length >= MAX_ROUTE) { routeMsg(); return; }
+    route.push([+(+ll[0]).toFixed(6), +(+ll[1]).toFixed(6)]);
+    drawRouteDraft(); routeMsg();
+    if (fly) map.flyTo(ll, Math.max(map.getZoom(), 15));
+    $("#pick-done").hidden = false; $("#pick-undo").hidden = false;
+  }
+  function startRoute() {
+    routeBefore = route.slice(); routing = true;
+    startPick(modal);
+    $("#pick-hint").classList.add("routing");
+    $("#pick-done").textContent = "Done"; $("#pick-done").hidden = !route.length; $("#pick-undo").hidden = !route.length;
+    routeMsg(); drawRouteDraft();
+    var pts = route.concat(picked ? [picked] : []);
+    if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 16 });
+    else if (pts.length) map.flyTo(pts[0], Math.max(map.getZoom(), 14));
+  }
+  function endRoute(cancel) {
+    if (cancel) route = routeBefore || [];
+    routing = false; routeBefore = null;
+    $("#pick-hint").classList.remove("routing");
+    $("#pick-done").textContent = "Use this spot"; $("#pick-undo").hidden = true;
+    if (routeDraft) { map.removeLayer(routeDraft); routeDraft = null; }
+    endPick(); routeInfo();
+  }
+  $("#btn-route").onclick = startRoute;
+  $("#route-info").onclick = function () { if (route.length) startRoute(); };
+  $("#route-clear").onclick = function () { route = []; routeInfo(); };
+  $("#pick-undo").onclick = function () {
+    route.pop(); drawRouteDraft(); routeMsg();
+    $("#pick-done").hidden = !route.length; $("#pick-undo").hidden = !route.length;
+  };
+  document.addEventListener("reset", function (e) { if (e.target === form) { if (routing) endRoute(true); route = []; routeInfo(); } }, true);
 
   function slug(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "entry"; }
   $("#pcategory").innerHTML = Object.keys(PLACE_CATS).map(function (k) { return "<option value='" + k + "'>" + esc(PLACE_CATS[k].label) + "</option>"; }).join("");
@@ -3041,7 +3169,7 @@
 
     function payloadFor(k) {
       var pl = k === "meet"
-        ? { kind: "meet", title: f.title, type: f.type, audience: f.audience || "all", host: f.host, visibility: f.visibility || "public", start: f.start, end: f.end, place: f.place, details: f.details, link: f.link }
+        ? { kind: "meet", title: f.title, type: f.type, audience: f.audience || "all", host: f.host, visibility: f.visibility || "public", start: f.start, end: f.end, place: f.place, details: f.details, link: f.link, route: route.length ? route.slice() : null }
         : k === "place"
         ? { kind: "place", name: f.pname, category: f.pcategory, area: f.parea, tags: new FormData(form).getAll("ptag").join(", "),
             hours: f.hours, phone: f.phone, link: f.plink, details: f.pdetails, photo: f.pphoto || "" }
