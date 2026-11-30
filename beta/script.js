@@ -442,9 +442,9 @@
     if (p.details) html += "<p>" + esc(p.details) + "</p>";
     html += "<div class='actions'>";
     if (phone) html += "<a class='btn sm btn-accent' href='tel:" + esc(phone.replace(/[^\d+]/g, "")) + "'>📞 Call</a>";
-    html += dirMenu(dest, !phone);
     if (link) html += "<a class='btn sm' target='_blank' rel='noopener' href='" + esc(link) + "'>Page ↗</a>";
     html += "<button class='btn sm' data-share='place=" + esc(p.id) + "'>Share</button>";
+    html += dirMenu(dest);
     html += "</div>";
     // all locations of this shop (+ add / edit / remove for whoever added it, or the admin)
     var mine = canManagePlace(p);
@@ -555,8 +555,8 @@
 
   var TYPE_LABEL = { meet: "Meet", cruise: "Cruise / Ride", show: "Show", track: "Track day" };
   // "Directions" → Google Maps or Waze, from wherever you are now.
-  function dirMenu(dest, accent) {
-    return "<button type='button' class='btn sm dir-btn" + (accent ? " btn-accent" : "") + "' data-dir>Directions</button><div class='dir-opts' hidden>" +
+  function dirMenu(dest) {
+    return "<button type='button' class='btn sm dir-btn' data-dir>Directions</button><div class='dir-opts' hidden>" +
       "<a class='btn sm' target='_blank' rel='noopener' href='https://www.google.com/maps/dir/?api=1&destination=" + dest + "'>Google Maps</a>" +
       "<a class='btn sm' target='_blank' rel='noopener' href='https://waze.com/ul?ll=" + dest + "&navigate=yes'>Waze</a></div>";
   }
@@ -593,9 +593,9 @@
       html += "<a class='btn sm btn-accent' target='_blank' rel='noopener' href='" + routeUrl(e) + "'>🏁 Ride the route</a>";
       html += "<button class='btn sm' data-route-fit='" + esc(e.id) + "'>🗺 Show route</button>";
     }
-    html += dirMenu(dest, !e.route || meetOver(e));
     html += "<button class='btn sm' data-share='meet=" + esc(e.id) + "'>Share</button>";
     if (link) html += "<a class='btn sm' target='_blank' rel='noopener' href='" + esc(link) + "'>Event page ↗</a>";
+    html += dirMenu(dest);
     html += "</div>" + adminButtons("meet", e) + crewAdminRow(e) + reportLink("meet", e) + "<div>";
     return html + "</div></div>";
   }
