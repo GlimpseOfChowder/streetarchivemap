@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=20261202e">
+  <link rel="stylesheet" href="styles.css?v=20261202f">
 </head>
 <body>
 
@@ -209,14 +209,6 @@
           </div>
           <p class="muted small dt-hint" id="dt-hint"></p>
           <label>Venue<input name="place" placeholder="Parking lot / landmark"></label>
-          <div class="route-edit">
-            <span class="muted small">Convoy route <span class="muted">(optional)</span> — where to meet up first and any stops. It ends at the venue pin.</span>
-            <div class="route-row">
-              <button type="button" id="btn-route" class="btn">🏁 Add a route</button>
-              <button type="button" id="route-clear" class="btn" hidden>Remove</button>
-            </div>
-            <span id="route-info" class="muted small">No route — people go straight to the venue.</span>
-          </div>
           <label>Details<textarea name="details" rows="2" placeholder="Rules, entry fee, theme…"></textarea></label>
           <label>FB event / post link<input name="link" type="url" placeholder="https://facebook.com/…"></label>
         </div>
@@ -283,8 +275,16 @@
         <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
 
         <div class="pick">
-          <button type="button" id="btn-pick" class="btn">📍 Pick location on map</button>
+          <button type="button" id="btn-pick" class="btn">📍 Pick the venue on map</button>
           <span id="pick-coords" class="muted">No location yet</span>
+        </div>
+        <div class="route-edit route-meet">
+          <span class="muted small">Convoy route <span class="muted">(optional)</span> — starts at your meet-up point, then any stops, and ends at the venue pin above.</span>
+          <div class="route-row">
+            <button type="button" id="btn-route" class="btn">🏁 Add a route</button>
+            <button type="button" id="route-clear" class="btn" hidden>Remove</button>
+          </div>
+          <span id="route-info" class="muted small">No route — people go straight to the venue.</span>
         </div>
 
         <div class="out" id="out" hidden>
@@ -463,10 +463,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261202e"></script>
-  <script src="js/backend.js?v=20261202e"></script>
-  <script src="data/crews.js?v=20261202e"></script>
-  <script src="data/events.js?v=20261202e"></script>
+  <script src="js/config.js?v=20261202f"></script>
+  <script src="js/backend.js?v=20261202f"></script>
+  <script src="data/crews.js?v=20261202f"></script>
+  <script src="data/events.js?v=20261202f"></script>
   <div id="tip-panel" class="modal" hidden>
     <div class="modal-card tip-card" role="dialog" aria-modal="true" aria-labelledby="tip-title">
       <button class="modal-x" data-tip-close aria-label="Close">×</button>
@@ -513,7 +513,7 @@
     </div>
   </div>
   <datalist id="ph-areas"></datalist>
-  <script src="data/ph-places.js?v=20261202e"></script>
-  <script src="script.js?v=20261202e"></script>
+  <script src="data/ph-places.js?v=20261202f"></script>
+  <script src="script.js?v=20261202f"></script>
 </body>
 </html>

@@ -2812,6 +2812,8 @@
     if (k === "place") renderShopPhoto();
     $$(".seg-btn").forEach(function (x) { x.classList.toggle("active", x.dataset.kind === k); });
     $(".kind-meet").hidden = k !== "meet"; $(".kind-crew").hidden = k !== "crew"; $(".kind-place").hidden = k !== "place";
+    $(".route-meet").hidden = k !== "meet";
+    $("#btn-pick").textContent = k === "meet" ? "📍 Pick the venue on map" : "📍 Pick location on map";
   }
   function openEdit(k, id, repost) {
     if (!authValid()) { toast("Please sign in again"); return; }
@@ -3049,7 +3051,10 @@
     if (routeDraft) { map.removeLayer(routeDraft); routeDraft = null; }
     endPick(); routeInfo();
   }
-  $("#btn-route").onclick = startRoute;
+  $("#btn-route").onclick = function () {
+    if (!picked && !route.length) { toast("Pick the venue first", "Tap “📍 Pick the venue on map” — the route ends there."); return; }
+    startRoute();
+  };
   $("#route-info").onclick = function () { if (route.length) startRoute(); };
   $("#route-clear").onclick = function () { route = []; routeInfo(); };
   $("#pick-undo").onclick = function () {
