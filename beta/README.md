@@ -102,7 +102,7 @@ that). Check **Supabase → Usage** occasionally; a scheduled usage check also r
 
 Turf radius is set by the crew's **active member count**, not by the owner — the database recalculates it
 whenever someone joins, leaves or is removed (main turf and extra turf locations alike):
-1–4 members → 2 km · 5–9 → 3 km · 10–19 → 5 km · 20–29 → 7 km · 30–49 → 9 km · 50+ → 12 km (max) (update-21; was 3–20 km).
+1–4 members → 1 km · 5–9 → 1.5 km · 10–19 → 2 km · 20–29 → 3 km · 30–39 → 4 km · 40–49 → 5 km · 50+ → 7 km (max) (update-23; was 2–12 km, before that 3–20 km).
 Tiers live in `turf_km()` (database) and `TURF_TIERS` (script.js) — change both together.
 
 ## Roadmap
