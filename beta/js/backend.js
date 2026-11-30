@@ -304,6 +304,31 @@
     });
   }
   // Phone notifications: remember / forget this device for the signed-in person.
+  // Meet alerts (update-18): your "near me" settings + the meets you asked to be reminded about
+  function alertsGet() {
+    return Promise.all([
+      sb.from("meet_alerts").select("nearby,area,lat,lng,radius_km").eq("user_id", uid()).maybeSingle(),
+      sb.from("meet_reminders").select("meet_id").eq("user_id", uid())
+    ]).then(function (r) {
+      if (r[0].error) throw r[0].error;
+      return { ok: true, alerts: r[0].data || null, reminders: (r[1].data || []).map(function (x) { return x.meet_id; }) };
+    });
+  }
+  function alertsSave(d) {
+    var lat = Number(d.lat), lng = Number(d.lng), rad = Math.round(Number(d.radius_km) || 30);
+    if (!isFinite(lat) || !isFinite(lng)) return Promise.resolve({ ok: false, error: "Pick your area first." });
+    var row = { user_id: uid(), nearby: !!d.nearby, area: clean(d.area, 80), lat: Math.round(lat * 100) / 100, lng: Math.round(lng * 100) / 100,
+                radius_km: Math.min(150, Math.max(5, rad)), updated_at: new Date().toISOString() };
+    return sb.from("meet_alerts").upsert(row, { onConflict: "user_id" }).select("user_id").then(expectOne);
+  }
+  function reminderSet(d) {
+    var q = d.on ? sb.from("meet_reminders").insert({ user_id: uid(), meet_id: d.meet_id })
+                 : sb.from("meet_reminders").delete().eq("user_id", uid()).eq("meet_id", d.meet_id);
+    return q.then(function (r) {
+      if (r.error && r.error.code !== "23505") throw r.error;   // already saved = fine
+      return { ok: true };
+    });
+  }
   function pushSave(d) {
     return sb.rpc("save_push_sub", { p_endpoint: d.endpoint, p_p256dh: d.p256dh, p_auth: d.auth }).then(function (r) {
       if (r.error) throw r.error; return { ok: true };
@@ -612,6 +637,9 @@
       if (d.action === "save_car") return saveCar(d);
       if (d.action === "delete_car") return deleteCar(d);
       if (d.action === "my_rsvps") return myRsvps();
+      if (d.action === "alerts_get") return alertsGet();
+      if (d.action === "alerts_save") return alertsSave(d);
+      if (d.action === "reminder_set") return reminderSet(d);
       if (d.action === "rsvp") return rsvp(d);
       if (d.action === "unrsvp") return unrsvp(d);
       if (d.action === "join_crew") return joinCrew(d);
