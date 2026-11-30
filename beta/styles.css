@@ -717,3 +717,19 @@ a.mname { color: var(--text); text-decoration: none; }
 /* turf size grows with members */
 .turf-size-note { font-size: 13px; color: var(--muted); background: rgba(255,212,0,.06); border: 1px solid rgba(255,212,0,.25); border-radius: 10px; padding: 8px 10px; margin: 4px 0 12px; line-height: 1.4; }
 .turf-size-note b { color: var(--acc); }
+
+/* directions menu + convoy route */
+.dir-btn.open { opacity: .75; }
+.dir-opts { display: flex; gap: 6px; flex: 1 1 100%; }
+.dir-opts[hidden] { display: none; }
+.dir-opts .btn { flex: 1 1 0; text-align: center; justify-content: center; }
+.pop .route-sum { color: var(--acc); font-weight: 600; }
+.route-dot-wrap { background: none; border: 0; }
+.route-dot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #111; color: #fff;
+  border: 2px solid var(--c, #ffd400); font: 700 12px/1 system-ui, sans-serif; box-shadow: 0 1px 4px rgba(0,0,0,.6); }
+.route-edit { display: grid; gap: 6px; margin: 4px 0 10px; }
+.route-row { display: flex; gap: 8px; flex-wrap: wrap; }
+#route-info { cursor: pointer; }
+@media (max-width: 700px) {
+  .pop .actions .dir-opts { grid-column: 1 / -1; }
+}
