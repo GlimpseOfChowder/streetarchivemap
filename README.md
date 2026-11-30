@@ -89,10 +89,21 @@ that). Check **Supabase → Usage** occasionally; a scheduled usage check also r
 
 ## Notifications today
 
-- **🔔 Remind me** — alert before the meet while the site is open.
+- **📍 Meet alerts** (account menu) — pick your area + distance; a phone notification when a new meet
+  goes live near you (update-18, `notify` function, `meet_alerts` table).
+- **🔔 Remind me / I'm pulling up** — phone notification about an hour before, even with the app closed
+  (signed-in + notifications on). pg_cron job `sa-meet-reminders` pokes `notify` every 10 minutes.
+  Signed-out visitors still get the in-page reminder while the site is open.
 - **📅 Calendar** — Android: Google Calendar; iPhone: opens Apple Calendar (served by the Supabase
   `ics` function). Works even when the site is closed.
 - **NEW badge** and a **24h heads-up** for upcoming meets.
+
+## Turf size (update-20)
+
+Turf radius is set by the crew's **active member count**, not by the owner — the database recalculates it
+whenever someone joins, leaves or is removed (main turf and extra turf locations alike):
+1–4 members → 2 km · 5–9 → 3 km · 10–19 → 5 km · 20–29 → 7 km · 30–49 → 9 km · 50+ → 12 km (max) (update-21; was 3–20 km).
+Tiers live in `turf_km()` (database) and `TURF_TIERS` (script.js) — change both together.
 
 ## Roadmap
 
@@ -104,6 +115,21 @@ that). Check **Supabase → Usage** occasionally; a scheduled usage check also r
    (a `username.github.io` repo or a custom domain).
 5. ~~Profiles / My Garage, RSVPs, badges, crew pages~~ — then the money-making ideas.
 6. App Store only if it grows enough to justify US$99/year (Apple often rejects website-in-a-frame apps).
+
+### Next features (ideas queue)
+
+- **Cruise routes** (requested by users who'd rather not juggle Waze / Google Maps): when posting a
+  Cruise / Ride, the host taps start → stops → end on the map. The route shows on the meet as a line in
+  the crew's colour, with a "Start cruise in Google Maps" button that opens Google Maps with all stops
+  loaded (max 9 waypoints in the URL). Optional: snap the preview line to real roads with a free routing
+  service (OpenRouteService / OSRM) — preview only.
+  - **Phase 2, only if people ask for it:** a "Follow route" mode inside the app — GPS dot along the
+    route, "in 300 m turn left" + spoken prompts (phone's built-in voice), screen kept awake (Wake Lock),
+    re-route when off course (OpenRouteService free key, ~2,000 routes/day). Limits: no live traffic,
+    guidance pauses when the screen locks or you switch apps, heavier on battery. Google's routing
+    can't be used for this (their terms), so it must be a free routing service.
+- Featured / sponsored shops (first money-making idea).
+- "Rate us on Google Play" link inside the Play app once it's live.
 
 ## Running it locally
 
