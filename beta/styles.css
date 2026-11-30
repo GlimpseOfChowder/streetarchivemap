@@ -713,3 +713,7 @@ a.mname { color: var(--text); text-decoration: none; }
 .ptags.open .ptag-more { display: inline-block; }
 .ptags-toggle { border: 1px dashed var(--line); background: none; color: var(--muted); cursor: pointer; font-family: inherit; font-size: 10px; font-weight: 700; line-height: inherit; }
 .ptags-toggle:hover { color: var(--text); border-color: var(--acc); }
+
+/* turf size grows with members */
+.turf-size-note { font-size: 13px; color: var(--muted); background: rgba(255,212,0,.06); border: 1px solid rgba(255,212,0,.25); border-radius: 10px; padding: 8px 10px; margin: 4px 0 12px; line-height: 1.4; }
+.turf-size-note b { color: var(--acc); }

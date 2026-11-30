@@ -32,6 +32,16 @@
   function start(REMOTE, bootNote) {
   var CFG = window.SA_CONFIG || {};
   var MAX_TURF_KM = 20;   // biggest turf circle a crew can claim (km radius). Same limit in js/backend.js + the database.
+  // Turf size grows with the crew (update-20: the database sets it from the active member count).
+  var TURF_TIERS = [[50, 20], [30, 16], [20, 12], [10, 8], [5, 5], [0, 3]];   // [members at least, km]
+  function turfKm(n) { for (var i = 0; i < TURF_TIERS.length; i++) if ((n || 0) >= TURF_TIERS[i][0]) return TURF_TIERS[i][1]; return 3; }
+  function nextTier(n) { for (var i = TURF_TIERS.length - 1; i >= 0; i--) if (TURF_TIERS[i][0] > (n || 0)) return TURF_TIERS[i]; return null; }
+  function turfSizeText(n, isNew) {
+    if (isNew) return "📏 Turf starts at <b>3 km</b> and grows as members join: 5 km at 5 members, 8 km at 10, 12 km at 20, 16 km at 30, 20 km at 50.";
+    var nx = nextTier(n);
+    return "📏 Turf size: <b>" + turfKm(n) + " km</b> with " + n + " member" + (n === 1 ? "" : "s") + "." +
+      (nx ? " Grows to " + nx[1] + " km at " + nx[0] + " members." : " That's the biggest turf there is 🏆");
+  }
   // Opened from the Google Play app? (Play's rules don't allow tip links inside it.) Remembered for this visit only.
   var IN_PLAY_APP = false;
   try {
@@ -303,6 +313,7 @@
         (c.logo ? "<img src='" + esc(c.logo) + "' alt=''>" : "") +
         "<div>" + (link ? "<a href='" + esc(link) + "' target='_blank' rel='noopener'>" + esc(c.name) + " ↗</a>" : "<b>" + esc(c.name) + "</b>") +
         (c.verified ? " <span class='verified' title='Verified crew'>✔</span>" : "") + "<br>" + clubTag(c) +
+        (MEMBERS_N[c.id] ? " <span class='muted small'>· " + turfKm(MEMBERS_N[c.id]) + " km turf</span>" : "") +
         (c.tags && c.tags.length ? "<br>" + c.tags.map(function (x) { return "<span class='tag tag-type'>" + esc(x) + "</span>"; }).join("") : "") +
         "</div></div>" + crewButtons(c) + adminButtons("crew", c);
     });
@@ -1599,11 +1610,11 @@
     }
     if (canMembers && !hasOwner) h += "<p class='crew-note'>This crew has no leader yet. When its leader asks to join, tap <b>Accept as owner</b>.</p>";
     if (canMembers && c.turf) {
-      h += "<h5>Turf locations <b>" + (1 + extras.length) + "</b></h5><ul class='member-list'>" +
-        "<li><span class='mname'>" + esc(c.area || "Main turf") + "<small>Main · " + ((c.turf.radius || 3000) / 1000) + " km · change it in Edit crew details</small></span>" +
+      h += "<h5>Turf locations <b>" + (1 + extras.length) + "</b></h5><p class='turf-size-note'>" + turfSizeText(active.length) + "</p><ul class='member-list'>" +
+        "<li><span class='mname'>" + esc(c.area || "Main turf") + "<small>Main · " + turfKm(active.length) + " km</small></span>" +
         "<button class='btn sm' data-turf-show='" + esc(c.turf.center.join(",")) + "'>Show</button></li>" +
         extras.map(function (x) {
-          return "<li><span class='mname'>" + esc(x.area || "Extra turf") + "<small>" + num(x.radius_km) + " km</small></span><span class='mbtns'>" +
+          return "<li><span class='mname'>" + esc(x.area || "Extra turf") + "<small>" + turfKm(active.length) + " km</small></span><span class='mbtns'>" +
             "<button class='btn sm' data-turf-show='" + esc(x.lat + "," + x.lng) + "'>Show</button>" +
             "<button class='btn sm' data-turf-edit='" + esc(x.id) + "'>Edit</button>" +
             "<button class='btn sm btn-danger' data-turf-del='" + esc(x.id) + "'>Remove</button></span></li>";
@@ -2430,6 +2441,10 @@
     if (picked) setPin(picked, true);
     $("#turf-panel").hidden = false;
   }
+  function fillTurfSize(crewId) {
+    var id = crewId || (editing && editing.kind === "crew" ? editing.id : "");
+    $$("[data-turf-size]").forEach(function (el) { el.innerHTML = id ? turfSizeText(MEMBERS_N[id] || 0) : turfSizeText(0, true); });
+  }
   function openTurfForm(crewId, turf) {
     turfEditing = { mode: "crew", crew_id: crewId, id: turf ? turf.id : null };
     turfMode(false);
@@ -2438,7 +2453,7 @@
     picked = turf ? [num(turf.lat), num(turf.lng)] : null;
     var f = $("#turf-form"); f.reset();
     f.elements.area.value = turf ? turf.area || "" : "";
-    f.elements.radius.value = turf ? num(turf.radius_km) : 3;
+    f.elements.radius.value = turf ? num(turf.radius_km) : 3; fillTurfSize(crewId);
     $("#turf-title").textContent = (turf ? "Edit turf location" : "Add turf location") + " · " + ((crewById[crewId] || {}).name || "");
     $("#turf-coords").textContent = picked ? picked.join(", ") : "No location yet";
     if (picked) setPin(picked, true);
@@ -2712,7 +2727,7 @@
   }
   function showKind(k) {
     kind = k;
-    if (k === "crew") renderLogoPreview();
+    if (k === "crew") { renderLogoPreview(); fillTurfSize(); }
     if (k === "place") renderShopPhoto();
     $$(".seg-btn").forEach(function (x) { x.classList.toggle("active", x.dataset.kind === k); });
     $(".kind-meet").hidden = k !== "meet"; $(".kind-crew").hidden = k !== "crew"; $(".kind-place").hidden = k !== "place";
