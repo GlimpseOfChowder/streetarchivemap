@@ -655,12 +655,20 @@
 
   /* ---------------- reminders (free, in-browser) ---------------- */
   function toggleReminder(id, btn) {
-    var r = store.get("reminders", {});
-    if (r[id]) { delete r[id]; store.set("reminders", r); toast("Reminder removed"); }
-    else {
+    var r = store.get("reminders", {}), signed = !!(BE && authValid());
+    if (r[id]) {
+      delete r[id]; store.set("reminders", r); toast("Reminder removed");
+      if (signed) api({ action: "reminder_set", meet_id: id, on: false }).catch(function () {});
+    } else {
       r[id] = { fired: false }; store.set("reminders", r);
-      if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
-      toast("Reminder set 🔔", "We'll ping you " + (CFG.reminderMinutesBefore || 60) + " min before while Street Archive is open. Add to Calendar for a guaranteed alert.", 6500);
+      if (signed) {
+        api({ action: "reminder_set", meet_id: id, on: true }).catch(function () {});
+        if (pushOn) toast("Reminder set 🔔", "We'll send a notification to this phone about an hour before it starts.", 5000);
+        else { toast("Reminder set 🔔", "Turn on notifications so it reaches your phone even when the app is closed.", 6000); maybeAskPush("remind"); }
+      } else {
+        if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+        toast("Reminder set 🔔", "We'll ping you " + (CFG.reminderMinutesBefore || 60) + " min before while Street Archive is open. Sign in to get it on your phone even when it's closed.", 7000);
+      }
     }
     if (btn) {
       var on = !!store.get("reminders", {})[id];
@@ -677,7 +685,7 @@
       if (!r[id].fired && e.startD - Date.now() <= lead) {
         r[id].fired = true; changed = true;
         var body = (e.place || "") + " · " + fmtTime.format(e.startD);
-        if ("Notification" in window && Notification.permission === "granted") {
+        if ("Notification" in window && Notification.permission === "granted" && !pushOn) {
           try { new Notification("🏁 " + e.title + " " + countdown(e), { body: body, icon: "club_logos/site_logo.png", tag: e.id }); } catch (x) {}
         }
         toast("🏁 " + e.title, countdown(e) + " · " + body, 10000);
@@ -1140,7 +1148,7 @@
     if (!resp || !resp.credential) { toast("Sign-in failed", "Please try again."); return; }
     BE.signInWithGoogle(resp.credential).then(function (u) {
       auth = u;
-      renderAccount(); updateGate(); loadRole(); loadMyCrews(); MYCARS = null; loadMyRsvps(); loadMyBasics(); checkPush(); loadMyPlaces();
+      renderAccount(); updateGate(); loadRole(); loadMyCrews(); MYCARS = null; loadMyRsvps(); loadMyBasics(); checkPush(); loadMyPlaces(); loadAlerts();
       toast("Signed in", "Welcome, " + ((auth && auth.name) || "").split(" ")[0] + "!");
       // crew-only meets you belong to appear after a refresh of the data
       BE.load().then(function (d) { cacheSet(d); }).catch(function () {});
@@ -1225,7 +1233,7 @@
     BE.onAuthChange(function () {
       var was = auth && auth.id;
       auth = BE.user(); applyBasics(); renderAccount(); updateGate();
-      if ((auth && auth.id) !== was) { MYBASICS = null; loadRole(); loadMyCrews(); MYCARS = null; loadMyRsvps(); loadMyBasics(); checkPush(); loadMyPlaces(); }   // signed in / out / switched account
+      if ((auth && auth.id) !== was) { MYBASICS = null; loadRole(); loadMyCrews(); MYCARS = null; loadMyRsvps(); loadMyBasics(); checkPush(); loadMyPlaces(); loadAlerts(); }   // signed in / out / switched account
     });
     $("#acct-btn").onclick = function (e) {
       e.stopPropagation();
@@ -2262,7 +2270,8 @@
     }).then(savePushSub).then(function (r) {
       if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't save");
       pushOn = true; refreshPushButton();
-      toast("Notifications on 🔔", ROLE.admin ? "You'll get a ping here for join requests and posts waiting for approval." : runsAnything() ? "You'll get a ping here when someone asks to join your crew." : "You'll get a ping here when you're accepted or your post is approved.", 6000);
+      toast("Notifications on 🔔", ROLE.admin ? "You'll get a ping here for join requests, posts waiting for approval and your meet reminders." : runsAnything() ? "You'll get a ping here when someone asks to join your crew, plus your meet reminders." : "You'll get a ping here for your meet reminders, and when you're accepted or your post is approved.", 6000);
+      refreshAlertsStatus();
     }).catch(function (e) { toast("Couldn't turn on notifications", (e && e.message) || ""); });
   }
   function forgetPushDevice() {   // stop notifications for this account on this device
@@ -2274,15 +2283,94 @@
   }
   function maybeAskPush(why) {   // why: "join" / "post" = you're waiting on an answer
     if (!pushChecked || pushOn || !authValid() || !(why || runsAnything()) || !pushSupported() || (IS_IOS && !IS_STANDALONE)) return;
-    if (Notification.permission === "denied" || Date.now() < store.get("pushAskSnooze", 0) || $("#push-ask")) return;
+    if (Notification.permission === "denied" || (!why && Date.now() < store.get("pushAskSnooze", 0)) || $("#push-ask")) return;
     var el = document.createElement("div"); el.className = "toast"; el.id = "push-ask";
     el.innerHTML = "<b>Get notified on this device?</b><span class='muted'>" +
       (why === "join" ? "We'll ping you as soon as the crew accepts you." : why === "post" ? "We'll ping you as soon as it's approved and on the map." :
+       why === "remind" ? "So your meet reminder reaches this phone even when the app is closed." : why === "alerts" ? "So new meets near you reach this phone." :
        ROLE.admin ? "When someone asks to join a crew or a post needs your approval." : "When someone asks to join your crew.") +
       "</span><div class='toast-btns'><button class='btn sm btn-accent' data-push-on>Turn on</button><button class='btn sm' data-push-later>Not now</button></div>";
     $("#toasts").appendChild(el);
   }
   function hidePushAsk() { var el = $("#push-ask"); if (el) el.remove(); }
+
+  /* ---------------- meet alerts (new meets near me) + reminders that reach the phone ---------------- */
+  var ALERTS = null, alertPoint = null;
+  function loadAlerts() {
+    var b = $("#acct-alerts"); if (b) b.hidden = !(AUTH_ON && authValid() && !!PUSH_KEY);
+    if (!BE || !authValid()) { ALERTS = null; return; }
+    api({ action: "alerts_get" }).then(function (r) {
+      if (!r || !r.ok) return;
+      ALERTS = r.alerts;
+      // reminders saved on another phone show as "Reminder on" here too
+      var rem = store.get("reminders", {}), changed = false;
+      (r.reminders || []).forEach(function (id) { if (eventById[id] && !rem[id]) { rem[id] = { fired: false }; changed = true; } });
+      if (changed) { store.set("reminders", rem); renderMeets(); }
+      if (b) b.classList.toggle("btn-accent", !!(ALERTS && ALERTS.nearby));
+    }).catch(function () {});
+  }
+  function refreshAlertsStatus() {
+    var st = $("#alerts-status"); if (!st) return;
+    st.innerHTML = pushOn ? "🔔 Notifications are on for this phone."
+      : (IS_IOS && !IS_STANDALONE) ? "On iPhone, add Street Archive to your Home Screen first, then turn on notifications from there."
+      : "🔕 Notifications are off on this phone. <a href='#' data-push-on>Turn them on</a> so alerts can reach you.";
+  }
+  function openAlerts() {
+    $("#acct-menu").hidden = true;
+    var a = ALERTS || {};
+    $("#alerts-on").checked = ALERTS ? !!a.nearby : true;
+    $("#alerts-area").value = a.area || "";
+    $("#alerts-radius").value = String(a.radius_km || 30);
+    alertPoint = ALERTS ? { lat: a.lat, lng: a.lng, area: a.area } : null;
+    refreshAlertsStatus();
+    $("#alerts-panel").hidden = false;
+  }
+  function areaPoint(area) {   // centre of a city / province, from the same search the map uses
+    return new Promise(function (res) {
+      setTimeout(function () { res(null); }, 9000);
+      photon(area.replace(/, Metro Manila$/, ", Metro Manila, Philippines"), function (list) {
+        var l = list || [], hit = l.filter(function (x) { return x.area; })[0] || l[0]; res(hit ? { lat: hit.lat, lng: hit.lng, area: area } : null);
+      });
+    });
+  }
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("#acct-alerts")) { openAlerts(); return; }
+    if (e.target.closest("[data-alerts-close]") || e.target.id === "alerts-panel") { $("#alerts-panel").hidden = true; return; }
+    if (e.target.closest("#alerts-here")) {
+      if (!navigator.geolocation) { toast("Location isn't available on this device"); return; }
+      $("#alerts-status").textContent = "Finding you…";
+      navigator.geolocation.getCurrentPosition(function (p) {
+        alertPoint = { lat: p.coords.latitude, lng: p.coords.longitude, area: "Near my location" };
+        $("#alerts-area").value = "Near my location"; refreshAlertsStatus();
+      }, function () { $("#alerts-status").textContent = "Couldn't get your location — type your area instead."; }, { timeout: 10000, maximumAge: 600000 });
+      return;
+    }
+    if (e.target.closest("#alerts-save")) {
+      var btn = $("#alerts-save"), typed = $("#alerts-area").value.trim(), on = $("#alerts-on").checked;
+      var ready;
+      if (alertPoint && typed === alertPoint.area) ready = Promise.resolve(alertPoint);
+      else if (!typed) ready = Promise.resolve(on ? null : (alertPoint || { lat: 14.6, lng: 121, area: "" }));
+      else {
+        var ca = canonicalArea(typed);
+        if (!ca) { toast("Pick your area from the list", "Start typing your city, municipality or province and choose it from the suggestions."); return; }
+        $("#alerts-area").value = ca;
+        ready = areaPoint(ca);
+      }
+      btn.disabled = true; btn.textContent = "Saving…";
+      ready.then(function (pt) {
+        if (!pt) throw new Error(typed ? "Couldn't find that area on the map — try the province, or use your location." : "Pick your area first.");
+        return api({ action: "alerts_save", nearby: on, area: pt.area, lat: pt.lat, lng: pt.lng, radius_km: $("#alerts-radius").value }).then(function (r) {
+          if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't save");
+          ALERTS = { nearby: on, area: pt.area, lat: pt.lat, lng: pt.lng, radius_km: +$("#alerts-radius").value };
+          $("#acct-alerts").classList.toggle("btn-accent", on);
+          $("#alerts-panel").hidden = true;
+          toast(on ? "Meet alerts on 📍" : "Meet alerts off", on ? "New meets within " + ALERTS.radius_km + " km of " + (pt.area || "you") + " will ping this phone." : "", 5000);
+          if (on && !pushOn) maybeAskPush("alerts");
+        });
+      }).catch(function (err) { toast("Couldn't save", err.message); })
+        .then(function () { btn.disabled = false; btn.textContent = "Save"; });
+    }
+  });
   document.addEventListener("click", function (e) {
     if (e.target.closest("[data-push-on]")) enablePush();
     else if (e.target.closest("[data-push-later]")) { store.set("pushAskSnooze", Date.now() + 7 * 86400e3); hidePushAsk(); }

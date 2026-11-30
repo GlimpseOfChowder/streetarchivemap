@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=20261130r">
+  <link rel="stylesheet" href="styles.css?v=20261130s">
 </head>
 <body>
 
@@ -69,7 +69,7 @@
           <div id="acct-crews" hidden><h5>My crews</h5><ul id="acct-crew-list" class="acct-posts"></ul></div>
           <h5>My posts</h5>
           <ul id="acct-posts" class="acct-posts"></ul>
-          <div class="acct-actions"><button id="acct-profile" class="btn sm">My profile</button><button class="btn sm" data-feedback>💬 Feedback</button><button class="btn sm" data-install hidden>📲 Install app</button><button id="acct-push" class="btn sm" hidden>🔕 Notifications off</button><button id="acct-admin" class="btn sm btn-accent" hidden>Admin panel</button><button id="acct-signout" class="btn sm">Sign out</button></div>
+          <div class="acct-actions"><button id="acct-profile" class="btn sm">My profile</button><button class="btn sm" data-feedback>💬 Feedback</button><button class="btn sm" data-install hidden>📲 Install app</button><button id="acct-push" class="btn sm" hidden>🔕 Notifications off</button><button id="acct-alerts" class="btn sm" hidden>📍 Meet alerts</button><button id="acct-admin" class="btn sm btn-accent" hidden>Admin panel</button><button id="acct-signout" class="btn sm">Sign out</button></div>
         </div>
         <div class="menu-foot">
           <div class="site-soc" data-site-soc hidden></div>
@@ -454,10 +454,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261130r"></script>
-  <script src="js/backend.js?v=20261130r"></script>
-  <script src="data/crews.js?v=20261130r"></script>
-  <script src="data/events.js?v=20261130r"></script>
+  <script src="js/config.js?v=20261130s"></script>
+  <script src="js/backend.js?v=20261130s"></script>
+  <script src="data/crews.js?v=20261130s"></script>
+  <script src="data/events.js?v=20261130s"></script>
   <div id="tip-panel" class="modal" hidden>
     <div class="modal-card tip-card" role="dialog" aria-modal="true" aria-labelledby="tip-title">
       <button class="modal-x" data-tip-close aria-label="Close">×</button>
@@ -472,6 +472,28 @@
       </div>
     </div>
   </div>
+  <div id="alerts-panel" class="modal" hidden>
+    <div class="modal-card alerts-card" role="dialog" aria-modal="true" aria-labelledby="alerts-title">
+      <button class="modal-x" data-alerts-close aria-label="Close">×</button>
+      <h2 id="alerts-title">Meet alerts</h2>
+      <p class="muted small">Get a notification on this phone when a new meet is posted near you. Meets you tap 🔔 Remind me or I'm pulling up on also ping you about an hour before they start.</p>
+      <form class="alerts-form" onsubmit="return false">
+      <label class="alerts-toggle"><input type="checkbox" id="alerts-on" checked> <span>Tell me about new meets near me</span></label>
+      <label>Your area<input id="alerts-area" list="ph-areas" autocomplete="off" placeholder="Type a city or province…"></label>
+      <button type="button" class="btn sm" id="alerts-here">📍 Use my location instead</button>
+      <label>How far
+        <select id="alerts-radius">
+          <option value="15">Within 15 km</option>
+          <option value="30" selected>Within 30 km</option>
+          <option value="50">Within 50 km</option>
+          <option value="100">Within 100 km</option>
+        </select>
+      </label>
+      <p id="alerts-status" class="muted small"></p>
+      </form>
+      <div class="modal-actions"><button type="button" class="btn" data-alerts-close>Cancel</button><button type="button" class="btn btn-accent" id="alerts-save">Save</button></div>
+    </div>
+  </div>
   <div id="crop-panel" class="modal crop-modal" hidden>
     <div class="modal-card crop-card" role="dialog" aria-modal="true" aria-labelledby="crop-title">
       <h2 id="crop-title">Adjust photo</h2>
@@ -482,7 +504,7 @@
     </div>
   </div>
   <datalist id="ph-areas"></datalist>
-  <script src="data/ph-places.js?v=20261130r"></script>
-  <script src="script.js?v=20261130r"></script>
+  <script src="data/ph-places.js?v=20261130s"></script>
+  <script src="script.js?v=20261130s"></script>
 </body>
 </html>
