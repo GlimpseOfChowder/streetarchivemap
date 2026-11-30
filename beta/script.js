@@ -37,9 +37,9 @@
   function turfKm(n) { for (var i = 0; i < TURF_TIERS.length; i++) if ((n || 0) >= TURF_TIERS[i][0]) return TURF_TIERS[i][1]; return 2; }
   function nextTier(n) { for (var i = TURF_TIERS.length - 1; i >= 0; i--) if (TURF_TIERS[i][0] > (n || 0)) return TURF_TIERS[i]; return null; }
   function turfSizeText(n, isNew) {
-    if (isNew) return "📏 Turf starts at <b>2 km</b> and grows as members join: 3 km at 5 members, 5 km at 10, 7 km at 20, 9 km at 30, 12 km at 50.";
+    if (isNew) return "Turf starts at <b>2 km</b> and grows as members join: 3 km at 5 members, 5 km at 10, 7 km at 20, 9 km at 30, 12 km at 50.";
     var nx = nextTier(n);
-    return "📏 Turf size: <b>" + turfKm(n) + " km</b> with " + n + " member" + (n === 1 ? "" : "s") + "." +
+    return "Turf size: <b>" + turfKm(n) + " km</b> with " + n + " member" + (n === 1 ? "" : "s") + "." +
       (nx ? " Grows to " + nx[1] + " km at " + nx[0] + " members." : " That's the biggest turf there is 🏆");
   }
   // Opened from the Google Play app? (Play's rules don't allow tip links inside it.) Remembered for this visit only.
