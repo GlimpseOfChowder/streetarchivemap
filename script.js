@@ -409,7 +409,12 @@
       "<span class='tag' style='background:" + c.color + "22;color:" + c.color + "'>" + esc(c.label) + "</span>";
     html += "<h3>" + esc(p.name) + "</h3>";
     if (br ? br.area : p.area) html += "<div class='sub'>📍 " + esc(br ? br.area : p.area) + (list.length ? " · " + (br ? "branch" : "main") : "") + "</div>";
-    if (p.tags.length) html += "<div class='ptags'>" + p.tags.map(function (t) { return "<span class='tag tag-type'>" + esc(t) + "</span>"; }).join("") + "</div>";
+    if (p.tags.length) {   // first few specialties, the rest behind "+N more"
+      var SHOW = 4, extra = p.tags.length - SHOW;
+      html += "<div class='ptags'>" + p.tags.map(function (t, i) { return "<span class='tag tag-type" + (i >= SHOW ? " ptag-more" : "") + "'>" + esc(t) + "</span>"; }).join("") +
+        (extra > 1 ? "<button type='button' class='tag ptags-toggle' data-ptags-more>+" + extra + " more</button>" : "") + "</div>";
+      if (extra === 1) html = html.replace(" ptag-more'", "'");   // just one more: show it instead of a button
+    }
     if (hours) html += "<p>🕒 " + esc(hours) + "</p>";
     if (p.details) html += "<p>" + esc(p.details) + "</p>";
     html += "<div class='actions'>";
@@ -434,6 +439,12 @@
     }
     return html + adminButtons("place", p) + reportLink("place", p) + "</div>";
   }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-ptags-more]"); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var box = b.parentNode, open = box.classList.toggle("open");
+    b.textContent = open ? "Show less" : "+" + box.querySelectorAll(".ptag-more").length + " more";
+  });
   function focusPlace(id, branchId) {
     var p = placeById[id], m = branchId ? branchMarker[branchId] : placeMarker[id]; if (!p || !m) return;
     if (!map.hasLayer(placeLayer)) { map.addLayer(placeLayer); $("#btn-places").classList.add("active"); }
@@ -495,7 +506,7 @@
                    : "<div class='place-ico' style='--c:" + c.color + "'>" + placeSvg(p, 20) + "</div>") +
           "<div class='meta'><h4>" + esc(p.name) + "</h4><p>" + esc(p.area || c.label) + (nb ? " · +" + nb + " branch" + (nb > 1 ? "es" : "") : "") +
           (myPos ? " · " + dist(p).toFixed(0) + " km" : "") + "</p>" +
-          (p.tags.length ? "<p>" + esc(p.tags.join(" · ")) + "</p>" : "") + "</div></li>";
+          (p.tags.length ? "<p>" + esc(p.tags.slice(0, 3).join(" · ")) + (p.tags.length > 3 ? " · +" + (p.tags.length - 3) + " more" : "") + "</p>" : "") + "</div></li>";
       }), open);
     }).join("") : "<li class='empty'>" + (PLACES.length ? "Nothing matches that filter." : "No shops yet.<br>Know a good mechanic or car wash? Tap <b>+</b> → <b>Add a shop</b>.") + "</li>";
     bindGroups($("#place-list"));

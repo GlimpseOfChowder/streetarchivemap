@@ -707,3 +707,9 @@ a.mname { color: var(--text); text-decoration: none; }
 .alerts-card .alerts-toggle input { display: inline-block; flex: none; width: 20px; height: 20px; padding: 0; accent-color: var(--acc); margin: 0; }
 .alerts-card #alerts-here { margin: -4px 0 12px; }
 .alerts-card #alerts-status a { color: var(--acc); }
+
+/* shop specialties: first few, the rest on tap */
+.ptags .ptag-more { display: none; }
+.ptags.open .ptag-more { display: inline-block; }
+.ptags-toggle { border: 1px dashed var(--line); background: none; color: var(--muted); cursor: pointer; font-family: inherit; font-size: 10px; font-weight: 700; line-height: inherit; }
+.ptags-toggle:hover { color: var(--text); border-color: var(--acc); }
