@@ -1,7 +1,10 @@
 /* =====================================================================
    STREET ARCHIVE — app logic
-   Data: data/crews.js + data/events.js, plus approved rows from the Google
-   Sheet (js/config.js -> sheetApiUrl). Free on GitHub Pages.
+   Data: everything live comes from the Supabase database (js/backend.js,
+   settings in js/config.js). data/crews.js + data/events.js are optional
+   hand-written extras. Rows from the database are tagged _src: "sheet" —
+   an old name from the Google Sheet days; it just means "from the database".
+   Hosted free on GitHub Pages.
    ===================================================================== */
 (function () {
   "use strict";
