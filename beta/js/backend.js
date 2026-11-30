@@ -64,7 +64,7 @@
     return ready.then(function () {
       return Promise.all([
         sb.from("crews").select("id,name,area,color,radius_km,lat,lng,logo_url,link,links,tags,verified,club_type").eq("status", "live"),
-        sb.from("meets").select("id,title,type,audience,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,created_by,author:created_by(display_name)").eq("status", "live"),
+        sb.from("meets").select("id,title,type,audience,route,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,created_by,author:created_by(display_name)").eq("status", "live"),
         sb.from("places").select("id,name,category,tags,area,lat,lng,phone,hours,link,details,photo_url").eq("status", "live"),
         sb.rpc("rsvp_counts"),
         sb.from("crew_turfs").select("id,crew_id,area,lat,lng,radius_km"),
@@ -83,7 +83,7 @@
                    logo: c.logo_url, link: c.link, links: linksOf(c), tags: (c.tags || []).join(", "), verified: !!c.verified, club: c.club_type || "car" };
         }),
         events: res[1].data.map(function (m) {
-          return { id: m.id, title: m.title, type: m.type, audience: m.audience || "all", host: m.host_crew || "", visibility: m.visibility,
+          return { id: m.id, title: m.title, type: m.type, audience: m.audience || "all", route: Array.isArray(m.route) ? m.route : null, host: m.host_crew || "", visibility: m.visibility,
                    start: toLocal(m.start_at), end: toLocal(m.end_at), place: m.place, lat: m.lat, lng: m.lng,
                    details: m.details, link: m.link, by_id: m.created_by || "", by: m.author && m.author.display_name ? m.author.display_name : "" };
         }),
@@ -109,6 +109,15 @@
     return attempt();
   }
 
+  // Convoy / cruise route: up to 8 [lat, lng] points (meet-up point, then stops). null = no route.
+  function cleanRoute(r) {
+    if (!Array.isArray(r)) return null;
+    var out = r.slice(0, 8).map(function (p) { return Array.isArray(p) ? [Number(p[0]), Number(p[1])] : null; })
+      .filter(function (p) { return p && isFinite(p[0]) && isFinite(p[1]) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180; })
+      .map(function (p) { return [+p[0].toFixed(6), +p[1].toFixed(6)]; });
+    return out.length ? out : null;
+  }
+
   // Turns form fields into a database row (shared by "submit" and "update").
   function buildRow(d) {
     var lat = Number(d.lat), lng = Number(d.lng);
@@ -122,6 +131,7 @@
               lat: lat, lng: lng, details: clean(d.details, 500), link: url(d.link) };
       if (d.visibility != null) row.visibility = d.visibility === "crew" ? "crew" : "public";
       row.audience = ["car", "motor", "all"].indexOf(d.audience) > -1 ? d.audience : "all";
+      if (d.route !== undefined) row.route = cleanRoute(d.route);
       base = (slug(d.title) + "-" + d.start.slice(0, 10)).slice(0, 70);
     } else if (d.kind === "crew") {
       if (!clean(d.name)) return { error: "Crew name is required." };
@@ -185,7 +195,7 @@
       if (!x) return { ok: false, error: "Not found, or you can't edit it." };
       var it = { kind: d.kind, id: x.id, status: x.status, coords: [x.lat, x.lng] };
       if (d.kind === "meet") {
-        it.title = x.title; it.type = x.type; it.audience = x.audience || "all"; it.host = x.host_crew || ""; it.visibility = x.visibility;
+        it.title = x.title; it.type = x.type; it.audience = x.audience || "all"; it.route = Array.isArray(x.route) ? x.route : null; it.host = x.host_crew || ""; it.visibility = x.visibility;
         it.start = toLocal(x.start_at); it.end = toLocal(x.end_at); it.place = x.place; it.details = x.details; it.link = x.link;
       } else if (d.kind === "crew") {
         it.name = x.name; it.area = x.area; it.color = x.color; it.radius = x.radius_km; it.logo = x.logo_url;
