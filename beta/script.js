@@ -31,13 +31,13 @@
 
   function start(REMOTE, bootNote) {
   var CFG = window.SA_CONFIG || {};
-  var MAX_TURF_KM = 20;   // biggest turf circle a crew can claim (km radius). Same limit in js/backend.js + the database.
+  var MAX_TURF_KM = 12;   // biggest turf circle (km radius) — matches the top tier below and turf_km() in the database
   // Turf size grows with the crew (update-20: the database sets it from the active member count).
-  var TURF_TIERS = [[50, 20], [30, 16], [20, 12], [10, 8], [5, 5], [0, 3]];   // [members at least, km]
-  function turfKm(n) { for (var i = 0; i < TURF_TIERS.length; i++) if ((n || 0) >= TURF_TIERS[i][0]) return TURF_TIERS[i][1]; return 3; }
+  var TURF_TIERS = [[50, 12], [30, 9], [20, 7], [10, 5], [5, 3], [0, 2]];   // [members at least, km]
+  function turfKm(n) { for (var i = 0; i < TURF_TIERS.length; i++) if ((n || 0) >= TURF_TIERS[i][0]) return TURF_TIERS[i][1]; return 2; }
   function nextTier(n) { for (var i = TURF_TIERS.length - 1; i >= 0; i--) if (TURF_TIERS[i][0] > (n || 0)) return TURF_TIERS[i]; return null; }
   function turfSizeText(n, isNew) {
-    if (isNew) return "📏 Turf starts at <b>3 km</b> and grows as members join: 5 km at 5 members, 8 km at 10, 12 km at 20, 16 km at 30, 20 km at 50.";
+    if (isNew) return "📏 Turf starts at <b>2 km</b> and grows as members join: 3 km at 5 members, 5 km at 10, 7 km at 20, 9 km at 30, 12 km at 50.";
     var nx = nextTier(n);
     return "📏 Turf size: <b>" + turfKm(n) + " km</b> with " + n + " member" + (n === 1 ? "" : "s") + "." +
       (nx ? " Grows to " + nx[1] + " km at " + nx[0] + " members." : " That's the biggest turf there is 🏆");
