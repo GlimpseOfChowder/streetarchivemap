@@ -3,9 +3,9 @@
      saved copy when offline or the signal is bad.
    - Versioned libraries (Leaflet, Supabase from unpkg): saved once, reused.
    - Database, sign-in, map tiles and everything else: not touched. */
-var VERSION = "sa-20261130u";
+var VERSION = "sa-20261130v";
 var CORE = ["./", "index.html", "styles.css", "script.js", "js/config.js", "js/backend.js",
-            "data/crews.js", "data/events.js", "club_logos/site_logo.png", "icons/icon-192.png?v=2", "manifest.webmanifest"];
+            "data/crews.js", "data/events.js", "club_logos/site_logo.png", "icons/icon-192.png?v=2", "icons/badge-96.png", "manifest.webmanifest"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(CORE).catch(function () {}); }).then(function () { return self.skipWaiting(); }));
@@ -20,7 +20,7 @@ self.addEventListener("push", function (e) {
   var d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: "Street Archive", body: e.data ? e.data.text() : "" }; }
   e.waitUntil(self.registration.showNotification(d.title || "Street Archive", {
-    body: d.body || "", icon: "icons/icon-192.png?v=2", badge: "icons/icon-192.png?v=2",
+    body: d.body || "", icon: "icons/icon-192.png?v=2", badge: "icons/badge-96.png",
     tag: d.tag || undefined, renotify: !!d.tag, data: { url: d.url || "./" }
   }));
 });
