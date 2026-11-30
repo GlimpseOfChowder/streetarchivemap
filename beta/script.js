@@ -614,10 +614,16 @@
     return L.marker(p, { interactive: false, keyboard: false, zIndexOffset: 400, icon: L.divIcon({ className: "route-dot-wrap", iconSize: [24, 24], iconAnchor: [12, 12],
       html: "<span class='route-dot' style='--c:" + esc(color) + "'>" + (i ? i : "🏁") + "</span>" }) });
   }
+  // Crew colour for the route line — very dark colours (e.g. black) would vanish on the dark map, so they use yellow.
+  function routeColor(c) {
+    var m = /^#([0-9a-f]{6})$/i.exec(c || ""); if (!m) return "#ffd400";
+    var n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    return (0.299 * r + 0.587 * g + 0.114 * b) < 70 ? "#ffd400" : c;
+  }
   function showRouteLine(e) {
     hideRouteLine();
     if (!e || !e.route) return;
-    var color = (crewById[e.host] || {}).color || "#ffd400";
+    var color = routeColor((crewById[e.host] || {}).color);
     routeShown = routeLayer(e.route.concat([e.coords]), color);
     e.route.forEach(function (p, i) { routeDot(p, i, color).addTo(routeShown); });
     routeShown.addTo(map);
