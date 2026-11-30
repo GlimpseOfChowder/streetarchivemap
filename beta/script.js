@@ -31,6 +31,7 @@
 
   function start(REMOTE, bootNote) {
   var CFG = window.SA_CONFIG || {};
+  var MAX_TURF_KM = 20;   // biggest turf circle a crew can claim (km radius). Same limit in js/backend.js + the database.
   // Opened from the Google Play app? (Play's rules don't allow tip links inside it.) Remembered for this visit only.
   var IN_PLAY_APP = false;
   try {
@@ -58,7 +59,7 @@
     return { id: str(r.id), name: str(r.name), area: str(r.area), link: str(r.link), links: links, logo: goodLogo(logo),
       color: /^#[0-9a-f]{6}$/i.test(str(r.color)) ? str(r.color) : "#ff3b3b",
       tags: str(r.tags) ? str(r.tags).split(",").map(str).filter(Boolean) : [],
-      turf: { center: [lat, lng], radius: Math.round((num(r.radius_km) || 3) * 1000) }, verified: !!r.verified,
+      turf: { center: [lat, lng], radius: Math.round(Math.min(MAX_TURF_KM, num(r.radius_km) || 3) * 1000) }, verified: !!r.verified,
       club: ["car", "motor", "mixed"].indexOf(str(r.club)) > -1 ? str(r.club) : "car", _src: "sheet" };
   }
   function remotePlace(r) {
@@ -233,7 +234,7 @@
   CREWS.forEach(function (c) { if (c.turf) turfPoints.push({ crew: c, turf: c.turf, area: c.area, main: true }); });
   EXTRA_TURFS.forEach(function (x) {
     var c = crewById[x.crew_id];
-    turfPoints.push({ crew: c, turf: { center: [num(x.lat), num(x.lng)], radius: Math.round((num(x.radius_km) || 3) * 1000) }, area: str(x.area) || c.area, main: false, id: x.id });
+    turfPoints.push({ crew: c, turf: { center: [num(x.lat), num(x.lng)], radius: Math.round(Math.min(MAX_TURF_KM, num(x.radius_km) || 3) * 1000) }, area: str(x.area) || c.area, main: false, id: x.id });
   });
   var turfs = [];
   turfPoints.forEach(function (pt) {
