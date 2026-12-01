@@ -2806,6 +2806,33 @@
     $$(".only-sheet").forEach(function (el) { el.hidden = true; });
     $("#submit-go").textContent = edit ? "Save changes" : (API ? "Submit for approval" : "Generate entry");
   }
+  /* ---------------- one crew per name: point people to the existing crew (extra turf / join) ---------------- */
+  function crewKey(s) { return String(s || "").normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""); }
+  function dupeCrew(name) {
+    var k = crewKey(name), self = editing && editing.kind === "crew" ? editing.id : "";
+    if (!k) return null;
+    return CREWS.filter(function (c) { return c.id !== self && crewKey(c.name) === k; })[0] || null;
+  }
+  function checkCrewDupe() {
+    var box = $("#crew-dupe"); if (!box) return;
+    var c = kind === "crew" || (editing && editing.kind === "crew") ? dupeCrew(form.elements.name.value) : null;
+    box.hidden = !c;
+    if (!c) return;
+    var runs = runsCrew(c.id) || ROLE.admin;
+    box.innerHTML = "<b>" + esc(c.name) + "</b> is already on the map" + (c.area ? " (" + esc(c.area) + ")" : "") + ". " +
+      (runs ? "It's your crew — open it and use <b>+ Add turf location</b> to add this spot."
+            : "If it's your crew, ask to join it — the owner can add this spot as an extra turf location.") +
+      " <button type='button' class='btn sm' data-dupe-open='" + esc(c.id) + "'>Open " + esc(c.name) + "</button>";
+  }
+  form.elements.name.addEventListener("input", checkCrewDupe);
+  document.addEventListener("reset", function (e) { if (e.target === form) setTimeout(checkCrewDupe, 0); }, true);
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-dupe-open]"); if (!b) return;
+    e.preventDefault(); var id = b.dataset.dupeOpen;
+    closeModal();
+    if (runsCrew(id) || ROLE.admin) openCrewPanel(id); else focusCrew(id);
+  });
+
   function showKind(k) {
     kind = k;
     if (k === "crew") { renderLogoPreview(); fillTurfSize(); }
@@ -2813,6 +2840,7 @@
     $$(".seg-btn").forEach(function (x) { x.classList.toggle("active", x.dataset.kind === k); });
     $(".kind-meet").hidden = k !== "meet"; $(".kind-crew").hidden = k !== "crew"; $(".kind-place").hidden = k !== "place";
     $(".route-meet").hidden = k !== "meet";
+    checkCrewDupe();
     $("#btn-pick").textContent = k === "meet" ? "📍 Pick the venue on map" : "📍 Pick location on map";
   }
   function openEdit(k, id, repost) {
@@ -3129,6 +3157,7 @@
     ev.preventDefault();
     var f = Object.fromEntries(new FormData(form).entries());
     var when = composeWhen(f); f.start = when.start; f.end = when.end;
+    if (kind === "crew" && dupeCrew(f.name)) { checkCrewDupe(); toast("That crew is already on the map", "Open it and use “+ Add turf location” for this spot, or ask to join it."); return; }
     if (!picked) { toast("Pick a location first", "Tap “📍 Pick location on map”."); return; }
     if (kind === "meet" && (!f.title || !f.start)) { toast("Meet name, start date and start time are required"); return; }
     if (kind === "crew" && !f.name) { toast("Crew name is required"); return; }
