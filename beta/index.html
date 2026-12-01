@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=20261202k">
+  <link rel="stylesheet" href="styles.css?v=20261202l">
 </head>
 <body>
 
@@ -354,12 +354,34 @@
       <button class="modal-x" data-fb-close aria-label="Close">×</button>
       <h2 id="fb-title">Send feedback</h2>
       <form id="fb-form" class="fb-form">
+        <p class="fb-q">What's this about?</p>
         <div class="fb-kinds">
           <label class="chip chip-check"><input type="radio" name="kind" value="bug"><span>🐞 Something's broken</span></label>
+          <label class="chip chip-check"><input type="radio" name="kind" value="hard"><span>😕 Hard to use</span></label>
           <label class="chip chip-check"><input type="radio" name="kind" value="idea"><span>💡 Idea</span></label>
-          <label class="chip chip-check"><input type="radio" name="kind" value="other" checked><span>💬 Other</span></label>
+          <label class="chip chip-check"><input type="radio" name="kind" value="wrong"><span>📍 Wrong info on the map</span></label>
+          <label class="chip chip-check"><input type="radio" name="kind" value="other"><span>💬 Other</span></label>
         </div>
-        <label>Message<textarea name="message" rows="5" maxlength="1000" placeholder="What were you trying to do, and what went wrong? e.g. &quot;On my phone the Join button is hidden behind the map&quot;. Ideas are welcome too!"></textarea></label>
+        <p class="fb-q">Where?</p>
+        <div class="fb-kinds fb-areas">
+          <label class="chip chip-check"><input type="radio" name="area" value="map"><span>Map</span></label>
+          <label class="chip chip-check"><input type="radio" name="area" value="meets"><span>Meets</span></label>
+          <label class="chip chip-check"><input type="radio" name="area" value="crews"><span>Crews</span></label>
+          <label class="chip chip-check"><input type="radio" name="area" value="shops"><span>Shops</span></label>
+          <label class="chip chip-check"><input type="radio" name="area" value="posting"><span>Posting / forms</span></label>
+          <label class="chip chip-check"><input type="radio" name="area" value="profile"><span>Sign-in &amp; profile</span></label>
+          <label class="chip chip-check"><input type="radio" name="area" value="notifications"><span>Notifications</span></label>
+          <label class="chip chip-check"><input type="radio" name="area" value="install"><span>Installing the app</span></label>
+        </div>
+        <div id="fb-sev" hidden>
+          <p class="fb-q">How bad?</p>
+          <div class="fb-kinds">
+            <label class="chip chip-check"><input type="radio" name="severity" value="blocked"><span>Couldn't do what I wanted</span></label>
+            <label class="chip chip-check"><input type="radio" name="severity" value="annoying"><span>Annoying, but it worked</span></label>
+            <label class="chip chip-check"><input type="radio" name="severity" value="minor"><span>Minor</span></label>
+          </div>
+        </div>
+        <label><span id="fb-msg-label">Anything else? <span class="muted">(optional)</span></span><textarea name="message" rows="4" maxlength="1000" placeholder="What were you trying to do, and what went wrong? e.g. &quot;On my phone the Join button is hidden behind the map&quot;. Ideas are welcome too!"></textarea></label>
         <div id="fb-count" class="muted small fb-count">0 / 1000</div>
         <label>How can we reach you? <span class="muted">(optional — FB, IG or email)</span><input name="contact" maxlength="200" placeholder="@yourhandle"></label>
         <p class="muted small">Sent privately to the Street Archive admin, with your device type and the screen you were on, to help fix bugs.</p>
@@ -467,10 +489,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261202k"></script>
-  <script src="js/backend.js?v=20261202k"></script>
-  <script src="data/crews.js?v=20261202k"></script>
-  <script src="data/events.js?v=20261202k"></script>
+  <script src="js/config.js?v=20261202l"></script>
+  <script src="js/backend.js?v=20261202l"></script>
+  <script src="data/crews.js?v=20261202l"></script>
+  <script src="data/events.js?v=20261202l"></script>
   <div id="tip-panel" class="modal" hidden>
     <div class="modal-card tip-card" role="dialog" aria-modal="true" aria-labelledby="tip-title">
       <button class="modal-x" data-tip-close aria-label="Close">×</button>
@@ -517,7 +539,7 @@
     </div>
   </div>
   <datalist id="ph-areas"></datalist>
-  <script src="data/ph-places.js?v=20261202k"></script>
-  <script src="script.js?v=20261202k"></script>
+  <script src="data/ph-places.js?v=20261202l"></script>
+  <script src="script.js?v=20261202l"></script>
 </body>
 </html>

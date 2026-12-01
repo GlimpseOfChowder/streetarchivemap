@@ -1429,7 +1429,11 @@
       else setTimeout(function () { location.reload(); }, 1200);
     }).catch(function (e) { btn.disabled = false; toast("Couldn't do that", e.message); });
   }
-  var joinReqs = [], feedbackItems = [];
+  var joinReqs = [], feedbackItems = [], fbFilter = { kind: "all", area: "all" };
+  document.addEventListener("change", function (e) {
+    var s = e.target.closest("[data-fb-filter]"); if (!s) return;
+    fbFilter[s.dataset.fbFilter] = s.value; renderAdmin();
+  });
   function loadAdmin() {
     var list = $("#admin-list");
     if (!adminItems.length) list.innerHTML = "<li class='muted'>Loading…</li>";
@@ -1453,19 +1457,26 @@
     });
     $("#admin-kinds").hidden = adminTab === "requests" || adminTab === "feedback";
     if (adminTab === "feedback") {
-      var FB_KIND = { bug: "🐞 Bug", idea: "💡 Idea", other: "💬 Other" };
-      var fl = feedbackItems.slice().sort(function (a, b) { return (a.status === "new" ? 0 : 1) - (b.status === "new" ? 0 : 1); });
-      $("#admin-list").innerHTML = fl.length ? fl.map(function (f) {
+      var FB_KIND = { bug: "🐞 Broken", hard: "😕 Hard to use", idea: "💡 Idea", wrong: "📍 Wrong info", other: "💬 Other" };
+      var FB_AREA = { map: "Map", meets: "Meets", crews: "Crews", shops: "Shops", posting: "Posting / forms", profile: "Sign-in & profile", notifications: "Notifications", install: "Installing" };
+      var FB_SEV = { blocked: "Couldn't do it", annoying: "Annoying", minor: "Minor" };
+      var opts = function (map, cur, all) { return "<option value='all'>" + all + "</option>" + Object.keys(map).map(function (k) { return "<option value='" + k + "'" + (cur === k ? " selected" : "") + ">" + esc(map[k]) + "</option>"; }).join(""); };
+      var fl = feedbackItems.filter(function (f) { return (fbFilter.kind === "all" || f.kind === fbFilter.kind) && (fbFilter.area === "all" || f.area === fbFilter.area); })
+        .sort(function (a, b) { return (a.status === "new" ? 0 : 1) - (b.status === "new" ? 0 : 1); });
+      $("#admin-list").innerHTML = "<li class='fb-filter'><select data-fb-filter='kind'>" + opts(FB_KIND, fbFilter.kind, "All types") + "</select>" +
+        "<select data-fb-filter='area'>" + opts(FB_AREA, fbFilter.area, "All areas") + "</select></li>" + (fl.length ? fl.map(function (f) {
         return "<li class='admin-item fb-item" + (f.status === "done" ? " fb-done" : "") + "'><div class='ai-main'>" +
-          "<span class='tag tag-type'>" + (FB_KIND[f.kind] || f.kind) + "</span>" + (f.status === "new" ? "<span class='tag tag-new'>New</span>" : "<span class='tag tag-sample'>Done</span>") +
-          "<p class='fb-msg'>" + esc(f.message).replace(/\n/g, "<br>") + "</p>" +
+          "<span class='tag tag-type'>" + (FB_KIND[f.kind] || esc(f.kind)) + "</span>" + (f.status === "new" ? "<span class='tag tag-new'>New</span>" : "<span class='tag tag-sample'>Done</span>") +
+          (f.area ? "<span class='tag tag-sample'>" + esc(FB_AREA[f.area] || f.area) + "</span>" : "") +
+          (f.severity ? "<span class='tag " + (f.severity === "blocked" ? "tag-new" : "tag-sample") + "'>" + esc(FB_SEV[f.severity] || f.severity) + "</span>" : "") +
+          (f.message ? "<p class='fb-msg'>" + esc(f.message).replace(/\n/g, "<br>") + "</p>" : "<p class='fb-msg muted'>(no message)</p>") +
           "<div class='muted small'>" + (f.user_id ? "from <a href='#' data-profile='" + esc(f.user_id) + "'>" + esc(f.by || "a member") + "</a>" : "from a visitor (not signed in)") +
           (f.contact ? " · contact: <b>" + esc(f.contact) + "</b>" : "") + " · " + esc(f.at) + "</div>" +
           (f.page || f.device ? "<div class='muted small'>" + esc([f.page, f.device].filter(Boolean).join(" · ")) + "</div>" : "") +
           "</div><div class='ai-btns'>" +
           (f.status === "new" ? "<button class='btn sm btn-accent' data-fb-act='done' data-id='" + esc(f.id) + "'>Mark done</button>" : "<button class='btn sm' data-fb-act='reopen' data-id='" + esc(f.id) + "'>Reopen</button>") +
           "<button class='btn sm btn-danger' data-fb-act='delete' data-id='" + esc(f.id) + "'>Delete</button></div></li>";
-      }).join("") : "<li class='muted'>No feedback yet.</li>";
+      }).join("") : "<li class='muted'>" + (feedbackItems.length ? "Nothing matches these filters." : "No feedback yet.") + "</li>");
       return;
     }
     if (adminTab === "requests") {
@@ -2730,15 +2741,32 @@
     if (/\/beta\//.test(location.pathname)) parts.push("beta");
     return parts.join(" · ");
   }
+  // best guess of where they were, so "Where?" is already picked
+  function fbArea() {
+    if (!$("#modal").hidden) return "posting";
+    if ($("#profile-panel") && !$("#profile-panel").hidden) return "profile";
+    var h = location.hash;
+    if (/^#crew=/.test(h)) return "crews";
+    if (/^#meet=/.test(h)) return "meets";
+    if (/^#place=/.test(h)) return "shops";
+    var tab = $(".tab.active"); return { meets: "meets", crews: "crews", places: "shops" }[tab && tab.dataset.tab] || "map";
+  }
+  function fbSync() {
+    var f = $("#fb-form"), k = f.elements.kind.value;
+    $("#fb-sev").hidden = !(k === "bug" || k === "hard");
+    $("#fb-msg-label").innerHTML = k === "other" ? "Message" : "Anything else? <span class='muted'>(optional)</span>";
+  }
   function openFeedback(kind) {
+    var area = fbArea();
     $("#acct-menu").hidden = true; map.closePopup();
     var f = $("#fb-form"); f.reset();
     if (kind) f.elements.kind.value = kind;
+    f.elements.area.value = area; fbSync();
     $("#fb-count").textContent = "0 / 1000";
     $("#fb-sent").hidden = true; f.hidden = false;
     $("#feedback-panel").hidden = false;
-    setTimeout(function () { try { f.elements.message.focus(); } catch (e) {} }, 50);
   }
+  $$("#fb-form input[name=kind]").forEach(function (i) { i.addEventListener("change", fbSync); });
   function closeFeedback() { $("#feedback-panel").hidden = true; }
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-feedback]"); if (!b) return;
@@ -2750,9 +2778,12 @@
   $("#fb-form").addEventListener("submit", function (e) {
     e.preventDefault();
     var f = this, btn = $("#fb-send");
-    if (f.elements.message.value.trim().length < 3) { toast("Write a short message first"); return; }
+    var fk = f.elements.kind.value, fm = f.elements.message.value.trim();
+    if (!fk) { toast("Pick what it's about first", "Broken, hard to use, idea…"); return; }
+    if (fk === "other" && fm.length < 3) { toast("Write a short message first"); f.elements.message.focus(); return; }
     btn.disabled = true; btn.textContent = "Sending…";
-    BE.sendFeedback({ kind: f.elements.kind.value, message: f.elements.message.value, contact: f.elements.contact.value, page: pageInfo(), device: deviceInfo() })
+    BE.sendFeedback({ kind: fk, area: f.elements.area.value, severity: (fk === "bug" || fk === "hard") ? f.elements.severity.value : "",
+      message: f.elements.message.value, contact: f.elements.contact.value, page: pageInfo(), device: deviceInfo() })
       .then(function (r) {
         if (!r.ok) throw new Error(r.error);
         f.hidden = true; $("#fb-sent").hidden = false;

@@ -761,3 +761,9 @@ a.mname { color: var(--text); text-decoration: none; }
   .hud-controls.open ~ .install-banner { display: none !important; }
   body.pop-open .hud-controls, body.pop-open .install-banner { display: none !important; }
 }
+
+.fb-q { margin: 4px 0 6px; font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
+.fb-form .fb-kinds { margin-bottom: 12px; }
+.fb-form .fb-kinds .chip { font-size: 13px; }
+.fb-filter { display: flex; gap: 8px; list-style: none; margin-bottom: 8px; }
+.fb-filter select { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: #0b0d12; color: var(--text); font: inherit; font-size: 14px; }
