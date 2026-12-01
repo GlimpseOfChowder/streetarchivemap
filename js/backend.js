@@ -415,12 +415,17 @@
   }
 
   /* ---------- extra turf locations (crew owners / admins) ---------- */
+  // the same crew / shop already has a location in this spot (update 25)
+  function spotOne(r) {
+    if (r.error && r.error.code === "23505" && /one_per_spot/.test(r.error.message || "")) return { ok: false, error: "That spot is already listed. Pick a different spot, or edit the existing one." };
+    return expectOne(r);
+  }
   function saveTurf(d) {
     var lat = Number(d.lat), lng = Number(d.lng);
     if (!isFinite(lat) || !isFinite(lng)) return Promise.resolve({ ok: false, error: "Pick the location on the map." });
     var row = { area: clean(d.area, 80), lat: lat, lng: lng, radius_km: Math.min(20, Math.max(0.5, Number(d.radius) || 3)) };
     var q = d.id ? sb.from("crew_turfs").update(row).eq("id", d.id) : sb.from("crew_turfs").insert(Object.assign({ crew_id: d.crew_id }, row));
-    return q.select("id").then(expectOne);
+    return q.select("id").then(spotOne);
   }
   function deleteTurf(d) { return sb.from("crew_turfs").delete().eq("id", d.id).select("id").then(expectOne); }
 
@@ -431,7 +436,7 @@
     var row = { area: clean(d.area, 80), lat: lat, lng: lng, phone: clean(d.phone, 40).replace(/[^\d+\-() ]/g, ""), hours: clean(d.hours, 80) };
     if (!row.area) return Promise.resolve({ ok: false, error: "Add the branch's area (e.g. Angeles, Pampanga)." });
     var q = d.id ? sb.from("place_branches").update(row).eq("id", d.id) : sb.from("place_branches").insert(Object.assign({ place_id: d.place_id }, row));
-    return q.select("id").then(expectOne);
+    return q.select("id").then(spotOne);
   }
   function deleteBranch(d) { return sb.from("place_branches").delete().eq("id", d.id).select("id").then(expectOne); }
 
