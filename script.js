@@ -1883,7 +1883,14 @@
     return h + "<div class='rsvp-extra'></div></div>";
   }
   // "Pulling up" list + the crews they rep (one load per meet, reused by "See who")
-  var GOINGLIST = {}, goingLoading = {};
+  var GOINGLIST = {}, goingLoading = {}, CREWSOPEN = {};
+  document.addEventListener("click", function (ev) {   // "+3 more" / "Show less" on the crews rolling in
+    var t = ev.target.closest("[data-crews-more]"); if (!t) return;
+    ev.preventDefault(); ev.stopPropagation();
+    var id = t.dataset.crewsMore; CREWSOPEN[id] = !CREWSOPEN[id];
+    var h = crewsSummary(id);
+    document.querySelectorAll("[data-crews-for='" + id + "']").forEach(function (el) { el.innerHTML = h; });
+  });
   function loadGoing(id) {
     if (GOINGLIST[id]) return Promise.resolve(GOINGLIST[id]);
     if (!goingLoading[id]) goingLoading[id] = BE.going({ meet_id: id }).then(function (r) {
@@ -1898,19 +1905,21 @@
     if (Array.isArray(g.car_crews)) list = list.filter(function (c) { return g.car_crews.indexOf(c) > -1; });
     return list;
   }
-  function repLabel(g) {
-    var l = repCrews(g); if (!l.length) return "";
-    return crewById[l[0]].name + (l.length > 1 ? " +" + (l.length - 1) : "");
+  function repLabel(g) {   // "Hotcakes" · "Hotcakes & OUTCAST" · "Hotcakes, OUTCAST & 2 more"
+    var l = repCrews(g).map(function (c) { return crewById[c].name; });
+    if (l.length <= 2) return l.join(" & ");
+    return l[0] + ", " + l[1] + " & " + (l.length - 2) + " more";
   }
   function crewsSummary(id) {
     var items = GOINGLIST[id] || [], n = {};
     items.forEach(function (g) { repCrews(g).forEach(function (c) { n[c] = (n[c] || 0) + 1; }); });
     var ids = Object.keys(n).sort(function (a, b) { return n[b] - n[a] || crewById[a].name.localeCompare(crewById[b].name); });
     if (!ids.length) return "";
-    var e = eventById[id], over = e && meetOver(e), show = ids.slice(0, 4);
+    var e = eventById[id], over = e && meetOver(e), all = CREWSOPEN[id] || ids.length <= 5, show = all ? ids : ids.slice(0, 4);
     return "<span class='muted small'>" + (over ? "Crews that pulled up" : "Crews rolling in") + "</span><div class='crew-chips'>" + show.map(function (c) {
       return "<a href='#' class='crew-chip' data-goto-crew='" + esc(c) + "' style='--c:" + esc(routeColor(crewById[c].color)) + "'>" + esc(crewById[c].name) + (n[c] > 1 ? " <b>×" + n[c] + "</b>" : "") + "</a>";
-    }).join("") + (ids.length > show.length ? "<span class='crew-chip more'>+" + (ids.length - show.length) + "</span>" : "") + "</div>";
+    }).join("") + (ids.length > show.length ? "<button type='button' class='crew-chip more' data-crews-more='" + esc(id) + "' title='Show all crews'>+" + (ids.length - show.length) + " more</button>"
+      : CREWSOPEN[id] ? "<button type='button' class='crew-chip more' data-crews-more='" + esc(id) + "'>Show less</button>" : "") + "</div>";
   }
   function fillCrews(id) {
     loadGoing(id).then(function () {
