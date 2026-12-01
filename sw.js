@@ -3,7 +3,7 @@
      saved copy when offline or the signal is bad.
    - Versioned libraries (Leaflet, Supabase from unpkg): saved once, reused.
    - Database, sign-in, map tiles and everything else: not touched. */
-var VERSION = "sa-20261202p";
+var VERSION = "sa-20261202q";
 var CORE = ["./", "index.html", "styles.css", "script.js", "js/config.js", "js/backend.js",
             "data/crews.js", "data/events.js", "club_logos/site_logo.png", "icons/icon-192.png?v=2", "icons/badge-96.png", "manifest.webmanifest"];
 
@@ -56,7 +56,8 @@ self.addEventListener("fetch", function (e) {
   // Pages and unversioned files skip the browser's 10-minute HTTP cache so a new upload shows on the next open.
   var fresh = req.mode === "navigate" || !url.search;
   e.respondWith((fresh ? fetch(req.url, { cache: "no-cache", credentials: "same-origin" }) : fetch(req)).then(function (res) {
-    if (res.ok && res.type === "basic") { var copy = res.clone(); caches.open(VERSION).then(function (c) { c.put(req, copy); }); }
+    // (a sign-in return page with ?code= or ?error= is never saved)
+    if (res.ok && res.type === "basic" && !/[?&](code|error)=/.test(url.search)) { var copy = res.clone(); caches.open(VERSION).then(function (c) { c.put(req, copy); }); }
     return res;
   }).catch(function () {
     return caches.match(req, { ignoreSearch: true }).then(function (hit) {

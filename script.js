@@ -1318,7 +1318,7 @@
     $("#submit-form").hidden = need;
     if (need) {
       $("#gate-msg").textContent = LOCAL_FILE ? "Sign-in only works on the live site (or localhost) — not when opening the file directly." :
-        "Sign in with Google to post. It keeps fake meets out — your email is only seen by the admin, never shown on the map.";
+        "Sign in with Google or Facebook to post. It keeps fake meets out — your email is only seen by the admin, never shown on the map.";
       renderGisButton($("#gsi-modal-btn"), true);
     }
   }
@@ -1351,10 +1351,35 @@
         renderAccount(); updateGate();
       });
     });
-    BE.onAuthChange(function () {
+    function syncAuth() {
       var was = auth && auth.id;
       auth = BE.user(); applyBasics(); renderAccount(); updateGate();
       if ((auth && auth.id) !== was) { MYBASICS = null; loadRole(); loadMyCrews(); MYCARS = null; loadMyRsvps(); loadMyBasics(); checkPush(); loadMyPlaces(); loadAlerts(); }   // signed in / out / switched account
+    }
+    BE.onAuthChange(syncAuth);
+    // Back from Facebook: the sign-in may finish before or after this script started listening, so check once it's ready.
+    BE.ready.then(function () {
+      if (((BE.user() || {}).id || "") !== ((auth || {}).id || "")) syncAuth();
+      var r = BE.takeOAuthResult();
+      if (!r) return;
+      if (r.ok) {
+        toast("Signed in", "Welcome, " + ((auth && auth.name) || "").split(" ")[0] + "!");
+        BE.load().then(function (d) { cacheSet(d); }).catch(function () {});
+      } else if (r.error === "no_email") toast("Facebook sign-in failed", "Your Facebook has no email \u2014 use Google instead, or add an email to Facebook.", 9000);
+      else if (r.error === "cancelled") toast("Facebook sign-in cancelled");
+      else toast("Facebook sign-in failed", "Please try again, or use Google.", 6000);
+    });
+    // "Continue with Facebook" buttons (account menu + the sign-in gate). Inside the Facebook / Instagram app Google is often blocked, so Facebook goes first there.
+    if (/FBAN|FBAV|FB_IAB|Instagram/.test(navigator.userAgent)) document.body.classList.add("in-fb");
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-fblogin]"); if (!b) return;
+      e.preventDefault();
+      if (LOCAL_FILE) { toast("Facebook sign-in", "Only works on the live site (or localhost) \u2014 not when opening the file directly."); return; }
+      var t = b.querySelector(".t"), was = t ? t.textContent : "";
+      b.disabled = true; if (t) t.textContent = "Opening Facebook\u2026";
+      var reset = function () { b.disabled = false; if (t) t.textContent = was; };
+      BE.signInFacebook().catch(function (err) { reset(); toast("Facebook sign-in failed", (err && err.message) || "Please try again."); });
+      setTimeout(reset, 10000);
     });
     $("#acct-btn").onclick = function (e) {
       e.stopPropagation();
@@ -1861,7 +1886,7 @@
   function applyBasics() {
     if (!auth || !MYBASICS) return;
     if (MYBASICS.name) auth.name = MYBASICS.name;
-    if (MYBASICS.avatar) auth.picture = MYBASICS.avatar;
+    if (MYBASICS.avatar && !/(fbcdn\.net|fbsbx\.com|facebook\.com)/i.test(MYBASICS.avatar)) auth.picture = MYBASICS.avatar;   // Facebook photo links expire
     renderAccount();
   }
   function loadMyBasics() {
