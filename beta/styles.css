@@ -231,9 +231,9 @@ body.panel-closed .legend { left: 12px; }
 .pop .upcoming a { color: var(--acc); cursor: pointer; }
 
 /* ================= Toasts ================= */
-.toasts { position: fixed; z-index: 2000; top: 76px; left: 50%; transform: translateX(-50%); display: grid; gap: 8px; width: min(380px, calc(100% - 24px)); }
+.toasts { position: fixed; z-index: 3500; top: 76px; left: 50%; transform: translateX(-50%); display: grid; gap: 8px; width: min(380px, calc(100% - 24px)); }
 .toast {
-  padding: 12px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line);
+  padding: 12px 14px; border-radius: 12px; background: #14171f; border: 1px solid var(--line);
   border-left: 4px solid var(--acc); box-shadow: 0 8px 30px rgba(0,0,0,.5); animation: tin .25s ease;
 }
 .toast b { display: block; }
@@ -736,3 +736,7 @@ a.mname { color: var(--text); text-decoration: none; }
 
 .crew-dupe { margin: -4px 0 10px; padding: 10px 12px; border: 1px solid var(--acc); border-radius: 10px; font-size: 13px; line-height: 1.4; background: rgba(255,212,0,.08); }
 .crew-dupe .btn { margin-top: 8px; display: flex; width: fit-content; }
+
+#route-info.warn { color: var(--acc); font-weight: 600; }
+.btn.nudge { animation: nudge .5s ease 3; border-color: var(--acc); box-shadow: 0 0 0 3px rgba(255,212,0,.35); }
+@keyframes nudge { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }

@@ -2548,14 +2548,30 @@
   }
   $("#turf-pick").onclick = function () { startPick($("#turf-panel")); };
   $$("[data-turf-close]").forEach(function (b) { b.onclick = function () { closeTurfForm(true); }; });
+  // Another spot of the same crew / shop within 300 m? (stops double-saves and copies of the same location)
+  function spotTaken(ll, ed) {
+    var here = L.latLng(ll[0], ll[1]), spots = [];
+    if (ed.mode === "branch") {
+      var p = placeById[ed.place_id]; if (p) spots.push({ c: p.coords, area: p.area || "the main location" });
+      BRANCHES.forEach(function (b) { if (b.place_id === ed.place_id && b.id !== ed.id) spots.push({ c: b.coords, area: b.area }); });
+    } else {
+      var cr = crewById[ed.crew_id]; if (cr && cr.turf) spots.push({ c: cr.turf.center, area: (cr.area || "your main turf") + " (main)" });
+      EXTRA_TURFS.forEach(function (t) { if (t.crew_id === ed.crew_id && t.id !== ed.id) spots.push({ c: [num(t.lat), num(t.lng)], area: t.area }); });
+    }
+    return spots.filter(function (s) { return s.c && isFinite(s.c[0]) && here.distanceTo(L.latLng(s.c[0], s.c[1])) < 300; })[0] || null;
+  }
+  var turfSending = false;
   $("#turf-form").addEventListener("submit", function (e) {
     e.preventDefault();
+    if (turfSending) return;                  // already saving (double tap / Enter key)
     if (!picked) { toast("Pick the location first", "Tap “📍 Pick location on map”."); return; }
-    var f = this, btn = $("#turf-save"); btn.disabled = true; btn.textContent = "Saving…";
+    var dup = spotTaken(picked, turfEditing);
+    if (dup) { toast("That spot is already listed", (dup.area || "Another location") + " is right there. Pick a different spot, or edit the existing one."); return; }
+    var f = this, btn = $("#turf-save"); btn.disabled = true; btn.textContent = "Saving…"; turfSending = true;
     var isBranch = turfEditing.mode === "branch";
     var ta = f.elements.area.value.trim();
     if (ta) {
-      if (!canonicalArea(ta)) { btn.disabled = false; btn.textContent = "Save"; toast("Pick the area from the list", "Start typing the city, municipality or province and choose it from the suggestions."); f.elements.area.focus(); return; }
+      if (!canonicalArea(ta)) { turfSending = false; btn.disabled = false; btn.textContent = "Save"; toast("Pick the area from the list", "Start typing the city, municipality or province and choose it from the suggestions."); f.elements.area.focus(); return; }
       f.elements.area.value = canonicalArea(ta);
     }
     api(isBranch
@@ -2564,9 +2580,9 @@
       .then(function (r) {
         if (!r.ok) throw new Error(r.error);
         toast(isBranch ? "Branch saved ✅" : "Turf saved ✅", "Refreshing the map…", 2500);
+        btn.textContent = "Saved ✅";             // stays locked until the page reloads
         setTimeout(function () { location.reload(); }, 900);
-      }).catch(function (err) { toast("Couldn't save", err.message); })
-      .then(function () { btn.disabled = false; btn.textContent = "Save"; });
+      }).catch(function (err) { turfSending = false; btn.disabled = false; btn.textContent = "Save"; toast("Couldn't save", err.message); });
   });
   document.addEventListener("click", function (e) {
     var go = e.target.closest("[data-loc-go]"), bn = e.target.closest("[data-branch-new]"), be = e.target.closest("[data-branch-edit]"), bd = e.target.closest("[data-branch-del]");
@@ -3027,7 +3043,7 @@
       { enableHighAccuracy: true, timeout: 10000 });
   };
   $("#btn-pick").onclick = startPick;
-  $("#pick-done").onclick = function () { if (routing) endRoute(false); else endPick(); };
+  $("#pick-done").onclick = function () { if (routing) endRoute(false); else { endPick(); if ($("#route-info").classList.contains("warn")) routeInfo(); } };
   $("#pick-cancel").onclick = function () {
     if (routing) { endRoute(true); return; }
     if (pickBefore) setPin(pickBefore);
@@ -3038,6 +3054,7 @@
   /* ---------------- convoy route: tap meet-up point, then stops; it ends at the venue pin ---------------- */
   var route = [], routing = false, routeBefore = null, routeDraft = null, MAX_ROUTE = 8;
   function routeInfo() {
+    $("#route-info").classList.remove("warn");
     $("#route-info").textContent = route.length ? "🏁 " + routeSummary({ route: route }) + " (tap to edit)" : "No route — people go straight to the venue.";
     $("#btn-route").textContent = route.length ? "🏁 Edit route" : "🏁 Add a route";
     $("#route-clear").hidden = !route.length;
@@ -3080,7 +3097,13 @@
     endPick(); routeInfo();
   }
   $("#btn-route").onclick = function () {
-    if (!picked && !route.length) { toast("Pick the venue first", "Tap “📍 Pick the venue on map” — the route ends there."); return; }
+    if (!picked && !route.length) {
+      var ri = $("#route-info"), bp = $("#btn-pick");
+      ri.textContent = "⚠ Pick the venue first (📍 button above) — the route ends there."; ri.classList.add("warn");
+      bp.classList.add("nudge"); bp.scrollIntoView({ block: "center", behavior: "smooth" });
+      setTimeout(function () { bp.classList.remove("nudge"); }, 1600);
+      return;
+    }
     startRoute();
   };
   $("#route-info").onclick = function () { if (route.length) startRoute(); };
