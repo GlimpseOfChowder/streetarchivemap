@@ -1379,6 +1379,14 @@
     var fbOn = FB_LOGIN_LIVE; try { fbOn = fbOn || localStorage.getItem("sa-fbtest") === "1"; } catch (e) {}
     if (!fbOn) document.querySelectorAll("[data-fblogin]").forEach(function (b) { b.hidden = true; });
     
+    document.addEventListener("click", function (e) {   // in-app browser tip: copy this page's link to paste into Chrome / Safari
+      var c = e.target.closest("[data-copy-link]"); if (!c) return;
+      e.preventDefault();
+      var u = location.origin + location.pathname + location.hash;
+      var done = function () { toast("Link copied", "Open Chrome or Safari and paste it in the address bar."); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(done, function () { prompt("Copy this link:", u); });
+      else prompt("Copy this link:", u);
+    });
     document.addEventListener("click", function (e) {
       var b = e.target.closest("[data-fblogin]"); if (!b) return;
       e.preventDefault();

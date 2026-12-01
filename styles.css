@@ -793,3 +793,8 @@ a.mname { color: var(--text); text-decoration: none; }
 /* crew garage: only the first 6 rides load until "Show all" */
 .car-card[hidden] { display: none; }
 .garage-all { display: block; width: 100%; margin: 8px 0 4px; }
+
+/* Facebook / Instagram in-app browser: tip to open the site in the real browser (Google sign-in is often blocked there) */
+.iab-hint { display: none; margin: 4px 0 0; max-width: 280px; font-size: 12px; line-height: 1.4; color: var(--muted, #9aa3b2); text-align: center; }
+.in-fb .iab-hint { display: block; }
+.iab-hint .btn { display: block; margin: 6px auto 0; }
