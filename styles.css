@@ -740,3 +740,24 @@ a.mname { color: var(--text); text-decoration: none; }
 #route-info.warn { color: var(--acc); font-weight: 600; }
 .btn.nudge { animation: nudge .5s ease 3; border-color: var(--acc); box-shadow: 0 0 0 3px rgba(255,212,0,.35); }
 @keyframes nudge { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+/* ===== short screens: Facebook / Messenger in-app browser, phones in landscape ===== */
+#btn-more { display: none; }
+@media (max-height: 560px) {
+  .install-banner { padding: 6px 8px 6px 10px; gap: 8px; top: calc(56px + env(safe-area-inset-top)); border-radius: 10px; }
+  .install-banner img, .ib-text span { display: none; }
+  .ib-text b { font-size: 13px; }
+  .install-banner .btn { padding: 5px 10px; font-size: 13px; }
+  .legend { display: none !important; }
+  .round { width: 38px; height: 38px; }
+  .round svg { width: 18px; }
+  .round.emo span { font-size: 16px; }
+  .hud-controls { gap: 6px; }
+  #btn-more { display: grid; }
+  .hud-controls:not(.open) #btn-car, .hud-controls:not(.open) #btn-motor,
+  .hud-controls:not(.open) #btn-places, .hud-controls:not(.open) #btn-turf { display: none; }
+  .leaflet-popup-content { max-height: calc(100dvh - 190px); overflow-y: auto; overscroll-behavior: contain; }
+  .hud-controls.open #btn-locate, .hud-controls.open #btn-layer { display: none; }
+  .hud-controls.open ~ .install-banner { display: none !important; }
+  body.pop-open .hud-controls, body.pop-open .install-banner { display: none !important; }
+}

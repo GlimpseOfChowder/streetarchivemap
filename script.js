@@ -629,6 +629,13 @@
     routeShown.addTo(map);
   }
   function hideRouteLine() { routePinned = false; if (routeShown) { map.removeLayer(routeShown); routeShown = null; } }
+  // short screens (Facebook's in-app browser, landscape phones): tidy the map chrome while a popup is open
+  map.on("popupopen", function () { document.body.classList.add("pop-open"); });
+  map.on("popupclose", function () { setTimeout(function () { if (!map._popup || !map.hasLayer(map._popup)) document.body.classList.remove("pop-open"); }, 0); });
+  $("#btn-more").onclick = function () {
+    var hc = $(".hud-controls"), open = !hc.classList.contains("open");
+    hc.classList.toggle("open", open); this.setAttribute("aria-expanded", open ? "true" : "false"); this.classList.toggle("active", open);
+  };
   map.on("popupopen", function (ev) {
     var el = ev.popup.getElement(), r = el && el.querySelector("[data-route-for]");
     if (r) showRouteLine(eventById[r.dataset.routeFor]); else hideRouteLine();
