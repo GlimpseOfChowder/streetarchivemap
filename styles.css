@@ -488,6 +488,15 @@ form input:focus, form select:focus, form textarea:focus { outline: none; border
 .rsvp-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
 .rsvp-top a { font-size: 13px; color: var(--acc); }
 .rsvp-btn { width: 100%; margin-top: 6px; }
+.rsvp-crews:empty { display: none; }
+.rsvp-crews { margin-top: 6px; }
+.crew-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.crew-chip { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: var(--text); text-decoration: none;
+  border: 1px solid var(--c, var(--line)); background: color-mix(in srgb, var(--c, #888) 16%, transparent); }
+.leaflet-popup-content a.crew-chip, a.crew-chip { color: var(--text); text-decoration: none; }
+.crew-chip b { color: var(--c, var(--acc)); }
+.crew-chip.more { --c: var(--line); }
+a.crew-chip:hover { background: color-mix(in srgb, var(--c, #888) 30%, transparent); }
 .rsvp-cars { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .going-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; max-height: 180px; overflow-y: auto; }
 .going-list li { display: flex; flex-direction: column; }

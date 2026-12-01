@@ -1750,7 +1750,7 @@
     if (cars.length) {
       h += "<h5>Crew garage <b>" + cars.length + "</b></h5><div class='garage crew-garage'>" + cars.map(function (x) {
         return "<div class='car-card'>" + (x.photo_url ? "<img src='" + esc(x.photo_url) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (x.vehicle === "motorcycle" ? "🏍" : "🚗") + "</div>") +
-          "<div class='car-meta'><b>" + esc(x.nickname || carName(x)) + "</b>" + (x.nickname ? "<small>" + esc(carName(x)) + "</small>" : "") +
+          "<div class='car-meta'><b>" + esc(nickOf(x) || carName(x)) + "</b>" + (nickOf(x) ? "<small>" + esc(carName(x)) + "</small>" : "") +
           "<a href='#' class='car-owner' data-profile='" + esc(x.owner) + "'>" + esc(names[x.owner]) + "</a></div></div>";
       }).join("") + "</div>";
     }
@@ -1845,6 +1845,7 @@
   var FOUNDING_BEFORE = new Date("2027-03-01T00:00:00+08:00");
   var KIND_LABEL = { daily: "Daily", project: "Project", track: "Track build", show: "Show build", other: "Other" };
   function carName(c) { return [c.year, c.make, c.model].filter(Boolean).join(" "); }
+  function nickOf(c) { return window.SA_nick ? SA_nick(c.nickname) : (c.nickname || ""); }
   var MYBASICS = null;   // { name, avatar } from your profile
   function applyBasics() {
     if (!auth || !MYBASICS) return;
@@ -1871,12 +1872,54 @@
     var h = "<div class='rsvp' data-rsvp-box='" + id + "'><div class='rsvp-top'>" +
       "<span class='rsvp-n'>🚗 <b>" + n + "</b> " + (over ? "pulled up" : "pulling up") + "</span>" +
       (n ? "<a href='#' data-going='" + id + "'>See who</a>" : "") + "</div>";
+    if (GOINGLIST[e.id] && GOINGLIST[e.id].length !== Math.min(n, 100)) delete GOINGLIST[e.id];   // someone joined / left since
+    if (n) {   // which crews are rolling in (filled in once the list loads)
+      h += "<div class='rsvp-crews' data-crews-for='" + id + "'>" + (GOINGLIST[e.id] ? crewsSummary(e.id) : "") + "</div>";
+      if (!GOINGLIST[e.id]) setTimeout(function () { fillCrews(e.id); }, 0);
+    }
     if (!over) h += mine
       ? "<button class='btn sm btn-accent rsvp-btn' data-unrsvp='" + id + "'>✓ You're pulling up</button>"
       : "<button class='btn sm rsvp-btn' data-rsvp='" + id + "'>I'm pulling up</button>";
     return h + "<div class='rsvp-extra'></div></div>";
   }
+  // "Pulling up" list + the crews they rep (one load per meet, reused by "See who")
+  var GOINGLIST = {}, goingLoading = {};
+  function loadGoing(id) {
+    if (GOINGLIST[id]) return Promise.resolve(GOINGLIST[id]);
+    if (!goingLoading[id]) goingLoading[id] = BE.going({ meet_id: id }).then(function (r) {
+      if (!r.ok) throw new Error(r.error);
+      GOINGLIST[id] = r.items; return r.items;
+    }).then(function (x) { delete goingLoading[id]; return x; }, function (e) { delete goingLoading[id]; throw e; });
+    return goingLoading[id];
+  }
+  // crews a person reps at this meet: the ones their ride is set to (if it's set), otherwise all their crews
+  function repCrews(g) {
+    var list = (g.crews || []).filter(function (c) { return crewById[c]; });
+    if (Array.isArray(g.car_crews)) list = list.filter(function (c) { return g.car_crews.indexOf(c) > -1; });
+    return list;
+  }
+  function repLabel(g) {
+    var l = repCrews(g); if (!l.length) return "";
+    return crewById[l[0]].name + (l.length > 1 ? " +" + (l.length - 1) : "");
+  }
+  function crewsSummary(id) {
+    var items = GOINGLIST[id] || [], n = {};
+    items.forEach(function (g) { repCrews(g).forEach(function (c) { n[c] = (n[c] || 0) + 1; }); });
+    var ids = Object.keys(n).sort(function (a, b) { return n[b] - n[a] || crewById[a].name.localeCompare(crewById[b].name); });
+    if (!ids.length) return "";
+    var e = eventById[id], over = e && meetOver(e), show = ids.slice(0, 4);
+    return "<span class='muted small'>" + (over ? "Crews that pulled up" : "Crews rolling in") + "</span><div class='crew-chips'>" + show.map(function (c) {
+      return "<a href='#' class='crew-chip' data-goto-crew='" + esc(c) + "' style='--c:" + esc(routeColor(crewById[c].color)) + "'>" + esc(crewById[c].name) + (n[c] > 1 ? " <b>×" + n[c] + "</b>" : "") + "</a>";
+    }).join("") + (ids.length > show.length ? "<span class='crew-chip more'>+" + (ids.length - show.length) + "</span>" : "") + "</div>";
+  }
+  function fillCrews(id) {
+    loadGoing(id).then(function () {
+      var h = crewsSummary(id);
+      document.querySelectorAll("[data-crews-for='" + id + "']").forEach(function (el) { el.innerHTML = h; });
+    }).catch(function () {});
+  }
   function refreshRsvpBox(id) {
+    delete GOINGLIST[id];
     var e = eventById[id], box = document.querySelector("[data-rsvp-box='" + id + "']");
     if (e && box) box.outerHTML = rsvpBlock(e);
     renderMeets();
@@ -1899,12 +1942,12 @@
       var box = t.closest("[data-rsvp-box]").querySelector(".rsvp-extra");
       if (box.dataset.open === "going") { box.innerHTML = ""; box.dataset.open = ""; return; }
       box.dataset.open = "going"; box.innerHTML = "<span class='muted small'>Loading…</span>";
-      BE.going({ meet_id: t.dataset.going }).then(function (r) {
-        if (!r.ok) throw new Error(r.error);
-        box.innerHTML = r.items.length ? "<ul class='going-list'>" + r.items.map(function (g) {
+      loadGoing(t.dataset.going).then(function (items) {
+        box.innerHTML = items.length ? "<ul class='going-list'>" + items.map(function (g) {
+          var sub = [g.car, repLabel(g)].filter(Boolean).join(" · ");
           return "<li><a href='#' data-profile='" + esc(g.user_id) + "'><span class='mav sm'>" +
             (g.avatar ? "<img src='" + esc(g.avatar) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(g.name)) + "</b>") +
-            "</span>" + esc(g.name) + "</a>" + (g.car ? "<small>" + esc(g.car) + "</small>" : "") + "</li>";
+            "</span>" + esc(g.name) + "</a>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</li>";
         }).join("") + "</ul>" : "<span class='muted small'>No one yet.</span>";
       }).catch(function (e) { box.innerHTML = "<span class='muted small'>" + esc(e.message || "Couldn't load") + "</span>"; });
       return;
@@ -1936,7 +1979,7 @@
       var box = t.closest("[data-rsvp-box]").querySelector(".rsvp-extra");
       box.dataset.open = "cars";
       box.innerHTML = "<span class='muted small'>Bringing which ride?</span><div class='rsvp-cars'>" + cars.map(function (c) {
-        return "<button class='btn sm' data-rsvp-car='" + esc(id) + "' data-car='" + esc(c.id) + "'>" + esc(c.nickname || carName(c)) + "</button>";
+        return "<button class='btn sm' data-rsvp-car='" + esc(id) + "' data-car='" + esc(c.id) + "'>" + esc(nickOf(c) || carName(c)) + "</button>";
       }).join("") + "<button class='btn sm' data-rsvp-car='" + esc(id) + "' data-car=''>Not sure yet</button></div>";
     }).catch(function (e) { t.disabled = false; toast("Couldn't save", e.message); });
   });
@@ -2009,7 +2052,7 @@
     h += "<h5>Garage <b>" + r.cars.length + "</b></h5>";
     h += r.cars.length ? "<div class='garage'>" + r.cars.map(function (c) {
       return "<div class='car-card'>" + (c.photo_url ? "<img src='" + esc(c.photo_url) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (c.vehicle === "motorcycle" ? "🏍" : "🚗") + "</div>") +
-        "<div class='car-meta'><b>" + esc(c.nickname || carName(c)) + "</b>" + (c.nickname ? "<small>" + esc(carName(c)) + "</small>" : "") +
+        "<div class='car-meta'><b>" + esc(nickOf(c) || carName(c)) + "</b>" + (nickOf(c) ? "<small>" + esc(carName(c)) + "</small>" : "") +
         "<span class='tag tag-type'>" + esc(KIND_LABEL[c.kind] || c.kind) + "</span>" +
         (c.mods ? "<p>" + esc(c.mods).replace(/\n/g, "<br>") + "</p>" : "") +
         (r.me ? "<div class='mbtns'><button class='btn sm' data-car-edit='" + esc(c.id) + "'>Edit</button><button class='btn sm btn-danger' data-car-del='" + esc(c.id) + "'>Remove</button></div>" : "") +
@@ -2090,7 +2133,7 @@
     var f = $("#car-form"); f.reset();
     $("#car-title").textContent = car ? "Edit ride" : "Add a ride";
     var vr = f.querySelector("[name=vehicle][value='" + (car && car.vehicle === "motorcycle" ? "motorcycle" : "car") + "']"); if (vr) vr.checked = true;
-    if (car) ["year", "make", "model", "nickname", "kind", "mods"].forEach(function (k) { f.elements[k].value = car[k] == null ? "" : car[k]; });
+    if (car) ["year", "make", "model", "nickname", "kind", "mods"].forEach(function (k) { f.elements[k].value = k === "nickname" ? nickOf(car) : car[k] == null ? "" : car[k]; });
     var prev = $("#car-preview");
     prev.innerHTML = car && car.photo_url ? "<img src='" + esc(car.photo_url) + "' alt=''>" : "";
     $("#car-photo-note").textContent = car && car.photo_url ? "Pick a new photo, or adjust the current one." : "One photo — you'll frame it before it uploads.";
