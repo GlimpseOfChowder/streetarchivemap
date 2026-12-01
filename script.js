@@ -63,6 +63,17 @@
   function num(v) { var n = parseFloat(v); return isFinite(n) ? n : null; }
   function str(v) { return v == null ? "" : String(v).trim(); }
   function goodLogo(v) { v = str(v); return /^https:\/\//i.test(v) || /^club_logos\/[\w.\-]+$/i.test(v) ? v : ""; }
+  // Small copy of an uploaded photo ("-t.jpg", update 28). Anything else (Google photos, club_logos/) is left alone.
+  function thumb(u) { u = str(u); return /\/storage\/v1\/object\/public\/(cars|avatars)\/.+\.jpg$/i.test(u) && !/-t\.jpg$/i.test(u) ? u.replace(/\.jpg$/i, "-t.jpg") : u; }
+  // If a small copy doesn't exist yet (older uploads), quietly fall back to the full photo.
+  document.addEventListener("error", function (e) {
+    var t = e.target;
+    if (!t || t.tagName !== "IMG" || t.dataset.full) return;
+    var m = /^(.+\/storage\/v1\/object\/public\/(?:cars|avatars)\/.+)-t\.jpg$/i.exec(t.getAttribute("src") || "");
+    if (!m) return;
+    e.stopImmediatePropagation(); e.stopPropagation();
+    t.dataset.full = "1"; t.src = m[1] + ".jpg";
+  }, true);
   function remoteCrew(r) {
     var lat = num(r.lat), lng = num(r.lng);
     if (!str(r.id) || !str(r.name) || lat === null || lng === null) return null;
@@ -296,7 +307,7 @@
     var pos = t.center || shape.getBounds().getCenter();
     var stack = t.crews.map(function (c) {
       return "<div class='blip-slot'><div class='blip' style='--c:" + esc(c.color) + "'>" +
-        (c.logo ? "<img src='" + esc(c.logo) + "' alt='' onerror=\"this.replaceWith(Object.assign(document.createElement('div'),{className:'initials',textContent:'" + esc(initials(c.name)) + "'}))\">"
+        (c.logo ? "<img src='" + esc(thumb(c.logo)) + "' alt='' onerror=\"this.replaceWith(Object.assign(document.createElement('div'),{className:'initials',textContent:'" + esc(initials(c.name)) + "'}))\">"
                 : "<div class='initials'>" + esc(initials(c.name)) + "</div>") + "</div>" +
         "<span class='club-badge" + (c.club === "mixed" ? " mixed" : "") + "' title='" + esc(clubOf(c).label) + "'>" + clubOf(c).icon + "</span></div>";
     }).join("");
@@ -321,7 +332,7 @@
     t.crews.forEach(function (c) {
       var link = safeUrl(c.link);
       html += "<div class='crew-row' style='--c:" + esc(c.color) + "'>" +
-        (c.logo ? "<img src='" + esc(c.logo) + "' alt=''>" : "") +
+        (c.logo ? "<img src='" + esc(thumb(c.logo)) + "' alt=''>" : "") +
         "<div>" + (link ? "<a href='" + esc(link) + "' target='_blank' rel='noopener'>" + esc(c.name) + " ↗</a>" : "<b>" + esc(c.name) + "</b>") +
         (c.verified ? " <span class='verified' title='Verified crew'>✔</span>" : "") + "<br>" + clubTag(c) +
         (MEMBERS_N[c.id] ? " <span class='muted small'>· " + turfKm(MEMBERS_N[c.id]) + " km turf</span>" : "") +
@@ -428,7 +439,7 @@
   function placePopup(p, br) {
     var c = catOf(p), here = br ? br.coords : p.coords, dest = here[0] + "," + here[1], link = safeUrl(p.link);
     var phone = (br && br.phone) || p.phone, hours = (br && br.hours) || p.hours, list = branchesOf(p.id);
-    var html = "<div class='pop'>" + (p.photo ? "<div class='pop-photo' style=\"--img:url('" + esc(p.photo) + "')\"><img src='" + esc(p.photo) + "' alt='' loading='lazy' onerror=\"this.parentNode.remove()\"></div>" : "") +
+    var html = "<div class='pop'>" + (p.photo ? "<div class='pop-photo' style=\"--img:url('" + esc(thumb(p.photo)) + "')\"><img src='" + esc(thumb(p.photo)) + "' alt='' loading='lazy' onerror=\"this.parentNode.remove()\"></div>" : "") +
       "<span class='tag' style='background:" + c.color + "22;color:" + c.color + "'>" + esc(c.label) + "</span>";
     html += "<h3>" + esc(p.name) + "</h3>";
     if (br ? br.area : p.area) html += "<div class='sub'>📍 " + esc(br ? br.area : p.area) + (list.length ? " · " + (br ? "branch" : "main") : "") + "</div>";
@@ -524,7 +535,7 @@
       return grpHtml("places", k, head, inCat.map(function (p) {
         var nb = branchesOf(p.id).length;
         return "<li class='card' data-goto-place='" + esc(p.id) + "' style='--c:" + c.color + "'>" +
-          (p.photo ? "<div class='place-thumb' style='--c:" + c.color + "'><img src='" + esc(p.photo) + "' alt='' loading='lazy'></div>"
+          (p.photo ? "<div class='place-thumb' style='--c:" + c.color + "'><img src='" + esc(thumb(p.photo)) + "' alt='' loading='lazy'></div>"
                    : "<div class='place-ico' style='--c:" + c.color + "'>" + placeSvg(p, 20) + "</div>") +
           "<div class='meta'><h4>" + esc(p.name) + "</h4><p>" + esc(p.area || c.label) + (nb ? " · +" + nb + " branch" + (nb > 1 ? "es" : "") : "") +
           (myPos ? " · " + dist(p).toFixed(0) + " km" : "") + "</p>" +
@@ -578,7 +589,7 @@
     html += "<span class='tag tag-type'>" + esc(TYPE_LABEL[e.type] || "Meet") + "</span>" + "<span class='tag tag-aud'>" + audOf(e).icon + " " + esc(audOf(e).label) + "</span>" + (e.sample ? "<span class='tag tag-sample'>Sample</span>" : "") + (e.visibility === "crew" ? "<span class='tag tag-sample'>Crew only</span>" : "") + (isLive(e) ? "<span class='tag tag-live'>Live</span>" : "");
     html += "<h3>" + esc(e.title) + "</h3>";
     html += "<div class='sub'><span class='when'>" + esc(fmtFull.format(e.startD)) + (e.end ? " – " + esc(fmtTime.format(e.endD)) : "") + "</span> · <span class='countdown'>" + esc(countdown(e)) + "</span></div>";
-    if (host) html += "<div class='crew-row' style='--c:" + esc(host.color) + "'>" + (host.logo ? "<img src='" + esc(host.logo) + "' alt=''>" : "") + "<div>Hosted by <a data-goto-crew='" + esc(host.id) + "' href='#'>" + esc(host.name) + "</a></div></div>";
+    if (host) html += "<div class='crew-row' style='--c:" + esc(host.color) + "'>" + (host.logo ? "<img src='" + esc(thumb(host.logo)) + "' alt=''>" : "") + "<div>Hosted by <a data-goto-crew='" + esc(host.id) + "' href='#'>" + esc(host.name) + "</a></div></div>";
     if (e.place) html += "<p>📍 " + esc(e.place) + "</p>";
     if (e.route) html += "<p class='route-sum' data-route-for='" + esc(e.id) + "'>🏁 Convoy route: " + esc(routeSummary(e)) + "</p>";
     if (e.details) html += "<p>" + esc(e.details) + "</p>";
@@ -1100,7 +1111,7 @@
       return grpHtml("crews", g.key, head, g.items.map(function (it) {
         var c = it.crew, n = EVENTS.filter(function (e) { return e.host === c.id; }).length;
         return "<li class='card' data-goto-crew='" + esc(c.id) + "' style='--c:" + esc(c.color) + "'>" +
-          (c.logo ? "<img class='logo' src='" + esc(c.logo) + "' alt=''>" : "<div class='logo'></div>") +
+          (c.logo ? "<img class='logo' src='" + esc(thumb(c.logo)) + "' alt=''>" : "<div class='logo'></div>") +
           "<div class='meta'><h4>" + esc(c.name) + "</h4><p>" + esc(it.areas.join(" · ") || c.area || "") + (isFinite(it.d) ? " · " + it.d.toFixed(0) + " km" : "") + "</p>" +
           "<p>" + clubOf(c).icon + " " + esc(clubOf(c).label) + " · " + (n ? n + " upcoming meet" + (n > 1 ? "s" : "") : "No meets posted") + "</p></div></li>";
       }), open);
@@ -1288,7 +1299,7 @@
     box.hidden = false;
     var btn = $("#acct-btn");
     if (authValid() && auth) {
-      btn.innerHTML = auth.picture ? "<img src='" + esc(auth.picture) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(auth.name || "?")) + "</b>";
+      btn.innerHTML = auth.picture ? "<img src='" + esc(thumb(auth.picture)) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(auth.name || "?")) + "</b>";
       btn.title = auth.email;
       $("#acct-name").textContent = auth.name || "";
       $("#acct-email").textContent = auth.email || "";
@@ -1684,7 +1695,7 @@
     var site = ROLE.admin, canMembers = runsCrew(id) || site;
     var hasOwner = r.members.some(function (m) { return m.role === "owner" && m.status === "active"; });
     var me = auth && auth.id;
-    var av = function (m) { return m.avatar ? "<img src='" + esc(m.avatar) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(m.name || "?")) + "</b>"; };
+    var av = function (m) { return m.avatar ? "<img src='" + esc(thumb(m.avatar)) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(m.name || "?")) + "</b>"; };
     var btn = function (act, uidv, label, cls) {
       return "<button class='btn sm " + (cls || "") + "' data-mact='" + act + "' data-uid='" + esc(uidv) + "'>" + label + "</button>";
     };
@@ -1694,7 +1705,7 @@
     active.sort(function (a, b) { return rank[a.role] - rank[b.role]; });
     var h = "", c = crewById[id] || {}, link = safeUrl(c.link);
     var extras = EXTRA_TURFS.filter(function (x) { return x.crew_id === id; });
-    h += "<div class='crew-head' style='--c:" + esc(c.color || "#ffd400") + "'>" + (c.logo ? "<img src='" + esc(c.logo) + "' alt=''>" : "") +
+    h += "<div class='crew-head' style='--c:" + esc(c.color || "#ffd400") + "'>" + (c.logo ? "<img src='" + esc(thumb(c.logo)) + "' alt=''>" : "") +
       "<div><div class='muted small'>" + clubOf(c).icon + " " + esc(clubOf(c).label) + " · " + esc([c.area].concat(extras.map(function (x) { return x.area; })).filter(Boolean).join(" · ")) +
       (c.verified ? " · <span class='verified'>✔</span> Verified crew" : "") + "</div>" +
       socialRow(c.links && c.links.length ? c.links : [link], c.name) + "</div>" +
@@ -1749,7 +1760,7 @@
     var cars = (r.cars || []).filter(function (x) { return names[x.owner] && (!Array.isArray(x.crew_ids) || x.crew_ids.indexOf(id) > -1); });
     if (cars.length) {
       h += "<h5>Crew garage <b>" + cars.length + "</b></h5><div class='garage crew-garage'>" + cars.map(function (x) {
-        return "<div class='car-card'>" + (x.photo_url ? "<img src='" + esc(x.photo_url) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (x.vehicle === "motorcycle" ? "🏍" : "🚗") + "</div>") +
+        return "<div class='car-card'>" + (x.photo_url ? "<img src='" + esc(thumb(x.photo_url)) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (x.vehicle === "motorcycle" ? "🏍" : "🚗") + "</div>") +
           "<div class='car-meta'><b>" + esc(nickOf(x) || carName(x)) + "</b>" + (nickOf(x) ? "<small>" + esc(carName(x)) + "</small>" : "") +
           "<a href='#' class='car-owner' data-profile='" + esc(x.owner) + "'>" + esc(names[x.owner]) + "</a></div></div>";
       }).join("") + "</div>";
@@ -1955,7 +1966,7 @@
         box.innerHTML = items.length ? "<ul class='going-list'>" + items.map(function (g) {
           var sub = [g.car, repLabel(g)].filter(Boolean).join(" · ");
           return "<li><a href='#' data-profile='" + esc(g.user_id) + "'><span class='mav sm'>" +
-            (g.avatar ? "<img src='" + esc(g.avatar) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(g.name)) + "</b>") +
+            (g.avatar ? "<img src='" + esc(thumb(g.avatar)) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(g.name)) + "</b>") +
             "</span>" + esc(g.name) + "</a>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</li>";
         }).join("") + "</ul>" : "<span class='muted small'>No one yet.</span>";
       }).catch(function (e) { box.innerHTML = "<span class='muted small'>" + esc(e.message || "Couldn't load") + "</span>"; });
@@ -2043,7 +2054,7 @@
   function renderProfile(r) {
     var p = r.profile, h = "";
     var joined = new Date(p.joined), link = safeUrl(p.link);
-    h += "<div class='prof-head'><span class='mav lg'>" + (p.avatar ? "<img src='" + esc(p.avatar) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(p.name || "?")) + "</b>") + "</span>" +
+    h += "<div class='prof-head'><span class='mav lg'>" + (p.avatar ? "<img src='" + esc(thumb(p.avatar)) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(p.name || "?")) + "</b>") + "</span>" +
       "<div><h2>" + esc(p.name || "Member") + "</h2><div class='muted small'>" + (isNaN(joined) ? "" : "Member since " + esc(fmtMon.format(joined)) + " " + joined.getFullYear() + " · ") + r.stats.attended + " meet" + (r.stats.attended === 1 ? "" : "s") + " attended</div>" +
       socialRow(p.links && p.links.length ? p.links : [link]) + "</div></div>";
     var badges = badgesFor(r);
@@ -2054,13 +2065,13 @@
     h += "<h5>Crews <b>" + r.crews.length + "</b></h5>";
     h += r.crews.length ? "<div class='prof-crews'>" + r.crews.map(function (c) {
       return "<a href='#' class='prof-crew' data-goto-crew='" + esc(c.id) + "' style='--c:" + esc(c.color || "#ffd400") + "'>" +
-        (c.logo ? "<img src='" + esc(goodLogo(c.logo) || "") + "' alt=''>" : "") + "<span>" + esc(c.name) + (c.verified ? " <span class='verified'>✔</span>" : "") +
+        (c.logo ? "<img src='" + esc(thumb(goodLogo(c.logo) || "")) + "' alt=''>" : "") + "<span>" + esc(c.name) + (c.verified ? " <span class='verified'>✔</span>" : "") +
         "<small>" + esc(ROLE_LABEL[c.role] || "Member") + "</small></span></a>";
     }).join("") + "</div>" : "<p class='muted small'>" + (r.me ? "Not in a crew yet — open a crew on the map and tap Request to join." : "Not in a crew yet.") + "</p>";
     // garage
     h += "<h5>Garage <b>" + r.cars.length + "</b></h5>";
     h += r.cars.length ? "<div class='garage'>" + r.cars.map(function (c) {
-      return "<div class='car-card'>" + (c.photo_url ? "<img src='" + esc(c.photo_url) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (c.vehicle === "motorcycle" ? "🏍" : "🚗") + "</div>") +
+      return "<div class='car-card'>" + (c.photo_url ? "<img src='" + esc(thumb(c.photo_url)) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (c.vehicle === "motorcycle" ? "🏍" : "🚗") + "</div>") +
         "<div class='car-meta'><b>" + esc(nickOf(c) || carName(c)) + "</b>" + (nickOf(c) ? "<small>" + esc(carName(c)) + "</small>" : "") +
         "<span class='tag tag-type'>" + esc(KIND_LABEL[c.kind] || c.kind) + "</span>" +
         (c.mods ? "<p>" + esc(c.mods).replace(/\n/g, "<br>") + "</p>" : "") +
@@ -2336,7 +2347,7 @@
 
   /* ---------------- profile photo: crop to a square on the phone, upload ---------------- */
   var avatarChoice = null;   // { blob, url, old, changed } while editing your profile
-  function avatarHtml(url, name) { return url ? "<img src='" + esc(url) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(name || "?")) + "</b>"; }
+  function avatarHtml(url, name) { return url ? "<img src='" + esc(thumb(url)) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(name || "?")) + "</b>"; }
   function squareImage(file, size) {
     return new Promise(function (resolve, reject) {
       var img = new Image(), u = URL.createObjectURL(file);
