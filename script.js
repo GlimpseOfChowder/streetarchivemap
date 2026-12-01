@@ -1585,7 +1585,12 @@
         (i.reports && i.reports.length ? "<div class='ai-reports'>⚑ " + i.reports.length + " report" + (i.reports.length > 1 ? "s" : "") + ": " +
           esc(i.reports.join(" · ")) + "</div>" : "") +
         "<div class='muted'>" + esc([when, i.where].filter(Boolean).join(" · ")) + "</div>" +
-        "<div class='muted small'>by " + esc(i.by || "—") + " · " + esc(i.submitted_at) +
+        (i.links && i.links.length ? "<div class='ai-links'>" + (i.logo ? "<img class='ai-logo' src='" + esc(thumb(i.logo)) + "' alt=''>" : "") + i.links.map(function (u) {
+          var s = safeUrl(u); if (!s) return "";
+          var host = s.replace(/^https?:\/\/(www\.|m\.)?/i, "").split(/[\/?#]/)[0];
+          return "<a class='btn sm' href='" + esc(s) + "' target='_blank' rel='noopener'>🔗 " + esc(host) + " ↗</a>";
+        }).join("") + "</div>" : (i.kind === "crew" ? "<div class='ai-links muted small'>" + (i.logo ? "<img class='ai-logo' src='" + esc(thumb(i.logo)) + "' alt=''>" : "") + "⚠ No crew page link</div>" : "")) +
+        "<div class='muted small'>by " + (i.by_id ? "<a href='#' data-profile='" + esc(i.by_id) + "'>" + esc(i.by || "—") + "</a>" : esc(i.by || "—")) + " · " + esc(i.submitted_at) +
         (i.lat !== "" && i.lat != null ? " · <a href='https://www.google.com/maps?q=" + esc(i.lat) + "," + esc(i.lng) + "' target='_blank' rel='noopener'>map</a>" : "") + "</div></div>" +
         "<div class='ai-btns'>" + editBtn + btns.map(function (b) {
           return "<button class='btn sm " + b[2] + "' data-admin-act='" + b[0] + "' data-kind='" + esc(i.kind) + "' data-id='" + esc(i.id) + "' data-label='" + esc(i.label) + "'>" + b[1] + "</button>";
@@ -3372,6 +3377,12 @@
     if (!picked) { toast("Pick a location first", "Tap “📍 Pick location on map”."); return; }
     if (kind === "meet" && (!f.title || !f.start)) { toast("Meet name, start date and start time are required"); return; }
     if (kind === "crew" && !f.name) { toast("Crew name is required"); return; }
+    // new crews need at least one page (FB / IG / TikTok) so the admin can check the crew is real
+    if (kind === "crew" && !editing && !ROLE.admin && ![f.pagelink, f.pagelink2, f.pagelink3].some(function (x) { return x && x.trim(); })) {
+      toast("Add your crew's page", "Paste a link to your crew's FB, IG or TikTok page so we can check it's real before it goes on the map.", 8000);
+      var pl = form.elements.pagelink; if (pl) { pl.focus(); pl.scrollIntoView({ block: "center" }); }
+      return;
+    }
     if (kind === "place" && !f.pname) { toast("Shop / place name is required"); return; }
     if (kind === "place" && !API) { toast("Shops need the database", "Set supabaseUrl / supabaseKey in js/config.js."); return; }
     if (kind === "crew" && f.area && f.area.trim()) {

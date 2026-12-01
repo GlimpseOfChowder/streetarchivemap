@@ -809,3 +809,8 @@ a.mname { color: var(--text); text-decoration: none; }
 .crew-acc > summary .crew-row { margin: 0; }
 .crew-acc-body { padding: 0 10px 8px; }
 .crew-acc-link { display: inline-block; margin: 2px 0 6px; font-size: 13px; }
+
+/* admin list: crew page links + logo, so pending crews are easy to check */
+.ai-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 2px; }
+.ai-links .btn { text-decoration: none; }
+.ai-logo { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line); }
