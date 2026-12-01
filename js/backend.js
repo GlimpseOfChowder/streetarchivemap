@@ -53,6 +53,36 @@
   // Shop photos must be a file uploaded to our own "avatars" bucket.
   function ownPhoto(s) { s = String(s || "").trim(); return /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/avatars\/[\w\-\/.]+$/i.test(s) && s.length <= 300 ? s : ""; }
   function avatarsPath(u) { var m = /\/object\/public\/avatars\/(.+)$/.exec(u || ""); return m ? m[1] : ""; }
+  // ---------- small "-t.jpg" copies of every uploaded photo (update 28) ----------
+  // Lists, cards and map pins show the small copy; only big views load the full photo.
+  var THUMB = { cars: 640, avatar: 160, logo: 160, shop: 640 };   // longest side in px
+  function withThumbs(paths) { var out = []; paths.forEach(function (x) { if (x) out.push(x, x.replace(/\.jpg$/, "-t.jpg")); }); return out; }
+  function shrink(blob, max, q) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image(), u = URL.createObjectURL(blob);
+      img.onload = function () {
+        URL.revokeObjectURL(u);
+        var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+        var c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+        var g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(function (b) { b ? resolve(b) : reject(new Error("thumb")); }, "image/jpeg", q || 0.75);
+      };
+      img.onerror = function () { URL.revokeObjectURL(u); reject(new Error("thumb")); };
+      img.src = u;
+    });
+  }
+  // upload the photo, then (best effort) its small copy next to it
+  function uploadWithThumb(bucket, path, blob, max) {
+    return sb.storage.from(bucket).upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false }).then(function (r) {
+      if (r.error) throw r.error;
+      return shrink(blob, max, 0.74).then(function (t) {
+        return sb.storage.from(bucket).upload(path.replace(/\.jpg$/, "-t.jpg"), t, { contentType: "image/jpeg", cacheControl: "31536000", upsert: true });
+      }).catch(function () {}).then(function () {
+        return { ok: true, url: sb.storage.from(bucket).getPublicUrl(path).data.publicUrl };
+      });
+    });
+  }
+  window.SA_shrink = shrink;
   function clean(s, max) { return String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max || 200); }
   function tagList(s) { return (Array.isArray(s) ? s : String(s || "").split(",")).map(function (t) { return clean(t, 30); }).filter(Boolean).slice(0, 25); }
   function friendly(err) {
@@ -179,7 +209,7 @@
       var res = expectOne(r);
       // tidy up: remove the shop's previous photo when it was replaced (only works for the uploader's own files)
       if (res.ok && d.kind === "place" && d.old_photo && d.old_photo !== b.row.photo_url && avatarsPath(d.old_photo))
-        sb.storage.from("avatars").remove([avatarsPath(d.old_photo)]);
+        sb.storage.from("avatars").remove(withThumbs([avatarsPath(d.old_photo)]));
       return res;
     });
   }
@@ -189,7 +219,7 @@
     return sb.from(tbl).delete().eq("id", d.id).select(d.kind === "place" ? "id,photo_url" : "id").then(function (r) {
       var res = expectOne(r);
       if (res.ok && d.kind === "place" && r.data[0].photo_url && avatarsPath(r.data[0].photo_url))
-        sb.storage.from("avatars").remove([avatarsPath(r.data[0].photo_url)]);
+        sb.storage.from("avatars").remove(withThumbs([avatarsPath(r.data[0].photo_url)]));
       return res;
     });
   }
@@ -295,32 +325,20 @@
       var res = expectOne(r);
       // tidy up: remove the previous uploaded photo when it was replaced
       if (res.ok && d.avatar !== undefined && d.old_avatar && d.old_avatar !== row.avatar_url && avatarPath(d.old_avatar))
-        sb.storage.from("avatars").remove([avatarPath(d.old_avatar)]);
+        sb.storage.from("avatars").remove(withThumbs([avatarPath(d.old_avatar)]));
       return res;
     });
   }
   function uploadAvatar(d) {
-    var path = uid() + "/" + Date.now().toString(36) + ".jpg";
-    return sb.storage.from("avatars").upload(path, d.blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false }).then(function (r) {
-      if (r.error) throw r.error;
-      return { ok: true, url: sb.storage.from("avatars").getPublicUrl(path).data.publicUrl };
-    });
+    return uploadWithThumb("avatars", uid() + "/" + Date.now().toString(36) + ".jpg", d.blob, THUMB.avatar);
   }
   // Crew logos live in the uploader's own folder of the "avatars" bucket.
   function uploadLogo(d) {
-    var path = uid() + "/crew-" + Date.now().toString(36) + ".jpg";
-    return sb.storage.from("avatars").upload(path, d.blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false }).then(function (r) {
-      if (r.error) throw r.error;
-      return { ok: true, url: sb.storage.from("avatars").getPublicUrl(path).data.publicUrl };
-    });
+    return uploadWithThumb("avatars", uid() + "/crew-" + Date.now().toString(36) + ".jpg", d.blob, THUMB.logo);
   }
   // Shop photos live in the uploader's own folder of the "avatars" bucket too.
   function uploadShopPhoto(d) {
-    var path = uid() + "/shop-" + Date.now().toString(36) + ".jpg";
-    return sb.storage.from("avatars").upload(path, d.blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false }).then(function (r) {
-      if (r.error) throw r.error;
-      return { ok: true, url: sb.storage.from("avatars").getPublicUrl(path).data.publicUrl };
-    });
+    return uploadWithThumb("avatars", uid() + "/shop-" + Date.now().toString(36) + ".jpg", d.blob, THUMB.shop);
   }
   // Phone notifications: remember / forget this device for the signed-in person.
   // Meet alerts (update-18): your "near me" settings + the meets you asked to be reminded about
@@ -366,11 +384,7 @@
     });
   }
   function uploadCarPhoto(d) {
-    var path = uid() + "/" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + ".jpg";
-    return sb.storage.from("cars").upload(path, d.blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false }).then(function (r) {
-      if (r.error) throw r.error;
-      return { ok: true, url: sb.storage.from("cars").getPublicUrl(path).data.publicUrl };
-    });
+    return uploadWithThumb("cars", uid() + "/" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + ".jpg", d.blob, THUMB.cars);
   }
   function photoPath(u) { var m = /\/object\/public\/cars\/(.+)$/.exec(u || ""); return m ? m[1] : ""; }
   function saveCar(d) {
@@ -383,14 +397,14 @@
     var q = d.id ? sb.from("cars").update(row).eq("id", d.id) : sb.from("cars").insert(row);
     return q.select("id").then(function (r) {
       var res = expectOne(r);
-      if (res.ok && d.old_photo && d.old_photo !== row.photo_url && photoPath(d.old_photo)) sb.storage.from("cars").remove([photoPath(d.old_photo)]);
+      if (res.ok && d.old_photo && d.old_photo !== row.photo_url && photoPath(d.old_photo)) sb.storage.from("cars").remove(withThumbs([photoPath(d.old_photo)]));
       return res;
     });
   }
   function deleteCar(d) {
     return sb.from("cars").delete().eq("id", d.id).select("id,photo_url").then(function (r) {
       var res = expectOne(r);
-      if (res.ok && r.data[0].photo_url && photoPath(r.data[0].photo_url)) sb.storage.from("cars").remove([photoPath(r.data[0].photo_url)]);
+      if (res.ok && r.data[0].photo_url && photoPath(r.data[0].photo_url)) sb.storage.from("cars").remove(withThumbs([photoPath(r.data[0].photo_url)]));
       return res;
     });
   }
