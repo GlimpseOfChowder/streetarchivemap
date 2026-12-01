@@ -27,7 +27,7 @@ window.SA_CONFIG = {
 
   // CARTO dark map (the GTA-style one). Free keys: https://carto.com/basemaps/apikey
   // CARTO needs two keys:
-  //   cartoKey      -> restricted to your live site (glimpseofchowder.github.io)
+  //   cartoKey      -> restricted to your live site (streetarchivemap.com + www, and the old glimpseofchowder.github.io)
   //   cartoKeyLocal -> restricted to localhost + 127.0.0.1, for testing on your PC
   // Leave either "" and that environment uses Esri's dark grey map instead.
   cartoKey: "cb1_5gs3_1_49a55a34f1791133b03d8a65",
