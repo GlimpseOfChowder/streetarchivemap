@@ -25,12 +25,46 @@
   }
 
   var sb = window.supabase.createClient(URL_, KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "sa-auth" }
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "sa-auth", flowType: "pkce" }
   });
 
   /* ---------- helpers ---------- */
   var session = null;
-  var ready = sb.auth.getSession().then(function (r) { session = r.data.session; return session; })
+
+  /* ---------- coming back from Facebook (OAuth redirect) ----------
+     Before leaving for Facebook we leave a short-lived note in localStorage, so only OUR sign-in
+     return is handled (a stray ?code= or ?fbclid= on a normal visit is ignored). The address bar
+     is cleaned straight away and the #meet= / #crew= link the person was on is put back. */
+  var FB_KEY = "sa-fb-pending";
+  var oauthCode = "";
+  var oauthResult = null;   // { ok } or { ok:false, error:"no_email"|"cancelled"|"failed" } - script.js shows it once
+  (function readReturn() {
+    var pend = null;
+    try { pend = JSON.parse(localStorage.getItem(FB_KEY) || "null"); localStorage.removeItem(FB_KEY); } catch (e) {}
+    if (!pend || !pend.ts || Date.now() - pend.ts > 10 * 60 * 1000) return;
+    var q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.replace(/^#/, ""));
+    var code = q.get("code"), err = q.get("error") || h.get("error");
+    if (!code && !err) return;
+    var desc = q.get("error_description") || h.get("error_description") || "";
+    if (err) {
+      var low = (err + " " + desc).toLowerCase();
+      oauthResult = { ok: false, error: /access_denied/.test(low) ? "cancelled" : /email/.test(low) ? "no_email" : "failed", detail: desc };
+    } else {
+      oauthCode = code;
+    }
+    ["code", "error", "error_code", "error_description"].forEach(function (k) { q.delete(k); });
+    var qs = q.toString();
+    var keepHash = (h.get("error") || h.get("access_token") || !location.hash) ? (pend.hash || "") : location.hash;
+    try { history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + keepHash); } catch (e) {}
+  })();
+
+  var ready = (oauthCode
+      ? sb.auth.exchangeCodeForSession(oauthCode).then(function (r) {
+          oauthResult = r.error ? { ok: false, error: /email/i.test(r.error.message || "") ? "no_email" : "failed", detail: r.error.message || "" } : { ok: true };
+        }).catch(function (e) { oauthResult = { ok: false, error: "failed", detail: (e && e.message) || "" }; })
+      : Promise.resolve())
+    .then(function () { return sb.auth.getSession(); })
+    .then(function (r) { session = r.data.session; return session; })
     .catch(function () { session = null; return null; });
   var listeners = [];
   sb.auth.onAuthStateChange(function (_event, s) {
@@ -722,11 +756,20 @@
       return user();
     });
   }
+  // Facebook: leave the site, sign in there, come back to this same page (handled by readReturn above).
+  function signInWithFacebook() {
+    try { localStorage.setItem(FB_KEY, JSON.stringify({ ts: Date.now(), hash: location.hash || "" })); } catch (e) {}
+    return sb.auth.signInWithOAuth({ provider: "facebook", options: { redirectTo: location.origin + location.pathname, scopes: "email" } })
+      .then(function (r) { if (r.error) throw r.error; });
+  }
+  function takeOAuthResult() { var r = oauthResult; oauthResult = null; return r; }
   function signOut() { return sb.auth.signOut().then(function () { session = null; }); }
   function user() {
     if (!session || !session.user) return null;
     var u = session.user, md = u.user_metadata || {};
     var g = md.avatar_url || md.picture || "";
+    // Only Google photos are kept as the "provider photo": Facebook photo links expire.
+    if (!/^https:\/\/lh[0-9]\.googleusercontent\.com\//.test(g)) g = "";
     return { id: u.id, email: u.email || md.email || "", name: md.full_name || md.name || u.email || "", picture: g, googlePicture: g };
   }
 
@@ -742,6 +785,8 @@
     user: user,
     isSignedIn: function () { return !!(session && session.user); },
     signInWithGoogle: signInWithGoogle,
+    signInFacebook: signInWithFacebook,
+    takeOAuthResult: takeOAuthResult,
     signOut: signOut,
     googleNonce: function () { return hashedNonce; },
     onAuthChange: function (fn) { listeners.push(fn); },
