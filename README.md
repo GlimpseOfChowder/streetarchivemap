@@ -157,7 +157,10 @@ Tiers live in `turf_km()` (database) and `TURF_TIERS` (script.js) — change bot
 ## Domain
 
 Live at https://streetarchivemap.com (Porkbun, auto-renew on; DNS = 4 GitHub A records + www CNAME). Repo keeps a `CNAME` file (GitHub made it — don't delete), `.nojekyll`, and `.well-known/assetlinks.json` (Play app link, 3 keys). Old glimpseofchowder.github.io/street-archive/ links forward to it.
-**If the domain ever lapses:** street-archive → Settings → Pages → Remove custom domain — the github.io address serves the site again within minutes.
+**If the domain ever lapses:** streetarchivemap → Settings → Pages → Remove custom domain — the site then serves at glimpseofchowder.github.io/streetarchivemap/ within minutes. To bring back the old street-archive address instead, delete the small street-archive repo first, then rename streetarchivemap back to street-archive.
+
+**Repos:** the site lives in `GlimpseOfChowder/streetarchivemap` (renamed from `street-archive` in Dec 2026). Upload site changes there.
+The old address `glimpseofchowder.github.io/street-archive/` is now a tiny separate repo, `GlimpseOfChowder/street-archive`, holding only the files in `old-address-redirect/` (index.html, 404.html, sw.js). They clear the old app files from people's browsers and forward to streetarchivemap.com, keeping the rest of the link. Leave that repo alone.
 
 ## Running it locally
 
