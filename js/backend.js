@@ -96,11 +96,13 @@
   }
 
   /* ---------- writing ---------- */
+  var DUPE_CREW = "A crew with this name is already on the map. If it's yours, open it and use “+ Add turf location” for this spot — otherwise ask to join it.";
   function insertWithUniqueId(tbl, row, base) {
     var n = 1;
     function attempt() {
       row.id = n === 1 ? base : (base + "-" + n).slice(0, 80);
       return sb.from(tbl).insert(row).select("status").single().then(function (r) {
+        if (r.error && r.error.code === "23505" && /crews_name_unique/.test(r.error.message || "")) throw new Error(DUPE_CREW);
         if (r.error && r.error.code === "23505" && n < 20) { n++; return attempt(); } // id taken
         if (r.error) throw r.error;
         return r.data;
@@ -167,6 +169,7 @@
     var b = buildRow(d);
     if (b.error) return Promise.resolve({ ok: false, error: b.error });
     return sb.from(tbl).update(b.row).eq("id", d.id).select("id").then(function (r) {
+      if (r.error && r.error.code === "23505" && /crews_name_unique/.test(r.error.message || "")) return { ok: false, error: DUPE_CREW };
       var res = expectOne(r);
       // tidy up: remove the shop's previous photo when it was replaced (only works for the uploader's own files)
       if (res.ok && d.kind === "place" && d.old_photo && d.old_photo !== b.row.photo_url && avatarsPath(d.old_photo))
