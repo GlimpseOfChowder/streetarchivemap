@@ -443,20 +443,23 @@
   /* ---------- feedback ---------- */
   // Works signed in or not; only the admin can read it back.
   function sendFeedback(d) {
-    var msg = multiline(d.message, 1000);
-    if (msg.length < 3) return Promise.resolve({ ok: false, error: "Tell us a little more." });
+    var msg = multiline(d.message || "", 1000);
+    var kind = ["bug", "hard", "idea", "wrong", "other"].indexOf(d.kind) > -1 ? d.kind : "other";
+    var area = ["map", "meets", "crews", "shops", "posting", "profile", "notifications", "install"].indexOf(d.area) > -1 ? d.area : "";
+    var sev = (kind === "bug" || kind === "hard") && ["blocked", "annoying", "minor"].indexOf(d.severity) > -1 ? d.severity : "";
+    if (msg.length < 3 && (kind === "other" || (!area && !sev))) return Promise.resolve({ ok: false, error: "Tell us a little more." });
     return ready.then(function () {
-      return sb.from("feedback").insert({ kind: ["bug", "idea", "other"].indexOf(d.kind) > -1 ? d.kind : "other", message: msg,
+      return sb.from("feedback").insert({ kind: kind, area: area, severity: sev, message: msg,
         contact: clean(d.contact, 200), page: clean(d.page, 300), device: clean(d.device, 300) });
     }).then(function (r) { if (r.error) throw r.error; return { ok: true }; })
       .catch(function (e) { return { ok: false, error: friendly(e) }; });
   }
   function feedbackList() {
-    return sb.from("feedback").select("id,kind,message,contact,page,device,status,created_at,user_id,author:user_id(display_name)")
+    return sb.from("feedback").select("id,kind,area,severity,message,contact,page,device,status,created_at,user_id,author:user_id(display_name)")
       .order("created_at", { ascending: false }).limit(200).then(function (r) {
         if (r.error) throw r.error;
         return { ok: true, items: r.data.map(function (x) {
-          return { id: x.id, kind: x.kind, message: x.message, contact: x.contact, page: x.page, device: x.device, status: x.status,
+          return { id: x.id, kind: x.kind, area: x.area || "", severity: x.severity || "", message: x.message, contact: x.contact, page: x.page, device: x.device, status: x.status,
                    at: toLocal(x.created_at).replace("T", " "), user_id: x.user_id || "", by: x.author && x.author.display_name ? x.author.display_name : "" };
         }) };
       });
