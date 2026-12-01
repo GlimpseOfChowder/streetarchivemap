@@ -9,6 +9,12 @@
 (function () {
   "use strict";
   var CFG = window.SA_CONFIG || {};
+  // a car nickname that's really empty: blank / invisible characters, or the form's own label typed in ("Nickname (optional)")
+  function nick(v) {
+    var t = String(v == null ? "" : v).replace(/[\s\u200B-\u200D\u2060\uFEFF\u115F\u1160\u3164\uFFA0]+/g, " ").trim();
+    return !t || /^(nickname\s*(\(optional\))?|\(optional\)|optional|n\/?a|none|wala|-+|\.+)$/i.test(t) ? "" : t;
+  }
+  window.SA_nick = nick;
   var URL_ = (CFG.supabaseUrl || "").replace(/\/+$/, "");
   var KEY = CFG.supabaseKey || "";
   var TZ = "Asia/Manila";
@@ -369,7 +375,7 @@
   function photoPath(u) { var m = /\/object\/public\/cars\/(.+)$/.exec(u || ""); return m ? m[1] : ""; }
   function saveCar(d) {
     var y = parseInt(d.year, 10);
-    var row = { year: y >= 1950 && y <= 2030 ? y : null, make: clean(d.make, 40), model: clean(d.model, 60), nickname: clean(d.nickname, 40),
+    var row = { year: y >= 1950 && y <= 2030 ? y : null, make: clean(d.make, 40), model: clean(d.model, 60), nickname: clean(nick(d.nickname), 40),
                 kind: ["daily", "project", "track", "show", "other"].indexOf(d.kind) > -1 ? d.kind : "daily", mods: multiline(d.mods, 500), photo_url: d.photo_url || "",
                 vehicle: d.vehicle === "motorcycle" ? "motorcycle" : "car" };
     if (d.crew_ids !== undefined) row.crew_ids = Array.isArray(d.crew_ids) ? d.crew_ids.map(function (x) { return String(x).slice(0, 80); }).slice(0, 30) : null;
@@ -403,15 +409,23 @@
   function unrsvp(d) { return sb.from("rsvps").delete().eq("meet_id", d.meet_id).eq("user_id", uid()).select("meet_id").then(expectOne); }
   function going(d) {
     return ready.then(function () {
-      return sb.from("rsvps").select("user_id,created_at,profile:user_id(display_name,avatar_url),car:car_id(year,make,model,nickname)")
+      return sb.from("rsvps").select("user_id,created_at,profile:user_id(display_name,avatar_url),car:car_id(year,make,model,nickname,crew_ids)")
         .eq("meet_id", d.meet_id).order("created_at").limit(100);
     }).then(function (r) {
       if (r.error) throw r.error;
-      return { ok: true, items: r.data.map(function (x) {
-        var c = x.car;
-        return { user_id: x.user_id, name: (x.profile || {}).display_name || "Someone", avatar: (x.profile || {}).avatar_url || "",
-                 car: c ? (c.nickname ? c.nickname + " · " : "") + [c.year, c.make, c.model].filter(Boolean).join(" ") : "" };
-      }) };
+      var rows = r.data, ids = rows.map(function (x) { return x.user_id; });
+      // which crews each person is in (active members only) — the site shows the ones the ride is set to rep
+      var memQ = ids.length ? sb.from("crew_members").select("crew_id,user_id").eq("status", "active").in("user_id", ids) : Promise.resolve({ data: [] });
+      return memQ.then(function (m) {
+        var crewsOf = {};
+        ((m && m.data) || []).forEach(function (x) { (crewsOf[x.user_id] = crewsOf[x.user_id] || []).push(x.crew_id); });
+        return { ok: true, items: rows.map(function (x) {
+          var c = x.car;
+          return { user_id: x.user_id, name: (x.profile || {}).display_name || "Someone", avatar: (x.profile || {}).avatar_url || "",
+                   car: c ? (nick(c.nickname) ? nick(c.nickname) + " · " : "") + [c.year, c.make, c.model].filter(Boolean).join(" ") : "",
+                   crews: crewsOf[x.user_id] || [], car_crews: c && Array.isArray(c.crew_ids) ? c.crew_ids : null };
+        }) };
+      });
     });
   }
 
