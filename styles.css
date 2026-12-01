@@ -767,3 +767,6 @@ a.mname { color: var(--text); text-decoration: none; }
 .fb-form .fb-kinds .chip { font-size: 13px; }
 .fb-filter { display: flex; gap: 8px; list-style: none; margin-bottom: 8px; }
 .fb-filter select { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: #0b0d12; color: var(--text); font: inherit; font-size: 14px; }
+
+.car-crews { display: grid; gap: 6px; margin: 4px 0 12px; }
+.car-crews .chips { flex-wrap: wrap; margin: 0; }

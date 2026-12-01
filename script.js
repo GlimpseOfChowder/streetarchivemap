@@ -1746,7 +1746,7 @@
     }).join("") + (active.length ? "" : "<li class='muted small'>No members yet.</li>") + "</ul></details>";
     // crew garage: everyone's cars
     var names = {}; active.forEach(function (m) { names[m.user_id] = m.name; });
-    var cars = (r.cars || []).filter(function (x) { return names[x.owner]; });
+    var cars = (r.cars || []).filter(function (x) { return names[x.owner] && (!Array.isArray(x.crew_ids) || x.crew_ids.indexOf(id) > -1); });
     if (cars.length) {
       h += "<h5>Crew garage <b>" + cars.length + "</b></h5><div class='garage crew-garage'>" + cars.map(function (x) {
         return "<div class='car-card'>" + (x.photo_url ? "<img src='" + esc(x.photo_url) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (x.vehicle === "motorcycle" ? "🏍" : "🚗") + "</div>") +
@@ -2095,7 +2095,21 @@
     prev.innerHTML = car && car.photo_url ? "<img src='" + esc(car.photo_url) + "' alt=''>" : "";
     $("#car-photo-note").textContent = car && car.photo_url ? "Pick a new photo, or adjust the current one." : "One photo — you'll frame it before it uploads.";
     $("#car-adjust").hidden = !(car && car.photo_url);
+    // which crew garages it shows in (null = all of my crews)
+    var mine = myMemberCrews(), sel = car && Array.isArray(car.crew_ids) ? car.crew_ids : null;
+    $("#car-crews").hidden = !mine.length;
+    $("#car-crew-list").innerHTML = mine.map(function (id) {
+      var on = sel === null || sel.indexOf(id) > -1;
+      return "<label class='chip chip-check'><input type='checkbox' name='car_crew' value='" + esc(id) + "'" + (on ? " checked" : "") + "><span>" + esc((crewById[id] || {}).name || id) + "</span></label>";
+    }).join("");
     $("#car-panel").hidden = false;
+  }
+  // all of my crews ticked → null (also shows in crews I join later); otherwise the ticked list
+  function carCrewIds() {
+    var boxes = $$("#car-crew-list input[name=car_crew]");
+    if (!boxes.length) return undefined;
+    var on = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
+    return on.length === boxes.length ? null : on;
   }
   function closeCarForm() { $("#car-panel").hidden = true; carEditing = null; carBlob = null; }
   /* ---------------- photo cropper: pick the part of the photo to show ---------------- */
@@ -2228,6 +2242,7 @@
       return api({ action: "save_car", id: carEditing && carEditing.id, year: f.elements.year.value, make: f.elements.make.value, model: f.elements.model.value,
                    nickname: f.elements.nickname.value, kind: f.elements.kind.value, mods: f.elements.mods.value,
                    vehicle: (f.querySelector("[name=vehicle]:checked") || {}).value || "car",
+                   crew_ids: carCrewIds(),
                    photo_url: r.url || "", old_photo: carEditing ? carEditing.photo_url : "" });
     }).then(function (r) {
       if (!r.ok) throw new Error(r.error);

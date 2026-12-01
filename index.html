@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=20261202l">
+  <link rel="stylesheet" href="styles.css?v=20261202m">
 </head>
 <body>
 
@@ -430,6 +430,11 @@
           </select>
         </label>
         <label>Mods / build notes <span class="muted">(optional)</span><textarea name="mods" rows="3" maxlength="500" placeholder="Coilovers, 15&quot; TE37s, intake, tune…"></textarea></label>
+        <div id="car-crews" class="car-crews" hidden>
+          <span class="muted small">Show in crew garage</span>
+          <div id="car-crew-list" class="chips"></div>
+          <span class="muted small">Highlighted = shown. Tap a crew to keep this ride off its crew page. It stays on your own profile either way.</span>
+        </div>
         <label>Photo <span class="muted">(optional)</span><input id="car-photo" type="file" accept="image/*"></label>
         <div id="car-preview" class="car-preview"></div>
         <button type="button" class="btn sm" id="car-adjust" hidden>✂️ Adjust photo</button>
@@ -489,10 +494,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261202l"></script>
-  <script src="js/backend.js?v=20261202l"></script>
-  <script src="data/crews.js?v=20261202l"></script>
-  <script src="data/events.js?v=20261202l"></script>
+  <script src="js/config.js?v=20261202m"></script>
+  <script src="js/backend.js?v=20261202m"></script>
+  <script src="data/crews.js?v=20261202m"></script>
+  <script src="data/events.js?v=20261202m"></script>
   <div id="tip-panel" class="modal" hidden>
     <div class="modal-card tip-card" role="dialog" aria-modal="true" aria-labelledby="tip-title">
       <button class="modal-x" data-tip-close aria-label="Close">×</button>
@@ -539,7 +544,7 @@
     </div>
   </div>
   <datalist id="ph-areas"></datalist>
-  <script src="data/ph-places.js?v=20261202l"></script>
-  <script src="script.js?v=20261202l"></script>
+  <script src="data/ph-places.js?v=20261202m"></script>
+  <script src="script.js?v=20261202m"></script>
 </body>
 </html>
