@@ -1792,11 +1792,16 @@
     var names = {}; active.forEach(function (m) { names[m.user_id] = m.name; });
     var cars = (r.cars || []).filter(function (x) { return names[x.owner] && (!Array.isArray(x.crew_ids) || x.crew_ids.indexOf(id) > -1); });
     if (cars.length) {
-      h += "<h5>Crew garage <b>" + cars.length + "</b></h5><div class='garage crew-garage'>" + cars.map(function (x) {
-        return "<div class='car-card'>" + (x.photo_url ? "<img src='" + esc(thumb(x.photo_url)) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (x.vehicle === "motorcycle" ? "🏍" : "🚗") + "</div>") +
+      // Only the first few rides load their photos; the rest wait for "Show all" (saves a lot of free-plan data on big crews).
+      var GARAGE_FIRST = 6;
+      h += "<h5>Crew garage <b>" + cars.length + "</b></h5><div class='garage crew-garage'>" + cars.map(function (x, i) {
+        var later = i >= GARAGE_FIRST;
+        return "<div class='car-card'" + (later ? " data-garage-more hidden" : "") + ">" +
+          (x.photo_url ? "<img " + (later ? "data-src" : "src") + "='" + esc(thumb(x.photo_url)) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (x.vehicle === "motorcycle" ? "🏍" : "🚗") + "</div>") +
           "<div class='car-meta'><b>" + esc(nickOf(x) || carName(x)) + "</b>" + (nickOf(x) ? "<small>" + esc(carName(x)) + "</small>" : "") +
           "<a href='#' class='car-owner' data-profile='" + esc(x.owner) + "'>" + esc(names[x.owner]) + "</a></div></div>";
-      }).join("") + "</div>";
+      }).join("") + "</div>" +
+      (cars.length > GARAGE_FIRST ? "<button type='button' class='btn sm garage-all' data-garage-all>Show all " + cars.length + " rides</button>" : "");
     }
     if (!canMembers) {
       var up = r.meets.filter(function (m) { var d = parseDate(m.start); return m.status === "live" && d && d.getTime() > Date.now() - 12 * 36e5; });
@@ -1928,6 +1933,16 @@
   }
   // "Pulling up" list + the crews they rep (one load per meet, reused by "See who")
   var GOINGLIST = {}, goingLoading = {}, CREWSOPEN = {};
+  document.addEventListener("click", function (ev) {   // crew garage: "Show all N rides"
+    var b = ev.target.closest("[data-garage-all]"); if (!b) return;
+    ev.preventDefault();
+    var g = b.previousElementSibling; if (!g) return;
+    g.querySelectorAll("[data-garage-more]").forEach(function (c) {
+      c.hidden = false; c.removeAttribute("data-garage-more");
+      var im = c.querySelector("img[data-src]"); if (im) { im.src = im.getAttribute("data-src"); im.removeAttribute("data-src"); }
+    });
+    b.remove();
+  });
   document.addEventListener("click", function (ev) {   // "+3 more" / "Show less" on the crews rolling in
     var t = ev.target.closest("[data-crews-more]"); if (!t) return;
     ev.preventDefault(); ev.stopPropagation();
