@@ -788,3 +788,4 @@ a.mname { color: var(--text); text-decoration: none; }
 .fblogin-btn svg { width: 18px; height: 18px; fill: #fff; flex: none; }
 .fblogin-btn:hover { background: #166fe0; }
 .fblogin-btn:disabled { opacity: .7; cursor: default; }
+.fblogin-btn[hidden] { display: none; }

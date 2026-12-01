@@ -1318,7 +1318,7 @@
     $("#submit-form").hidden = need;
     if (need) {
       $("#gate-msg").textContent = LOCAL_FILE ? "Sign-in only works on the live site (or localhost) — not when opening the file directly." :
-        "Sign in with Google or Facebook to post. It keeps fake meets out — your email is only seen by the admin, never shown on the map.";
+        "Sign in with Google to post. It keeps fake meets out — your email is only seen by the admin, never shown on the map.";
       renderGisButton($("#gsi-modal-btn"), true);
     }
   }
@@ -1371,6 +1371,14 @@
     });
     // "Continue with Facebook" buttons (account menu + the sign-in gate). Inside the Facebook / Instagram app Google is often blocked, so Facebook goes first there.
     if (/FBAN|FBAV|FB_IAB|Instagram/.test(navigator.userAgent)) document.body.classList.add("in-fb");
+    // Facebook sign-in only works for everyone once the Meta app is Published (Business verification pending, Dec 2026).
+    // Until then the buttons are hidden. To turn them on: set FB_LOGIN_LIVE = true, bump the version, upload.
+    // (Testing before then: add #fbtest to the address once, e.g. https://streetarchivemap.com/#fbtest)
+    var FB_LOGIN_LIVE = false;
+    if (/fbtest/.test(location.hash)) { try { localStorage.setItem("sa-fbtest", "1"); } catch (e) {} }
+    var fbOn = FB_LOGIN_LIVE; try { fbOn = fbOn || localStorage.getItem("sa-fbtest") === "1"; } catch (e) {}
+    if (!fbOn) document.querySelectorAll("[data-fblogin]").forEach(function (b) { b.hidden = true; });
+    
     document.addEventListener("click", function (e) {
       var b = e.target.closest("[data-fblogin]"); if (!b) return;
       e.preventDefault();
