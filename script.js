@@ -301,7 +301,8 @@
     };
     var shape = t.center ? L.circle(t.center, Object.assign({ radius: t.radius }, style))
                          : L.polygon(t.polygon, style);
-    shape.bindPopup(function () { return turfPopup(t); }, { maxWidth: Math.min(300, window.innerWidth - 50), autoPanPaddingTopLeft: [12, 80], autoPanPaddingBottomRight: [12, 90] });
+    var turfPopOpts = { maxWidth: Math.min(300, window.innerWidth - 50), maxHeight: Math.max(260, Math.round(window.innerHeight * 0.62)), autoPanPaddingTopLeft: [12, 80], autoPanPaddingBottomRight: [12, 90] };
+    shape.bindPopup(function () { return turfPopup(t); }, turfPopOpts);
     turfLayer.addLayer(shape);
 
     var pos = t.center || shape.getBounds().getCenter();
@@ -312,13 +313,15 @@
         "<span class='club-badge" + (c.club === "mixed" ? " mixed" : "") + "' title='" + esc(clubOf(c).label) + "'>" + clubOf(c).icon + "</span></div>";
     }).join("");
     var w = 46 + (t.crews.length - 1) * 30;
-    var names = t.crews.map(function (c) { return c.name; }).join(" & ");
+    var all = t.crews.map(function (c) { return c.name; }), names = all.join(" & ");
+    // map label: "A" · "A & B" · "A, B & 2 more" (same style as the pulling-up list); full names stay in the tooltip
+    var label = all.length <= 2 ? names : all[0] + ", " + all[1] + " & " + (all.length - 2) + " more";
     var icon = L.divIcon({
       className: "blip-wrap", iconSize: [w, 46], iconAnchor: [w / 2, 23], popupAnchor: [0, -22],
-      html: "<div class='blip-stack'>" + stack + "</div><div class='blip-name'>" + esc(names) + "</div>"
+      html: "<div class='blip-stack'>" + stack + "</div><div class='blip-name" + (all.length > 1 ? " many" : "") + "'>" + esc(label) + "</div>"
     });
     var m = L.marker(pos, { icon: icon, title: names, riseOnHover: true })
-      .bindPopup(function () { return turfPopup(t); }, { maxWidth: Math.min(300, window.innerWidth - 50), autoPanPaddingTopLeft: [12, 80], autoPanPaddingBottomRight: [12, 90] });
+      .bindPopup(function () { return turfPopup(t); }, turfPopOpts);
     blipLayer.addLayer(m);
     t._shape = shape; t._marker = m;
     // "Show on map" / share links go to a crew's main turf
@@ -326,18 +329,26 @@
   });
 
   function turfPopup(t) {
-    var html = "<div class='pop'>";
-    html += "<h3>" + esc(t.crews.map(function (c) { return c.name; }).join(" & ")) + "</h3>";
-    html += "<div class='sub'>" + esc(t.area || t.crews[0].area || "") + "</div>";
+    var many = t.crews.length > 1, area = t.area || t.crews[0].area || "";
+    var html = "<div class='pop" + (many ? " pop-many" : "") + "'>";
+    // several crews share this spot: short title, then one collapsible row per crew (one open at a time)
+    html += "<h3>" + esc(many ? t.crews.length + " crews" + (area ? " in " + area : " here") : t.crews[0].name) + "</h3>";
+    if (!many) html += "<div class='sub'>" + esc(area) + "</div>";
+    else html += "<div class='sub'>Tap a crew to see more</div>";
     t.crews.forEach(function (c) {
       var link = safeUrl(c.link);
-      html += "<div class='crew-row' style='--c:" + esc(c.color) + "'>" +
+      var head = "<div class='crew-row' style='--c:" + esc(c.color) + "'>" +
         (c.logo ? "<img src='" + esc(thumb(c.logo)) + "' alt=''>" : "") +
-        "<div>" + (link ? "<a href='" + esc(link) + "' target='_blank' rel='noopener'>" + esc(c.name) + " ↗</a>" : "<b>" + esc(c.name) + "</b>") +
+        "<div>" + (link && !many ? "<a href='" + esc(link) + "' target='_blank' rel='noopener'>" + esc(c.name) + " ↗</a>" : "<b>" + esc(c.name) + "</b>") +
         (c.verified ? " <span class='verified' title='Verified crew'>✔</span>" : "") + "<br>" + clubTag(c) +
         (MEMBERS_N[c.id] ? " <span class='muted small'>· " + turfKm(MEMBERS_N[c.id]) + " km turf</span>" : "") +
-        (c.tags && c.tags.length ? "<br>" + c.tags.map(function (x) { return "<span class='tag tag-type'>" + esc(x) + "</span>"; }).join("") : "") +
-        "</div></div>" + crewButtons(c) + adminButtons("crew", c);
+        (!many && c.tags && c.tags.length ? "<br>" + c.tags.map(function (x) { return "<span class='tag tag-type'>" + esc(x) + "</span>"; }).join("") : "") +
+        "</div></div>";
+      if (!many) { html += head + crewButtons(c) + adminButtons("crew", c); return; }
+      html += "<details class='crew-acc' data-crew-acc><summary>" + head + "</summary><div class='crew-acc-body'>" +
+        (link ? "<a class='crew-acc-link' href='" + esc(link) + "' target='_blank' rel='noopener'>Open " + esc(c.name) + "'s page ↗</a>" : "") +
+        (c.tags && c.tags.length ? "<div>" + c.tags.map(function (x) { return "<span class='tag tag-type'>" + esc(x) + "</span>"; }).join("") + "</div>" : "") +
+        crewButtons(c) + adminButtons("crew", c) + reportLink("crew", c, "") + "</div></details>";
     });
     var ids = t.crews.map(function (c) { return c.id; });
     var ups = EVENTS.filter(function (e) { return ids.indexOf(e.host) > -1; }).slice(0, 3);
@@ -349,9 +360,14 @@
       html += "</div>";
     }
     html += "<div class='actions'><button class='btn sm' data-share='crew=" + esc(t.crews[0].id) + "'>Share</button></div>";
-    t.crews.forEach(function (c) { html += reportLink("crew", c, t.crews.length > 1 ? c.name : ""); });
+    if (!many) html += reportLink("crew", t.crews[0], "");
     return html + "</div>";
   }
+  document.addEventListener("toggle", function (e) {   // shared-turf popup: opening one crew closes the others
+    var d = e.target; if (!d || !d.matches || !d.matches("[data-crew-acc]") || !d.open) return;
+    var box = d.closest(".pop"); if (box) box.querySelectorAll("[data-crew-acc][open]").forEach(function (x) { if (x !== d) x.open = false; });
+    var pop = d.closest(".leaflet-popup-content"); if (pop) setTimeout(function () { d.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 30);
+  }, true);
 
   // Car club / motor club filters (car & motor clubs show while either one is on)
   var showClub = { car: true, motor: true };

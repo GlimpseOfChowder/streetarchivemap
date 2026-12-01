@@ -182,6 +182,7 @@ body.panel-closed .legend { left: 12px; }
   opacity: 0; transition: opacity .2s; pointer-events: none;
 }
 .show-labels .blip-name { opacity: 1; }
+.blip-name.many { white-space: normal; width: max-content; max-width: 240px; text-align: center; }
 
 .meet-blip { position: relative; width: 34px; height: 34px; }
 .meet-blip .core {
@@ -798,3 +799,13 @@ a.mname { color: var(--text); text-decoration: none; }
 .iab-hint { display: none; margin: 4px 0 0; max-width: 280px; font-size: 12px; line-height: 1.4; color: var(--muted, #9aa3b2); text-align: center; }
 .in-fb .iab-hint { display: block; }
 .iab-hint .btn { display: block; margin: 6px auto 0; }
+
+/* several crews on one turf: collapsible rows, one open at a time */
+.crew-acc { border: 1px solid var(--line); border-radius: 10px; margin: 6px 0; background: rgba(255,255,255,.02); }
+.crew-acc > summary { list-style: none; cursor: pointer; padding: 6px 28px 6px 8px; position: relative; }
+.crew-acc > summary::-webkit-details-marker { display: none; }
+.crew-acc > summary::after { content: "▾"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted, #9aa3b2); transition: transform .15s; }
+.crew-acc[open] > summary::after { transform: translateY(-50%) rotate(180deg); }
+.crew-acc > summary .crew-row { margin: 0; }
+.crew-acc-body { padding: 0 10px 8px; }
+.crew-acc-link { display: inline-block; margin: 2px 0 6px; font-size: 13px; }
