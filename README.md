@@ -20,7 +20,7 @@ Browsing is open to everyone; posting needs a Google account.
 | `club_logos/` | Crew logos (type just the file name in the crew form). |
 | `supabase/` | Database setup: `schema.sql` + `update-1…7` (all applied), the `ics` calendar function, and `keep-alive.yml`. |
 | `.github/workflows/keep-alive.yml` | (on GitHub only) pings Supabase daily so the free project never pauses; emails you if it's down. |
-| `beta/` | Test copy of the site — try changes at `…/street-archive/beta/` before replacing the main files. |
+| `beta/` | (local only — not uploaded) Claude's test copy of the site, used to try changes before they go live. |
 | `google-apps-script/` | The old Google Sheet backend (retired; kept for reference). |
 | `_backup_v1/` | Older versions of every file (`*.v8-sheet.*` = last Google Sheet version). |
 
@@ -153,6 +153,11 @@ Tiers live in `turf_km()` (database) and `TURF_TIERS` (script.js) — change bot
 - **Crew GC link** instead of an in-app crew chat: a members-only "Join our group chat" link on the crew page.
 - Featured / sponsored shops (first money-making idea).
 - "Rate us on Google Play" link inside the Play app once it's live.
+
+## Domain
+
+Live at https://streetarchivemap.com (Porkbun, auto-renew on; DNS = 4 GitHub A records + www CNAME). Repo keeps a `CNAME` file (GitHub made it — don't delete), `.nojekyll`, and `.well-known/assetlinks.json` (Play app link, 3 keys). Old glimpseofchowder.github.io/street-archive/ links forward to it.
+**If the domain ever lapses:** street-archive → Settings → Pages → Remove custom domain — the github.io address serves the site again within minutes.
 
 ## Running it locally
 
