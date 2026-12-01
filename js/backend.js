@@ -372,6 +372,7 @@
     var row = { year: y >= 1950 && y <= 2030 ? y : null, make: clean(d.make, 40), model: clean(d.model, 60), nickname: clean(d.nickname, 40),
                 kind: ["daily", "project", "track", "show", "other"].indexOf(d.kind) > -1 ? d.kind : "daily", mods: multiline(d.mods, 500), photo_url: d.photo_url || "",
                 vehicle: d.vehicle === "motorcycle" ? "motorcycle" : "car" };
+    if (d.crew_ids !== undefined) row.crew_ids = Array.isArray(d.crew_ids) ? d.crew_ids.map(function (x) { return String(x).slice(0, 80); }).slice(0, 30) : null;
     if (!row.make) return Promise.resolve({ ok: false, error: "Add the make (e.g. Honda)." });
     var q = d.id ? sb.from("cars").update(row).eq("id", d.id) : sb.from("cars").insert(row);
     return q.select("id").then(function (r) {
@@ -510,7 +511,7 @@
     ]).then(function (res) {
       res.forEach(function (r) { if (r.error) throw r.error; });
       var ids = res[0].data.filter(function (m) { return m.status === "active"; }).map(function (m) { return m.user_id; });
-      var carsQ = ids.length ? sb.from("cars").select("id,owner,year,make,model,nickname,kind,photo_url,vehicle").in("owner", ids).order("created_at").limit(60) : Promise.resolve({ data: [] });
+      var carsQ = ids.length ? sb.from("cars").select("id,owner,year,make,model,nickname,kind,photo_url,vehicle,crew_ids").in("owner", ids).order("created_at").limit(60) : Promise.resolve({ data: [] });
       return Promise.resolve(carsQ).then(function (cr) { if (cr.error) throw cr.error; return [res, cr.data || []]; });
     }).then(function (both) {
       var res = both[0], cars = both[1];
