@@ -533,6 +533,26 @@
     return r.select("id").then(expectOne);
   }
 
+  /* ---------- "Keep Street Archive alive" goal bar (update-30) ---------- */
+  // Everyone may read the one row; only admins can change it (the database enforces that).
+  function goalGet() {
+    return sb.from("goal_bar").select("raised_php,goal_php,updated_at").eq("id", 1).maybeSingle().then(function (r) {
+      if (r.error) throw r.error;
+      if (!r.data) return { ok: false, error: "No goal row yet." };
+      return { ok: true, raised: r.data.raised_php, goal: r.data.goal_php, at: r.data.updated_at };
+    });
+  }
+  function goalSet(d) {
+    var raised = Math.round(Number(d.raised)), goal = Math.round(Number(d.goal));
+    if (!isFinite(raised) || raised < 0 || raised > 10000000) return Promise.resolve({ ok: false, error: "Raised must be a number from 0 up." });
+    if (!isFinite(goal) || goal < 1 || goal > 10000000) return Promise.resolve({ ok: false, error: "Goal must be a number from 1 up." });
+    return sb.from("goal_bar").update({ raised_php: raised, goal_php: goal }).eq("id", 1).select("raised_php,goal_php,updated_at").then(function (r) {
+      if (r.error) throw r.error;
+      if (!r.data || !r.data.length) return { ok: false, error: "Not saved - only site admins can change the goal." };
+      return { ok: true, raised: r.data[0].raised_php, goal: r.data[0].goal_php, at: r.data[0].updated_at };
+    });
+  }
+
   /* ---------- crews: membership ---------- */
   // Your crews (any status) + how many join requests wait in crews you run.
   function myCrews() {
@@ -738,6 +758,8 @@
       if (d.action === "save_branch") return saveBranch(d);
       if (d.action === "delete_branch") return deleteBranch(d);
       if (d.action === "feedback_action") return feedbackAction(d);
+      if (d.action === "goal_get") return goalGet();
+      if (d.action === "goal_set") return goalSet(d);
       if (d.action === "admin_list") return adminList();
       if (String(d.action || "").indexOf("admin_") === 0) return adminAction(d);
       return { ok: false, error: "Unknown action." };
@@ -781,6 +803,7 @@
     profile: function (d) { return ready.then(function () { return profile(d); }).catch(function (e) { return { ok: false, error: friendly(e) }; }); },
     going: function (d) { return going(d).catch(function (e) { return { ok: false, error: friendly(e) }; }); },
     memberCounts: memberCounts,
+    goalGet: function () { return ready.then(goalGet).catch(function (e) { return { ok: false, error: friendly(e) }; }); },   // public: one tiny read for the goal bar
     call: call,
     user: user,
     isSignedIn: function () { return !!(session && session.user); },
