@@ -172,6 +172,14 @@
   var GOING = REMOTE.going || {};   // meet id -> how many are pulling up
   var crewById = {};
   CREWS.forEach(function (c) { crewById[c.id] = c; c.color = c.color || "#ffd400"; });
+  // Crew Plus (update-31): cosmetic look while it's paid up — never changes turf size or ranking
+  var PLUS_STYLES = { neon: "Neon glow", carbon: "Carbon fiber", checker: "Checkered flag", twotone: "Two-tone", burnout: "Burnout" };
+  (REMOTE.plus || []).forEach(function (p) {
+    var c = crewById[p.crew_id], until = new Date(p.plus_until);
+    if (c && PLUS_STYLES[p.style] && until && until.getTime() > Date.now())
+      c.plus = { style: p.style, color2: /^#[0-9a-f]{6}$/i.test(p.color2 || "") ? p.color2 : "#7c5cff", until: until };
+  });
+  function plusBadge(c) { return c && c.plus ? " <span class='plus-badge' title='Crew Plus supporter'>★ Plus</span>" : ""; }
 
   var ALL_EVENTS = RAW_EVENTS.map(function (e) {
     var ev = Object.assign({}, e);
@@ -265,6 +273,37 @@
     return "url(#" + id + ")";
   }
 
+  function svgEl(tag, attrs, parent) { var e = document.createElementNS(svgNS, tag); Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); }); if (parent) parent.appendChild(e); return e; }
+  function plusTurf(id, c) {
+    var col = c.color, c2 = c.plus.color2, st = c.plus.style;
+    if (st === "neon") {
+      var g = svgEl("radialGradient", { id: id }, defs);
+      svgEl("stop", { offset: "55%", "stop-color": col, "stop-opacity": "0.04" }, g); svgEl("stop", { offset: "100%", "stop-color": col, "stop-opacity": "0.3" }, g);
+      return { fillColor: "url(#" + id + ")", weight: 3, opacity: 1, className: "turf-plus turf-neon" };
+    }
+    if (st === "carbon") {
+      var p = svgEl("pattern", { id: id, patternUnits: "userSpaceOnUse", width: 12, height: 12 }, defs);
+      svgEl("rect", { width: 12, height: 12, fill: "#16191f", "fill-opacity": "0.72" }, p);
+      svgEl("rect", { width: 6, height: 6, fill: "#2b3039", "fill-opacity": "0.8" }, p); svgEl("rect", { x: 6, y: 6, width: 6, height: 6, fill: "#2b3039", "fill-opacity": "0.8" }, p);
+      svgEl("rect", { width: 6, height: 2, fill: "#3b414c" }, p); svgEl("rect", { x: 6, y: 6, width: 6, height: 2, fill: "#3b414c" }, p);
+      return { fillColor: "url(#" + id + ")", weight: 2.5, opacity: 0.95, className: "turf-plus turf-carbon" };
+    }
+    if (st === "checker") {
+      var q = svgEl("pattern", { id: id, patternUnits: "userSpaceOnUse", width: 20, height: 20, patternTransform: "rotate(20)" }, defs);
+      svgEl("rect", { width: 20, height: 20, fill: col, "fill-opacity": "0.06" }, q);
+      svgEl("rect", { width: 10, height: 10, fill: col, "fill-opacity": "0.28" }, q); svgEl("rect", { x: 10, y: 10, width: 10, height: 10, fill: col, "fill-opacity": "0.28" }, q);
+      return { fillColor: "url(#" + id + ")", weight: 2.5, opacity: 1, dashArray: "10 6", className: "turf-plus turf-checker" };
+    }
+    if (st === "twotone") {
+      var lg = svgEl("linearGradient", { id: id + "-s" }, defs);
+      svgEl("stop", { offset: "0", "stop-color": col }, lg); svgEl("stop", { offset: "1", "stop-color": c2 }, lg);
+      return { fillColor: hatch(id, [col, c2]), color: "url(#" + id + "-s)", weight: 3, opacity: 1, className: "turf-plus turf-twotone" };
+    }
+    var r = svgEl("radialGradient", { id: id }, defs);   // burnout
+    svgEl("stop", { offset: "0", "stop-color": col, "stop-opacity": "0.02" }, r); svgEl("stop", { offset: "100%", "stop-color": col, "stop-opacity": "0.22" }, r);
+    return { fillColor: "url(#" + id + ")", weight: 9, opacity: 0.85, dashArray: "3 5", className: "turf-plus turf-burnout" };
+  }
+
   // Every turf location: each crew's main turf + any extra locations it added (same name & logo).
   // Turfs that share (roughly) the same centre are drawn as one (striped in both crews' colours).
   var EXTRA_TURFS = (REMOTE.turfs || []).filter(function (x) { return crewById[x.crew_id] && num(x.lat) !== null && num(x.lng) !== null; });
@@ -305,15 +344,20 @@
       weight: 2, opacity: 0.8,
       fillColor: hatch("turf-" + i, colors), fillOpacity: 1
     };
+    // Crew Plus look on a crew's own turf (shared spots keep the normal mixed stripes so nobody takes them over)
+    var solo = t.crews.length === 1 ? t.crews[0] : null;
+    if (solo && solo.plus) Object.assign(style, plusTurf("turf-" + i, solo));
     var shape = t.center ? L.circle(t.center, Object.assign({ radius: t.radius }, style))
                          : L.polygon(t.polygon, style);
     var turfPopOpts = { maxWidth: Math.min(300, window.innerWidth - 50), maxHeight: Math.max(260, Math.round(window.innerHeight * 0.62)), autoPanPaddingTopLeft: [12, 80], autoPanPaddingBottomRight: [12, 90] };
     shape.bindPopup(function () { return turfPopup(t); }, turfPopOpts);
     turfLayer.addLayer(shape);
+    if (solo && solo.plus && shape._path) shape._path.style.setProperty("--c", solo.color);
 
     var pos = t.center || shape.getBounds().getCenter();
     var stack = t.crews.map(function (c) {
-      return "<div class='blip-slot'><div class='blip' style='--c:" + esc(c.color) + "'>" +
+      var pl = c.plus ? " plus plus-" + c.plus.style : "";
+      return "<div class='blip-slot" + pl + "' style='--c:" + esc(c.color) + (c.plus ? ";--c2:" + esc(c.plus.color2) : "") + "'>" + (c.plus ? "<span class='plus-ring'></span>" : "") + "<div class='blip' style='--c:" + esc(c.color) + "'>" +
         (c.logo ? "<img src='" + esc(thumb(c.logo)) + "' alt='' onerror=\"this.replaceWith(Object.assign(document.createElement('div'),{className:'initials',textContent:'" + esc(initials(c.name)) + "'}))\">"
                 : "<div class='initials'>" + esc(initials(c.name)) + "</div>") + "</div>" +
         "<span class='club-badge" + (c.club === "mixed" ? " mixed" : "") + "' title='" + esc(clubOf(c).label) + "'>" + clubOf(c).icon + "</span></div>";
@@ -324,7 +368,7 @@
     var label = all.length <= 2 ? names : all[0] + ", " + all[1] + " & " + (all.length - 2) + " more";
     var icon = L.divIcon({
       className: "blip-wrap", iconSize: [w, 46], iconAnchor: [w / 2, 23], popupAnchor: [0, -22],
-      html: "<div class='blip-stack'>" + stack + "</div><div class='blip-name" + (all.length > 1 ? " many" : "") + "'>" + esc(label) + "</div>"
+      html: "<div class='blip-stack'>" + stack + "</div><div class='blip-name" + (all.length > 1 ? " many" : "") + (solo && solo.plus ? " plus-name-" + solo.plus.style : "") + "' style='--c:" + esc(colors[0]) + "'>" + esc(label) + "</div>"
     });
     var m = L.marker(pos, { icon: icon, title: names, riseOnHover: true })
       .bindPopup(function () { return turfPopup(t); }, turfPopOpts);
@@ -346,7 +390,7 @@
       var head = "<div class='crew-row' style='--c:" + esc(c.color) + "'>" +
         (c.logo ? "<img src='" + esc(thumb(c.logo)) + "' alt=''>" : "") +
         "<div>" + (link && !many ? "<a href='" + esc(link) + "' target='_blank' rel='noopener'>" + esc(c.name) + " ↗</a>" : "<b>" + esc(c.name) + "</b>") +
-        (c.verified ? " <span class='verified' title='Verified crew'>✔</span>" : "") + "<br>" + clubTag(c) +
+        (c.verified ? " <span class='verified' title='Verified crew'>✔</span>" : "") + plusBadge(c) + "<br>" + clubTag(c) +
         (MEMBERS_N[c.id] ? " <span class='muted small'>· " + turfKm(MEMBERS_N[c.id]) + " km turf</span>" : "") +
         (!many && c.tags && c.tags.length ? "<br>" + c.tags.map(function (x) { return "<span class='tag tag-type'>" + esc(x) + "</span>"; }).join("") : "") +
         "</div></div>";
@@ -1397,7 +1441,8 @@
     // Until then the buttons are hidden. To turn them on: set FB_LOGIN_LIVE = true, bump the version, upload.
     // (Testing before then: add #fbtest to the address once, e.g. https://streetarchivemap.com/#fbtest)
     var FB_LOGIN_LIVE = false;
-    if (/fbtest/.test(location.hash)) { try { localStorage.setItem("sa-fbtest", "1"); } catch (e) {} }
+    if (/fbtestoff/.test(location.hash)) { try { localStorage.removeItem("sa-fbtest"); } catch (e) {} }   // #fbtestoff hides it again
+    else if (/fbtest/.test(location.hash)) { try { localStorage.setItem("sa-fbtest", "1"); } catch (e) {} }
     var fbOn = FB_LOGIN_LIVE; try { fbOn = fbOn || localStorage.getItem("sa-fbtest") === "1"; } catch (e) {}
     if (!fbOn) document.querySelectorAll("[data-fblogin]").forEach(function (b) { b.hidden = true; });
     
@@ -1503,7 +1548,7 @@
       else setTimeout(function () { location.reload(); }, 1200);
     }).catch(function (e) { btn.disabled = false; toast("Couldn't do that", e.message); });
   }
-  var joinReqs = [], feedbackItems = [], fbFilter = { kind: "all", area: "all" };
+  var joinReqs = [], feedbackItems = [], plusItems = [], fbFilter = { kind: "all", area: "all" };
   document.addEventListener("change", function (e) {
     var s = e.target.closest("[data-fb-filter]"); if (!s) return;
     fbFilter[s.dataset.fbFilter] = s.value; renderAdmin();
@@ -1511,12 +1556,13 @@
   function loadAdmin() {
     var list = $("#admin-list");
     if (!adminItems.length) list.innerHTML = "<li class='muted'>Loading…</li>";
-    Promise.all([api({ action: "admin_list" }), api({ action: "join_requests" }), api({ action: "feedback_list" })]).then(function (rr) {
+    Promise.all([api({ action: "admin_list" }), api({ action: "join_requests" }), api({ action: "feedback_list" }), api({ action: "plus_admin" }).catch(function () { return null; })]).then(function (rr) {
       var r = rr[0];
       if (!r.ok) throw new Error(r.error);
       adminItems = r.items || [];
       joinReqs = (rr[1] && rr[1].ok && rr[1].items) || [];
       feedbackItems = (rr[2] && rr[2].ok && rr[2].items) || [];
+      plusItems = (rr[3] && rr[3].ok && rr[3].items) || [];
       renderAdmin(); loadAdminCounts();
     }).catch(function (e) { list.innerHTML = "<li class='muted'>Couldn't load: " + esc(e.message || "") + "</li>"; });
   }
@@ -1525,11 +1571,26 @@
     adminItems.forEach(function (i) { counts[i.status]++; });
     counts.requests = joinReqs.length;
     counts.feedback = feedbackItems.filter(function (f) { return f.status === "new"; }).length;
+    counts.payments = plusItems.filter(function (o) { return o.status === "pending"; }).length;
     $$("#admin-tabs .chip").forEach(function (c) {
       c.classList.toggle("active", c.dataset.t === adminTab);
       c.querySelector("b").textContent = counts[c.dataset.t] || 0;
     });
-    $("#admin-kinds").hidden = adminTab === "requests" || adminTab === "feedback";
+    $("#admin-kinds").hidden = adminTab === "requests" || adminTab === "feedback" || adminTab === "payments";
+    if (adminTab === "payments") {   // Crew Plus orders: match the GCash message code, then Confirm
+      var pend = plusItems.filter(function (o) { return o.status === "pending"; }), done = plusItems.filter(function (o) { return o.status !== "pending"; }).slice(0, 20);
+      var row = function (o) {
+        return "<li class='admin-item'><div class='ai-main'><span class='tag tag-type'>Crew Plus</span><b>" + esc(o.code) + "</b> · " + esc(o.crew) +
+          "<div class='muted'>₱" + esc(o.amount) + " · " + esc(o.days) + " days · " + esc(PLUS_STYLES[o.style] || o.style) + (o.gcash_name ? " · GCash name: <b>" + esc(o.gcash_name) + "</b>" : "") + "</div>" +
+          "<div class='muted small'>by " + esc(o.by || "—") + " · " + esc(o.at) + (o.status !== "pending" ? " · <b>" + esc(o.status) + "</b>" : "") + "</div></div>" +
+          (o.status === "pending" ? "<div class='ai-btns'><button class='btn sm btn-accent' data-plus-decide='" + esc(o.id) + "' data-ok='1' data-code='" + esc(o.code) + "'>Confirm paid</button>" +
+            "<button class='btn sm' data-plus-decide='" + esc(o.id) + "' data-ok='0' data-code='" + esc(o.code) + "'>Cancel</button></div>" : "") + "</li>";
+      };
+      $("#admin-list").innerHTML = "<li class='muted small'>When a GCash payment comes in, find its code here (it's in the GCash message) and tap Confirm paid. The crew gets 30 more days.</li>" +
+        (pend.length ? pend.map(row).join("") : "<li class='muted'>No payments waiting.</li>") +
+        (done.length ? "<li class='muted small'><b>Recent</b></li>" + done.map(row).join("") : "");
+      return;
+    }
     if (adminTab === "feedback") {
       var FB_KIND = { bug: "🐞 Broken", hard: "😕 Hard to use", idea: "💡 Idea", wrong: "📍 Wrong info", other: "💬 Other" };
       var FB_AREA = { map: "Map", meets: "Meets", crews: "Crews", shops: "Shops", posting: "Posting / forms", profile: "Sign-in & profile", notifications: "Notifications", install: "Installing" };
@@ -1766,6 +1827,93 @@
 
   // ---- Manage crew panel ----
   var panelCrew = null, crewDirty = false;
+  /* ---------- Crew Plus box (crew owner/admins) ---------- */
+  var PLUS_PRICE = 149, plusPick = { style: "neon", color2: "#7c5cff" };
+  function plusSwatches(cur, c) {
+    return "<div class='plus-styles'>" + Object.keys(PLUS_STYLES).map(function (k) {
+      return "<button type='button' class='plus-sw plus-sw-" + k + (k === cur ? " on" : "") + "' data-plus-pick='" + k + "' style='--c:" + esc(c.color) + ";--c2:" + esc(plusPick.color2) + "'><i></i><span>" + esc(PLUS_STYLES[k]) + "</span></button>";
+    }).join("") + "</div>" +
+      "<label class='plus-c2'" + (cur === "twotone" ? "" : " hidden") + ">Second colour <input type='color' data-plus-c2 value='" + esc(plusPick.color2) + "'></label>";
+  }
+  function renderPlusBox(id) {
+    var box = $("#plus-box"), c = crewById[id]; if (!box || !c) return;
+    var canBuy = TIP_SHOWN && !!CFG.gcashQr;   // not inside the Play app (Google's rules); needs the GCash QR
+    var head = "<h5>★ Crew Plus</h5>";
+    if (c.plus) { plusPick.style = c.plus.style; plusPick.color2 = c.plus.color2; }
+    api({ action: "plus_orders", crew_id: id }).then(function (r) {
+      var orders = r && r.ok ? r.items : [], pend = orders.filter(function (o) { return o.status === "pending"; });
+      var h = head;
+      if (c.plus) {
+        h += "<p class='small'>Active until <b>" + esc(fmtFull.format(c.plus.until)) + "</b>. Pick your look (changes show after a refresh):</p>" + plusSwatches(c.plus.style, c) +
+          "<div class='crew-actions'><button class='btn sm btn-accent' data-plus-save='" + esc(id) + "'>Save look</button>" +
+          (canBuy ? "<button class='btn sm' data-plus-buy='" + esc(id) + "'>Add 30 days · ₱" + PLUS_PRICE + "</button>" : "") + "</div>";
+      } else {
+        h += "<p class='small'>Give your crew a special look on the map: glowing pin, styled turf and a ★ Plus badge. Same turf size as everyone, just a cooler look. <b>₱" + PLUS_PRICE + " / 30 days.</b></p>" +
+          plusSwatches(plusPick.style, c);
+        h += canBuy ? "<label class='plus-gname'>Your GCash name (so we can match the payment)<input data-plus-gname maxlength='60' placeholder='e.g. Juan D.'></label>" +
+          "<div class='crew-actions'><button class='btn sm btn-accent' data-plus-buy='" + esc(id) + "'>Get Crew Plus · ₱" + PLUS_PRICE + "</button></div>"
+          : "<p class='muted small'>Get Crew Plus on the website: streetarchivemap.com</p>";
+      }
+      if (pend.length) h += pend.map(plusOrderCard).join("");
+      box.innerHTML = h;
+    }).catch(function () { box.innerHTML = head + "<p class='muted small'>Couldn't load Crew Plus right now.</p>"; });
+  }
+  function plusOrderCard(o) {
+    return "<div class='plus-order'><div><b>Waiting for payment</b> · order <b class='plus-code'>" + esc(o.code) + "</b></div>" +
+      "<ol class='small'><li>Scan the QR with GCash (or any bank app via InstaPay).</li><li>Send <b>₱" + esc(o.amount_php) + "</b>.</li>" +
+      "<li>Put <b>" + esc(o.code) + "</b> in the message.</li></ol>" +
+      (CFG.gcashQr && TIP_SHOWN ? "<img class='plus-qr' src='" + esc(CFG.gcashQr) + "' alt='GCash QR for Street Archive'>" +
+        "<a class='btn sm' href='" + esc(CFG.gcashQr) + "' download='street-archive-gcash-qr.png'>⬇ Save QR</a>" : "") +
+      "<p class='muted small'>We'll turn on Crew Plus once we see your payment (usually within a day). " + esc(PLUS_STYLES[o.style] || "") + " look.</p></div>";
+  }
+  document.addEventListener("click", function (e) {
+    var pick = e.target.closest("[data-plus-pick]");
+    if (pick) {
+      e.preventDefault(); plusPick.style = pick.dataset.plusPick;
+      $$("[data-plus-pick]").forEach(function (b) { b.classList.toggle("on", b === pick); });
+      var c2 = $(".plus-c2"); if (c2) c2.hidden = plusPick.style !== "twotone";
+      return;
+    }
+    var save = e.target.closest("[data-plus-save]");
+    if (save) {
+      e.preventDefault(); save.disabled = true;
+      api({ action: "plus_style", crew_id: save.dataset.plusSave, style: plusPick.style, color2: plusPick.color2 }).then(function (r) {
+        save.disabled = false;
+        if (!r.ok) { toast("Couldn't save", r.error || ""); return; }
+        toast("Look saved ★", "Refreshing the map…"); setTimeout(function () { location.reload(); }, 900);
+      }).catch(function (er) { save.disabled = false; toast("Couldn't save", (er && er.message) || ""); });
+      return;
+    }
+    var buy = e.target.closest("[data-plus-buy]");
+    if (buy) {
+      e.preventDefault(); buy.disabled = true;
+      var gn = $("[data-plus-gname]");
+      api({ action: "plus_order", crew_id: buy.dataset.plusBuy, style: plusPick.style, color2: plusPick.color2, gcash_name: gn ? gn.value : "" }).then(function (r) {
+        buy.disabled = false;
+        if (!r.ok) { toast("Couldn't create the order", r.error || ""); return; }
+        toast("Order " + r.order.code + " created", "Send ₱" + r.order.amount_php + " by GCash with the code in the message.", 9000);
+        renderPlusBox(buy.dataset.plusBuy);
+      }).catch(function (er) { buy.disabled = false; toast("Couldn't create the order", (er && er.message) || ""); });
+    }
+  });
+  document.addEventListener("click", function (e) {   // Admin -> Payments: Confirm paid / Cancel
+    var b = e.target.closest("[data-plus-decide]"); if (!b) return;
+    e.preventDefault();
+    var ok = b.dataset.ok === "1";
+    if (!b.classList.contains("confirm")) { b.classList.add("confirm"); b.textContent = ok ? "Tap again: " + b.dataset.code + " paid" : "Tap again to cancel"; setTimeout(function () { if (b.isConnected) { b.classList.remove("confirm"); b.textContent = ok ? "Confirm paid" : "Cancel"; } }, 4000); return; }
+    b.disabled = true;
+    api({ action: "plus_decide", id: b.dataset.plusDecide, confirm: ok }).then(function (r) {
+      if (!r.ok) { b.disabled = false; toast("Couldn't save", r.error || ""); return; }
+      toast(ok ? "Crew Plus on ★" : "Order cancelled", ok && r.until ? "Active until " + fmtFull.format(new Date(r.until)) : "");
+      adminDirty = true; loadAdmin();
+    }).catch(function (er) { b.disabled = false; toast("Couldn't save", (er && er.message) || ""); });
+  });
+  document.addEventListener("input", function (e) {
+    if (!e.target.matches || !e.target.matches("[data-plus-c2]")) return;
+    plusPick.color2 = e.target.value;
+    $$("[data-plus-pick]").forEach(function (b) { b.style.setProperty("--c2", plusPick.color2); });
+  });
+
   function openCrewPanel(id) {
     panelCrew = id; crewDirty = false;
     $("#acct-menu").hidden = true; map.closePopup();
@@ -1804,7 +1952,7 @@
     var extras = EXTRA_TURFS.filter(function (x) { return x.crew_id === id; });
     h += "<div class='crew-head' style='--c:" + esc(c.color || "#ffd400") + "'>" + (c.logo ? "<img src='" + esc(thumb(c.logo)) + "' alt=''>" : "") +
       "<div><div class='muted small'>" + clubOf(c).icon + " " + esc(clubOf(c).label) + " · " + esc([c.area].concat(extras.map(function (x) { return x.area; })).filter(Boolean).join(" · ")) +
-      (c.verified ? " · <span class='verified'>✔</span> Verified crew" : "") + "</div>" +
+      (c.verified ? " · <span class='verified'>✔</span> Verified crew" : "") + (c.plus ? " ·" + plusBadge(c) : "") + "</div>" +
       socialRow(c.links && c.links.length ? c.links : [link], c.name) + "</div>" +
       (c.turf ? "<button class='btn sm' data-goto-crew='" + esc(id) + "'>Show on map</button>" : "") + "</div>";
     if (!canMembers && AUTH_ON) {
@@ -1830,6 +1978,7 @@
     h += "<div class='crew-actions'>" +
       (canMembers ? "<button class='btn sm btn-accent' data-crew-newmeet='" + esc(id) + "'>+ Crew meet</button>" : "") +
       (canMembers ? "<button class='btn sm' data-edit='" + esc(id) + "' data-kind='crew'>Edit crew details</button>" : "") + "</div>";
+    if (canMembers && crewById[id]) h += "<div class='plus-box' id='plus-box' data-plus-crew='" + esc(id) + "'><p class='muted small'>Loading Crew Plus…</p></div>";
     if (canMembers) {
       h += "<h5>Join requests <b>" + pending.length + "</b></h5>";
       h += pending.length ? "<ul class='member-list'>" + pending.map(function (m) {
@@ -1891,6 +2040,7 @@
     }
 
     $("#crew-panel-body").innerHTML = h;
+    if ($("#plus-box")) renderPlusBox(id);
   }
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-mact]"), cm = e.target.closest("[data-cmeet]"), nm = e.target.closest("[data-crew-newmeet]");
@@ -3594,7 +3744,9 @@
   // "Keep Street Archive alive" goal bar. Off until GOAL_BAR_LIVE = true (or #goaltest on this device). Never shown in the Play app
   // (it follows the tip link's rule). One tiny read of the goal row, remembered for 10 minutes; nothing is requested while it's off.
   (function () {
-    if (/goaltest/.test(location.hash)) { try { localStorage.setItem("sa-goaltest", "1"); } catch (e) {} }
+    // #goaltest turns the preview on for this device, #goaltestoff turns it off again
+    if (/goaltestoff/.test(location.hash)) { try { localStorage.removeItem("sa-goaltest"); } catch (e) {} }
+    else if (/goaltest/.test(location.hash)) { try { localStorage.setItem("sa-goaltest", "1"); } catch (e) {} }
     var preview = false; try { preview = localStorage.getItem("sa-goaltest") === "1"; } catch (e) {}
     if (!(GOAL_BAR_LIVE || preview) || !TIP_SHOWN || !BE) return;
     var TTL = 10 * 60 * 1000, HIDE_MS = 7 * 24 * 3600 * 1000;
@@ -3632,8 +3784,9 @@
 
   // Deep links: #meet=id or #crew=id
   function fromHash() {
-    if (location.hash === "#admin" || /^#manage=/.test(location.hash)) {   // from a phone notification
-      var mid = location.hash === "#admin" ? "" : decodeURIComponent(location.hash.slice(8));
+    if (location.hash === "#admin" || location.hash === "#admin=payments" || /^#manage=/.test(location.hash)) {   // from a phone notification
+      if (location.hash === "#admin=payments") adminTab = "payments";
+      var mid = /^#admin/.test(location.hash) ? "" : decodeURIComponent(location.hash.slice(8));
       var tries = 0;
       (function go() {
         if (mid ? (runsCrew(mid) || ROLE.admin) : ROLE.admin) { if (mid) openCrewPanel(mid); else openAdmin(); return; }

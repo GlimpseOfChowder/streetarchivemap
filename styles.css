@@ -846,3 +846,55 @@ a.mname { color: var(--text); text-decoration: none; }
   .goal-fab.min .goal-mob, .goal-fab.min .goal-x { display: none; }
   .goal-fab.min .goal-mini { display: grid; place-items: center; }
 }
+
+/* ===== Crew Plus (update-31): cosmetic looks — pin ring, turf, label. Never changes turf size. ===== */
+.plus-badge { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 99px; font-size: 11px; font-weight: 800; line-height: 17px; color: #111; background: linear-gradient(90deg, #ffd400, #ffb000); vertical-align: middle; }
+.blip-slot.plus { position: relative; }
+.plus-ring { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; z-index: 0; }
+.blip-slot.plus .blip { z-index: 1; }
+/* neon glow: pulsing halo */
+.plus-neon .blip { box-shadow: 0 0 0 2px #000, 0 0 20px 5px var(--c); }
+.plus-neon .plus-ring { border: 2px solid var(--c); box-shadow: 0 0 14px var(--c); animation: plusPulse 2.2s ease-out infinite; }
+@keyframes plusPulse { 0% { width: 46px; height: 46px; opacity: .8; } 100% { width: 92px; height: 92px; opacity: 0; } }
+/* carbon: chrome ring */
+.plus-carbon .blip { border-color: #d5dbe4; box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #fff, 0 0 12px var(--c); }
+.plus-carbon .plus-ring { width: 58px; height: 58px; border: 2px solid var(--c); opacity: .75; }
+/* checkered: spinning dashed ring */
+.plus-checker .blip { border-color: #000; }
+.plus-checker .plus-ring { width: 62px; height: 62px; border: 3px dashed var(--c); filter: drop-shadow(0 0 5px var(--c)); animation: plusSpin 9s linear infinite; }
+@keyframes plusSpin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+/* two-tone: gradient ring in both colours */
+.plus-twotone .blip { border-color: transparent; box-shadow: 0 0 0 2px #000, 0 0 16px var(--c2); }
+.plus-twotone .plus-ring { width: 56px; height: 56px; background: conic-gradient(var(--c), var(--c2), var(--c)); animation: plusSpin 6s linear infinite; }
+/* burnout: smoky ring */
+.plus-burnout .blip { box-shadow: 0 0 0 2px #000, 0 0 18px 4px var(--c); }
+.plus-burnout .plus-ring { width: 62px; height: 62px; border: 5px dotted var(--c); opacity: .85; filter: blur(.4px) drop-shadow(0 0 6px #000); animation: plusSpin 4s linear infinite; }
+/* labels */
+.blip-name.plus-name-burnout { color: #fff3c4; text-shadow: 0 0 6px var(--c), 0 0 12px var(--c), 0 2px 4px #000; }
+.blip-name.plus-name-carbon { color: #e8edf3; text-shadow: 0 1px 0 #9aa3b2, 0 0 3px #000, 0 2px 6px #000; }
+.blip-name.plus-name-neon { text-shadow: 0 0 6px var(--c), 0 0 3px #000, 0 2px 6px #000; }
+/* turf lines */
+.turf-neon { filter: drop-shadow(0 0 6px var(--c)); animation: plusGlow 2.6s ease-in-out infinite; }
+@keyframes plusGlow { 50% { stroke-opacity: .55; } }
+.turf-burnout { filter: drop-shadow(0 0 3px #000); }
+@media (prefers-reduced-motion: reduce) { .plus-ring, .turf-neon { animation: none !important; } }
+
+/* crew panel: Crew Plus box */
+.plus-box { margin: 12px 0; padding: 10px 12px; border: 1px solid rgba(255,212,0,.45); border-radius: 12px; background: rgba(255,212,0,.04); }
+.plus-box h5 { margin: 0 0 6px; color: var(--acc); }
+.plus-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; margin: 8px 0; }
+.plus-sw { display: grid; justify-items: center; gap: 5px; padding: 8px 4px; border: 1px solid var(--line); border-radius: 10px; background: #0f1218; color: var(--text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.plus-sw.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc); }
+.plus-sw i { width: 30px; height: 30px; border-radius: 50%; background: #111; border: 3px solid var(--c); }
+.plus-sw-neon i { box-shadow: 0 0 10px 3px var(--c); }
+.plus-sw-carbon i { border-color: #d5dbe4; background: repeating-conic-gradient(#2b3039 0 25%, #16191f 0 50%) 0 0 / 8px 8px; box-shadow: 0 0 0 2px var(--c); }
+.plus-sw-checker i { border-style: dashed; background: repeating-conic-gradient(var(--c) 0 25%, #111 0 50%) 0 0 / 10px 10px; }
+.plus-sw-twotone i { border-color: transparent; background: linear-gradient(#111, #111) padding-box, conic-gradient(var(--c), var(--c2), var(--c)) border-box; }
+.plus-sw-burnout i { border-style: dotted; box-shadow: 0 0 10px 2px var(--c); }
+.plus-c2, .plus-gname { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 12px; font-weight: 700; color: var(--muted); }
+.plus-gname { display: grid; }
+.plus-gname input { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #0b0d12; color: var(--text); font: inherit; }
+.plus-order { margin-top: 10px; padding: 10px; border: 1px dashed var(--acc); border-radius: 10px; }
+.plus-order ol { margin: 6px 0; padding-left: 18px; }
+.plus-code { color: var(--acc); letter-spacing: 1px; }
+.plus-qr { display: block; width: 180px; max-width: 70%; margin: 6px 0; border-radius: 8px; background: #fff; }
