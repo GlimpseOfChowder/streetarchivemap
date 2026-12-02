@@ -814,3 +814,35 @@ a.mname { color: var(--text); text-decoration: none; }
 .ai-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 2px; }
 .ai-links .btn { text-decoration: none; }
 .ai-logo { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line); }
+
+/* ===== "Keep Street Archive alive" goal bar (shown only when GOAL_BAR_LIVE = true in script.js, or after #goaltest) ===== */
+.goal-bar { display: block; height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; }
+.goal-bar i { display: block; height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, #ffb800, var(--acc)); transition: width .6s ease; }
+/* desktop: small card at the bottom of the side panel, under "Support the developer" */
+.goal-card { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 7px 10px; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.03); font-size: 12px; line-height: 1.3; color: var(--muted); }
+.goal-card .goal-txt, .goal-card .goal-bar { grid-column: 1; }
+.goal-card .goal-txt b { color: var(--text); }
+.goal-card .goal-title { color: var(--text); }
+.goal-card .goal-btn { grid-column: 2; grid-row: 1 / span 2; font-weight: 800; }
+/* phones: slim card sits just above the legend (it lives inside .legend, so it hides with it when the sheet is full or the screen is short) */
+.goal-fab { display: none; }
+.goal-admin { margin: 0 0 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.goal-admin summary { cursor: pointer; font-weight: 700; font-size: 14px; }
+.goal-admin-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 10px; }
+.goal-admin label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.goal-admin input { width: 120px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #0b0d12; color: var(--text); font: inherit; font-size: 15px; }
+@media (max-width: 720px) {
+  .goal-fab { display: block; position: absolute; left: 0; bottom: calc(100% + 8px); width: max-content; max-width: calc(100vw - 80px); }
+  .goal-mob { display: block; width: 100%; text-align: left; padding: 9px 38px 10px 12px; border: 1.5px solid var(--acc); border-radius: 14px; background: rgba(16,19,26,.95);
+    box-shadow: 0 0 14px rgba(255,212,0,.3), 0 4px 14px rgba(0,0,0,.45); color: var(--text); font: inherit; cursor: pointer; }
+  .goal-mob .gm-title { display: block; font-size: 14px; font-weight: 700; line-height: 1.25; }
+  .goal-mob .gm-chev { color: var(--acc); font-style: normal; font-weight: 800; margin-left: 2px; }
+  .goal-mob .gm-sub { display: block; margin: 3px 0 7px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .goal-mob .gm-sub b { color: var(--text); font-size: 15px; }
+  .goal-mob .gm-sub u { color: var(--acc); text-decoration-color: var(--acc); text-underline-offset: 2px; }
+  .goal-x { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border: 0; background: none; color: var(--muted); font-size: 15px; cursor: pointer; }
+  .goal-mini { display: none; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1.5px solid var(--acc); background: rgba(16,19,26,.95); box-shadow: 0 0 12px rgba(255,212,0,.3); font-size: 18px; line-height: 1; cursor: pointer; }
+  .goal-fab.min { width: auto; max-width: none; }
+  .goal-fab.min .goal-mob, .goal-fab.min .goal-x { display: none; }
+  .goal-fab.min .goal-mini { display: grid; place-items: center; }
+}

@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=20261202v">
+  <link rel="stylesheet" href="styles.css?v=20261202w">
 </head>
 <body>
 
@@ -124,6 +124,11 @@
     <footer class="panel-foot">
       <div class="site-soc" data-site-soc hidden></div>
       <span>Turf data is community-submitted. · <a href="#" data-feedback style="color:inherit">Feedback</a> · <a href="privacy.html" style="color:inherit">Privacy</a><span data-tip-wrap hidden> · <a href="#" data-tip style="color:inherit">☕ Support the developer</a></span></span>
+      <div class="goal-card" data-goal hidden>
+        <div class="goal-txt"><span class="goal-title">☕ Keep Street Archive alive</span> · <b data-goal-raised>₱0</b> / <span data-goal-goal>₱1,500</span> this month</div>
+        <span class="goal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i data-goal-fill></i></span>
+        <button type="button" class="btn sm btn-accent goal-btn" data-tip>Support</button>
+      </div>
     </footer>
   </aside>
 
@@ -156,6 +161,15 @@
     <span><i class="lg-emoji">🏍</i>Motor club</span>
     <span><i class="lg lg-meet"></i>Meet</span>
     <span><i class="lg lg-place"></i>Shop</span>
+    <div class="goal-fab" data-goal-fab hidden>
+      <button type="button" class="goal-mob" data-tip data-goal-card>
+        <span class="gm-title">☕ Keep Street Archive alive <i class="gm-chev">›</i></span>
+        <span class="gm-sub"><b data-goal-raised>₱0</b> / <span data-goal-goal>₱1,500</span> · <u>Tap to support</u></span>
+        <span class="goal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i data-goal-fill></i></span>
+      </button>
+      <button type="button" class="goal-x" data-goal-x aria-label="Hide for a week">✕</button>
+      <button type="button" class="goal-mini" data-tip aria-label="Support Street Archive">☕</button>
+    </div>
   </div>
 
   <!-- ===== Toasts ===== -->
@@ -464,6 +478,15 @@
     <div class="modal-card admin-card" role="dialog" aria-modal="true" aria-labelledby="admin-title">
       <button class="modal-x" data-admin-close aria-label="Close">×</button>
       <h2 id="admin-title">Admin</h2>
+      <details id="goal-admin" class="goal-admin">
+        <summary>☕ Goal bar · <span id="goal-sum">loading…</span></summary>
+        <div class="goal-admin-row">
+          <label>Raised this month (₱)<input id="goal-raised" type="number" inputmode="numeric" min="0" step="1"></label>
+          <label>Monthly goal (₱)<input id="goal-goal" type="number" inputmode="numeric" min="1" step="1"></label>
+          <button id="goal-save" type="button" class="btn sm btn-accent" disabled>Save</button>
+        </div>
+        <p id="goal-msg" class="muted small"></p>
+      </details>
       <div class="chips" id="admin-tabs">
         <button class="chip active" data-t="pending">Pending <b>0</b></button>
         <button class="chip" data-t="flagged">Reported <b>0</b></button>
@@ -502,10 +525,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261202v"></script>
-  <script src="js/backend.js?v=20261202v"></script>
-  <script src="data/crews.js?v=20261202v"></script>
-  <script src="data/events.js?v=20261202v"></script>
+  <script src="js/config.js?v=20261202w"></script>
+  <script src="js/backend.js?v=20261202w"></script>
+  <script src="data/crews.js?v=20261202w"></script>
+  <script src="data/events.js?v=20261202w"></script>
   <div id="tip-panel" class="modal" hidden>
     <div class="modal-card tip-card" role="dialog" aria-modal="true" aria-labelledby="tip-title">
       <button class="modal-x" data-tip-close aria-label="Close">×</button>
@@ -552,7 +575,7 @@
     </div>
   </div>
   <datalist id="ph-areas"></datalist>
-  <script src="data/ph-places.js?v=20261202v"></script>
-  <script src="script.js?v=20261202v"></script>
+  <script src="data/ph-places.js?v=20261202w"></script>
+  <script src="script.js?v=20261202w"></script>
 </body>
 </html>

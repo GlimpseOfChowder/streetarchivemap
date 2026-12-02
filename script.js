@@ -51,6 +51,12 @@
     if (/^android-app:\/\/com\.streetarchivemap\.app/i.test(document.referrer || "")) sessionStorage.setItem("sa:play", "1");
     IN_PLAY_APP = sessionStorage.getItem("sa:play") === "1";
   } catch (e) {}
+  // "Keep Street Archive alive" goal bar. Hidden for everyone until this is true (planned for January).
+  // To preview it before then, open the site with #goaltest once, e.g. https://streetarchivemap.com/#goaltest (remembered in localStorage "sa-goaltest").
+  var GOAL_BAR_LIVE = false;
+  var TIP_SHOWN = false;      // set by the tip block at the bottom: tip link allowed here (not in the Play app)
+  var goalApply = null;       // set by the goal bar block at the bottom; the Admin "Goal" box uses it to refresh the bar
+  function peso(n) { return "₱" + Number(n || 0).toLocaleString("en-US"); }
   var CREWS = mergeById((window.SA_CREWS || []).slice(), (REMOTE.crews || []).map(remoteCrew).filter(Boolean));
   var RAW_EVENTS = mergeById((window.SA_EVENTS || []).slice(), (REMOTE.events || []).map(remoteEvent).filter(Boolean));
   var PLACES = (REMOTE.places || []).map(remotePlace).filter(Boolean);
@@ -1600,12 +1606,41 @@
   function openAdmin() {
     $("#acct-menu").hidden = true;
     $("#admin-panel").hidden = false; adminDirty = false;
-    loadAdmin();
+    loadAdmin(); loadGoalAdmin();
   }
   function closeAdmin() {
     $("#admin-panel").hidden = true;
     if (adminDirty) { toast("Refreshing the map…"); setTimeout(function () { location.reload(); }, 600); }
   }
+  // Admin "Goal" box: the month's total and the goal for the "Keep Street Archive alive" bar
+  function loadGoalAdmin() {
+    if (!$("#goal-admin")) return;
+    api({ action: "goal_get" }).then(function (r) {
+      if (!r.ok) {
+        $("#goal-sum").textContent = "not set up";
+        $("#goal-save").disabled = true;
+        $("#goal-msg").textContent = "Run supabase/update-30-goal-bar.sql in the Supabase SQL editor first. (" + (r.error || "") + ")";
+        return;
+      }
+      $("#goal-raised").value = r.raised; $("#goal-goal").value = r.goal; $("#goal-save").disabled = false;
+      $("#goal-sum").textContent = peso(r.raised) + " / " + peso(r.goal);
+      $("#goal-msg").textContent = (GOAL_BAR_LIVE ? "The bar is ON for everyone." : "The bar is still OFF for visitors (GOAL_BAR_LIVE = false). Preview it by opening the site with #goaltest.") +
+        " Type the new total when tips come in; start a new month by setting \u201cRaised\u201d back to 0.";
+    }).catch(function () {});
+  }
+  if ($("#goal-save")) $("#goal-save").onclick = function () {
+    var btn = this; btn.disabled = true;
+    api({ action: "goal_set", raised: $("#goal-raised").value, goal: $("#goal-goal").value }).then(function (r) {
+      btn.disabled = false;
+      if (!r.ok) { toast("Couldn't save the goal", r.error || ""); return; }
+      $("#goal-raised").value = r.raised; $("#goal-goal").value = r.goal;
+      $("#goal-sum").textContent = peso(r.raised) + " / " + peso(r.goal);
+      store.set("goal", { raised: r.raised, goal: r.goal, ts: Date.now() });
+      if (goalApply) goalApply({ raised: r.raised, goal: r.goal });
+      toast("Goal saved", peso(r.raised) + " / " + peso(r.goal));
+    }).catch(function (e) { btn.disabled = false; toast("Couldn't save the goal", (e && e.message) || ""); });
+  };
+
   if (AUTH_ON) {
     $("#acct-admin").onclick = openAdmin;
     $$("[data-admin-close]").forEach(function (b) { b.onclick = closeAdmin; });
@@ -3541,6 +3576,7 @@
   (function () {
     var kofi = safeUrl(CFG.tipUrl), qr = /^[\w\/.\-]+\.(png|jpe?g|webp)$/i.test(CFG.gcashQr || "") ? CFG.gcashQr : "";
     var show = !!(kofi || qr) && !IN_PLAY_APP;
+    TIP_SHOWN = show;
     $$("[data-tip]").forEach(function (a) { a.hidden = !show; });
     $$("[data-tip-wrap]").forEach(function (w) { w.hidden = !show; });
     if (!show) return;
@@ -3553,6 +3589,43 @@
         $("#acct-menu").hidden = true; $("#tip-panel").hidden = false;
       } else if (e.target.closest("[data-tip-close]") || e.target.id === "tip-panel") $("#tip-panel").hidden = true;
     });
+  })();
+
+  // "Keep Street Archive alive" goal bar. Off until GOAL_BAR_LIVE = true (or #goaltest on this device). Never shown in the Play app
+  // (it follows the tip link's rule). One tiny read of the goal row, remembered for 10 minutes; nothing is requested while it's off.
+  (function () {
+    if (/goaltest/.test(location.hash)) { try { localStorage.setItem("sa-goaltest", "1"); } catch (e) {} }
+    var preview = false; try { preview = localStorage.getItem("sa-goaltest") === "1"; } catch (e) {}
+    if (!(GOAL_BAR_LIVE || preview) || !TIP_SHOWN || !BE) return;
+    var TTL = 10 * 60 * 1000, HIDE_MS = 7 * 24 * 3600 * 1000;
+    var fab = $("[data-goal-fab]");
+    function paint(g) {
+      var raised = Math.max(0, Math.round(+g.raised || 0)), goal = Math.max(1, Math.round(+g.goal || 1500));
+      var pct = Math.min(100, Math.round(raised / goal * 100));
+      $$("[data-goal-raised]").forEach(function (e) { e.textContent = peso(raised); });
+      $$("[data-goal-goal]").forEach(function (e) { e.textContent = peso(goal); });
+      $$("[data-goal-fill]").forEach(function (e) { e.style.width = pct + "%"; });
+      $$(".goal-bar").forEach(function (e) { e.setAttribute("aria-valuenow", pct); });
+      $$("[data-goal]").forEach(function (e) { e.hidden = false; });
+      if (fab) fab.hidden = false;
+    }
+    goalApply = paint;
+    function hiddenNow() { var t = +store.get("goalHide", 0) || 0; return !!t && Date.now() - t < HIDE_MS; }
+    if (fab) fab.classList.toggle("min", hiddenNow());
+    // phones: ✕ or tapping the card (which opens the tip panel) shrinks it to a small ☕ for 7 days
+    document.addEventListener("click", function (e) {
+      if (!fab || !(e.target.closest("[data-goal-x]") || e.target.closest("[data-goal-card]"))) return;
+      store.set("goalHide", Date.now()); fab.classList.add("min");
+    });
+    var cached = store.get("goal", null);
+    if (cached) paint(cached);
+    if (cached && Date.now() - (cached.ts || 0) < TTL) return;
+    setTimeout(function () {
+      BE.goalGet().then(function (r) {
+        if (r && r.ok) { var g = { raised: r.raised, goal: r.goal, ts: Date.now() }; store.set("goal", g); paint(g); }
+        else if (!cached && !GOAL_BAR_LIVE) paint({ raised: 0, goal: 1500 });   // preview before update-30 is run: show the design with 0
+      }).catch(function () {});
+    }, 1500);
   })();
 
   // Deep links: #meet=id or #crew=id
