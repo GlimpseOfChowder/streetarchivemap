@@ -3614,7 +3614,9 @@
     if (fab) fab.classList.toggle("min", hiddenNow());
     // phones: ✕ or tapping the card (which opens the tip panel) shrinks it to a small ☕ for 7 days
     document.addEventListener("click", function (e) {
-      if (!fab || !(e.target.closest("[data-goal-x]") || e.target.closest("[data-goal-card]"))) return;
+      if (!fab) return;
+      if (e.target.closest("[data-goal-open]")) { store.set("goalHide", 0); fab.classList.remove("min"); return; }   // ☕ brings the full card back
+      if (!(e.target.closest("[data-goal-x]") || e.target.closest("[data-goal-card]"))) return;
       store.set("goalHide", Date.now()); fab.classList.add("min");
     });
     var cached = store.get("goal", null);
