@@ -570,6 +570,12 @@
     });
   }
 
+  function plusCancel(d) {   // update-33: buyer / crew admins cancel a waiting order
+    return sb.rpc("cancel_plus_order", { p_id: d.id }).then(function (r) {
+      return r.error ? { ok: false, error: r.error.message || "Couldn't cancel." } : { ok: true };
+    });
+  }
+
   /* ---------- "Keep Street Archive alive" goal bar (update-30) ---------- */
   // Everyone may read the one row; only admins can change it (the database enforces that).
   function goalGet() {
@@ -800,6 +806,7 @@
       if (d.action === "plus_style") return plusSetStyle(d);
       if (d.action === "plus_admin") return plusAdminList();
       if (d.action === "plus_decide") return plusDecide(d);
+      if (d.action === "plus_cancel") return plusCancel(d);
       if (d.action === "goal_get") return goalGet();
       if (d.action === "goal_set") return goalSet(d);
       if (d.action === "admin_list") return adminList();
