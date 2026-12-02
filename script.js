@@ -1835,14 +1835,22 @@
     }).join("") + "</div>" +
       "<label class='plus-c2'" + (cur === "twotone" ? "" : " hidden") + ">Second colour <input type='color' data-plus-c2 value='" + esc(plusPick.color2) + "'></label>";
   }
+  var PLUSOPEN = {};   // remembers if the Crew Plus box was opened/closed per crew (kept across re-renders)
+  document.addEventListener("toggle", function (e) {
+    var d = e.target; if (!d.matches || !d.matches("[data-plus-acc]")) return;
+    var box = d.closest("[data-plus-crew]"); if (box) PLUSOPEN[box.dataset.plusCrew] = d.open;
+  }, true);
   function renderPlusBox(id) {
     var box = $("#plus-box"), c = crewById[id]; if (!box || !c) return;
     var canBuy = TIP_SHOWN && !!CFG.gcashQr;   // not inside the Play app (Google's rules); needs the GCash QR
-    var head = "<h5>★ Crew Plus</h5>";
+    function wrap(tag, body, open) {
+      return "<details class='plus-acc' data-plus-acc" + (open ? " open" : "") + "><summary><span>★ Crew Plus</span>" + tag +
+        "<span class='chev'>›</span></summary><div class='plus-body'>" + body + "</div></details>";
+    }
     if (c.plus) { plusPick.style = c.plus.style; plusPick.color2 = c.plus.color2; }
     api({ action: "plus_orders", crew_id: id }).then(function (r) {
       var orders = r && r.ok ? r.items : [], pend = orders.filter(function (o) { return o.status === "pending"; });
-      var h = head;
+      var h = "", tag;
       if (c.plus) {
         h += "<p class='small'>Active until <b>" + esc(fmtFull.format(c.plus.until)) + "</b>. Pick your look (changes show after a refresh):</p>" + plusSwatches(c.plus.style, c) +
           "<div class='crew-actions'><button class='btn sm btn-accent' data-plus-save='" + esc(id) + "'>Save look</button>" +
@@ -1855,8 +1863,10 @@
           : "<p class='muted small'>Get Crew Plus on the website: streetarchivemap.com</p>";
       }
       if (pend.length) h += pend.map(plusOrderCard).join("");
-      box.innerHTML = h;
-    }).catch(function () { box.innerHTML = head + "<p class='muted small'>Couldn't load Crew Plus right now.</p>"; });
+      tag = pend.length ? "<span class='plus-tag wait'>Waiting for payment</span>"
+        : c.plus ? "<span class='plus-tag on'>Active</span>" : "<span class='plus-tag'>₱" + PLUS_PRICE + " / 30 days</span>";
+      box.innerHTML = wrap(tag, h, PLUSOPEN[id] != null ? PLUSOPEN[id] : pend.length > 0);
+    }).catch(function () { box.innerHTML = wrap("", "<p class='muted small'>Couldn't load Crew Plus right now.</p>", false); });
   }
   function plusOrderCard(o) {
     return "<div class='plus-order'><div><b>Waiting for payment</b> · order <b class='plus-code'>" + esc(o.code) + "</b></div>" +
@@ -1978,7 +1988,7 @@
     h += "<div class='crew-actions'>" +
       (canMembers ? "<button class='btn sm btn-accent' data-crew-newmeet='" + esc(id) + "'>+ Crew meet</button>" : "") +
       (canMembers ? "<button class='btn sm' data-edit='" + esc(id) + "' data-kind='crew'>Edit crew details</button>" : "") + "</div>";
-    if (canMembers && crewById[id]) h += "<div class='plus-box' id='plus-box' data-plus-crew='" + esc(id) + "'><p class='muted small'>Loading Crew Plus…</p></div>";
+    if (canMembers && crewById[id]) h += "<div class='plus-box' id='plus-box' data-plus-crew='" + esc(id) + "'><p class='muted small plus-loading'>Loading Crew Plus…</p></div>";
     if (canMembers) {
       h += "<h5>Join requests <b>" + pending.length + "</b></h5>";
       h += pending.length ? "<ul class='member-list'>" + pending.map(function (m) {
