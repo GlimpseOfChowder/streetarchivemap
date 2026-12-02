@@ -346,11 +346,17 @@
     };
     // Crew Plus look on a crew's own turf (shared spots keep the normal mixed stripes so nobody takes them over)
     var solo = t.crews.length === 1 ? t.crews[0] : null;
-    if (solo && solo.plus) Object.assign(style, plusTurf("turf-" + i, solo));
+    if (solo && solo.plus) Object.assign(style, plusTurf("plus-" + i, solo));
     var shape = t.center ? L.circle(t.center, Object.assign({ radius: t.radius }, style))
                          : L.polygon(t.polygon, style);
     var turfPopOpts = { maxWidth: Math.min(300, window.innerWidth - 50), maxHeight: Math.max(260, Math.round(window.innerHeight * 0.62)), autoPanPaddingTopLeft: [12, 80], autoPanPaddingBottomRight: [12, 90] };
     shape.bindPopup(function () { return turfPopup(t); }, turfPopOpts);
+    if (solo && solo.plus && t.center) {
+      // Crew Plus turfs sit on top of other crews' turfs: a dark "cut-out" disc hides the stripes underneath,
+      // so the Plus look reads clearly where turfs overlap (raisePlusTurfs puts both on top).
+      t._base = L.circle(t.center, { renderer: turfRenderer, radius: t.radius, stroke: false, fillColor: "#0b0d12", fillOpacity: 0.82, interactive: false });
+      turfLayer.addLayer(t._base);
+    }
     turfLayer.addLayer(shape);
     if (solo && solo.plus && shape._path) shape._path.style.setProperty("--c", solo.color);
 
@@ -377,6 +383,14 @@
     // "Show on map" / share links go to a crew's main turf
     t.crews.forEach(function (c) { if (t.mains.indexOf(c.id) > -1 || !crewMarker[c.id]) { crewMarker[c.id] = m; c._turf = t; c._pos = pos; } });
   });
+
+  function raisePlusTurfs() {
+    // biggest first, so a smaller Plus turf always ends up above a bigger one it overlaps (both stay visible)
+    turfs.filter(function (t) { return t._base && turfLayer.hasLayer(t._shape); })
+      .sort(function (a, b) { return b.radius - a.radius; })
+      .forEach(function (t) { t._base.bringToFront(); t._shape.bringToFront(); });
+  }
+  raisePlusTurfs();
 
   function turfPopup(t) {
     var many = t.crews.length > 1, area = t.area || t.crews[0].area || "";
@@ -428,9 +442,10 @@
     turfs.forEach(function (t) {
       if (!t._marker) return;
       var on = turfVisible(t);
-      if (on) { if (!turfLayer.hasLayer(t._shape)) turfLayer.addLayer(t._shape); if (!blipLayer.hasLayer(t._marker)) blipLayer.addLayer(t._marker); }
-      else { turfLayer.removeLayer(t._shape); blipLayer.removeLayer(t._marker); }
+      if (on) { if (t._base && !turfLayer.hasLayer(t._base)) turfLayer.addLayer(t._base); if (!turfLayer.hasLayer(t._shape)) turfLayer.addLayer(t._shape); if (!blipLayer.hasLayer(t._marker)) blipLayer.addLayer(t._marker); }
+      else { if (t._base) turfLayer.removeLayer(t._base); turfLayer.removeLayer(t._shape); blipLayer.removeLayer(t._marker); }
     });
+    raisePlusTurfs();
     Object.keys(meetMarker).forEach(function (id) {
       var e = eventById[id], m = meetMarker[id]; if (!e || !m) return;
       var on = e.audience === "all" ? (showClub.car || showClub.motor) : showClub[e.audience];
