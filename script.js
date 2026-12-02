@@ -1395,7 +1395,8 @@
     BE.call({ action: "mine" })
       .then(function (res) {
         if (res.auth) { list.innerHTML = "<li class='muted'>Please sign in again.</li>"; return; }
-        var items = res.items || [];
+        var items = res.items || [], pn = $("#acct-posts-n");
+        if (pn) pn.textContent = items.length;
         list.innerHTML = items.length ? items.map(function (it) {
           var go = it.approved && it.kind === "meet" && eventById[it.id] ? " data-goto-meet='" + esc(it.id) + "'"
                  : it.approved && it.kind === "crew" && crewById[it.id] ? " data-goto-crew='" + esc(it.id) + "'"
@@ -1776,6 +1777,9 @@
         "<div class='mp-btns'>" + (runsCrew(id) || ROLE.admin ? "<button class='btn sm" + (runsCrew(id) && m.requests ? " btn-accent" : "") + "' data-manage='" + esc(id) + "'>Manage" +
           (runsCrew(id) && m.requests ? " · " + m.requests : "") + "</button>" : "") + "</div></li>";
     }).join("");
+    var cn = $("#acct-crews-n"), rq = $("#acct-crews-req");
+    if (cn) cn.textContent = ids.length;
+    if (rq) { rq.hidden = !badge; rq.textContent = badge + " new"; }
     crewBadge = badge; updateBadge();
     refreshPushButton(); maybeAskPush();
   }
@@ -1874,7 +1878,9 @@
       "<li>Put <b>" + esc(o.code) + "</b> in the message.</li></ol>" +
       (CFG.gcashQr && TIP_SHOWN ? "<img class='plus-qr' src='" + esc(CFG.gcashQr) + "' alt='GCash QR for Street Archive'>" +
         "<a class='btn sm' href='" + esc(CFG.gcashQr) + "' download='street-archive-gcash-qr.png'>⬇ Save QR</a>" : "") +
-      "<p class='muted small'>We'll turn on Crew Plus once we see your payment (usually within a day). " + esc(PLUS_STYLES[o.style] || "") + " look.</p></div>";
+      "<p class='muted small'>We'll turn on Crew Plus once we see your payment (usually within a day). " + esc(PLUS_STYLES[o.style] || "") + " look.</p>" +
+      "<div class='crew-actions'><button class='btn sm btn-danger' data-plus-cancel='" + esc(o.id) + "'>Cancel order</button></div>" +
+      "<p class='muted small'>Only cancel if you haven't paid yet.</p></div>";
   }
   document.addEventListener("click", function (e) {
     var pick = e.target.closest("[data-plus-pick]");
@@ -1896,8 +1902,15 @@
     }
     var buy = e.target.closest("[data-plus-buy]");
     if (buy) {
-      e.preventDefault(); buy.disabled = true;
+      e.preventDefault();
       var gn = $("[data-plus-gname]");
+      if (gn && !gn.value.trim()) { toast("Add your GCash name first", "So we can match your payment to your crew."); gn.focus(); return; }
+      if (!buy.classList.contains("confirm")) {   // second tap needed, so a stray tap doesn't create an order
+        var was = buy.textContent; buy.classList.add("confirm"); buy.textContent = "Tap again to order · ₱" + PLUS_PRICE;
+        setTimeout(function () { if (buy.isConnected) { buy.classList.remove("confirm"); buy.textContent = was; } }, 4000);
+        return;
+      }
+      buy.classList.remove("confirm"); buy.disabled = true;
       api({ action: "plus_order", crew_id: buy.dataset.plusBuy, style: plusPick.style, color2: plusPick.color2, gcash_name: gn ? gn.value : "" }).then(function (r) {
         buy.disabled = false;
         if (!r.ok) { toast("Couldn't create the order", r.error || ""); return; }
@@ -1905,6 +1918,16 @@
         renderPlusBox(buy.dataset.plusBuy);
       }).catch(function (er) { buy.disabled = false; toast("Couldn't create the order", (er && er.message) || ""); });
     }
+  });
+  document.addEventListener("click", function (e) {   // crew panel: buyer cancels a waiting order (two taps)
+    var b = e.target.closest("[data-plus-cancel]"); if (!b) return;
+    e.preventDefault();
+    if (!b.classList.contains("confirm")) { b.classList.add("confirm"); b.textContent = "Tap again to cancel"; setTimeout(function () { if (b.isConnected) { b.classList.remove("confirm"); b.textContent = "Cancel order"; } }, 4000); return; }
+    b.disabled = true;
+    api({ action: "plus_cancel", id: b.dataset.plusCancel }).then(function (r) {
+      if (!r.ok) { b.disabled = false; toast("Couldn't cancel", r.error || ""); return; }
+      var box = b.closest("[data-plus-crew]"); toast("Order cancelled", ""); if (box) renderPlusBox(box.dataset.plusCrew);
+    }).catch(function (er) { b.disabled = false; toast("Couldn't cancel", (er && er.message) || ""); });
   });
   document.addEventListener("click", function (e) {   // Admin -> Payments: Confirm paid / Cancel
     var b = e.target.closest("[data-plus-decide]"); if (!b) return;
