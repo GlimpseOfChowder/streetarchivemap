@@ -138,7 +138,8 @@
         sb.from("places").select("id,name,category,tags,area,lat,lng,phone,hours,link,details,photo_url").eq("status", "live"),
         sb.rpc("rsvp_counts"),
         sb.from("crew_turfs").select("id,crew_id,area,lat,lng,radius_km"),
-        sb.from("place_branches").select("id,place_id,area,lat,lng,phone,hours")
+        sb.from("place_branches").select("id,place_id,area,lat,lng,phone,hours"),
+        sb.from("crew_plus").select("crew_id,style,color2,plus_until").gt("plus_until", new Date().toISOString())   // update-31
       ]);
     }).then(function (res) {
       res.slice(0, 3).forEach(function (r) { if (r.error) throw r.error; });
@@ -148,6 +149,7 @@
         going: going,
         turfs: res[4] && !res[4].error ? res[4].data : [],
         branches: res[5] && !res[5].error ? res[5].data : [],
+        plus: res[6] && !res[6].error ? res[6].data : [],
         crews: res[0].data.map(function (c) {
           return { id: c.id, name: c.name, area: c.area, color: c.color, radius_km: c.radius_km, lat: c.lat, lng: c.lng,
                    logo: c.logo_url, link: c.link, links: linksOf(c), tags: (c.tags || []).join(", "), verified: !!c.verified, club: c.club_type || "car" };
@@ -533,6 +535,41 @@
     return r.select("id").then(expectOne);
   }
 
+  /* ---------- Crew Plus (update-31): cosmetic crew styles, paid by GCash, confirmed by a site admin ---------- */
+  function plusOrderCreate(d) {
+    return sb.rpc("create_plus_order", { p_crew: d.crew_id, p_style: d.style || "neon", p_color2: d.color2 || "", p_gcash_name: d.gcash_name || "" }).then(function (r) {
+      if (r.error) return { ok: false, error: r.error.message || "Couldn't create the order." };
+      var o = (r.data || [])[0]; return o ? { ok: true, order: o } : { ok: false, error: "Couldn't create the order." };
+    });
+  }
+  function plusOrders(d) {   // a crew's recent orders (crew owner/admins + site admins can read them)
+    return sb.from("plus_orders").select("id,code,style,color2,amount_php,days,gcash_name,status,created_at").eq("crew_id", d.crew_id)
+      .order("created_at", { ascending: false }).limit(5).then(function (r) {
+        if (r.error) throw r.error; return { ok: true, items: r.data || [] };
+      });
+  }
+  function plusSetStyle(d) {
+    return sb.rpc("set_crew_plus_style", { p_crew: d.crew_id, p_style: d.style || "", p_color2: d.color2 || "" }).then(function (r) {
+      return r.error ? { ok: false, error: r.error.message || "Couldn't save." } : { ok: true };
+    });
+  }
+  function plusAdminList() {   // site admin: Payments tab
+    return sb.from("plus_orders").select("id,code,crew_id,style,amount_php,days,gcash_name,status,created_at,decided_at,crew:crew_id(name),author:created_by(display_name)")
+      .order("created_at", { ascending: false }).limit(60).then(function (r) {
+        if (r.error) throw r.error;
+        return { ok: true, items: (r.data || []).map(function (o) {
+          return { id: o.id, code: o.code, crew_id: o.crew_id, crew: o.crew && o.crew.name ? o.crew.name : o.crew_id, style: o.style, amount: o.amount_php, days: o.days,
+                   gcash_name: o.gcash_name, status: o.status, at: toLocal(o.created_at).replace("T", " "), by: o.author && o.author.display_name ? o.author.display_name : "" };
+        }) };
+      });
+  }
+  function plusDecide(d) {
+    return sb.rpc("decide_plus_order", { p_id: d.id, p_confirm: !!d.confirm }).then(function (r) {
+      if (r.error) return { ok: false, error: r.error.message || "Couldn't save." };
+      var o = (r.data || [])[0] || {}; return { ok: true, until: o.plus_until || null };
+    });
+  }
+
   /* ---------- "Keep Street Archive alive" goal bar (update-30) ---------- */
   // Everyone may read the one row; only admins can change it (the database enforces that).
   function goalGet() {
@@ -758,6 +795,11 @@
       if (d.action === "save_branch") return saveBranch(d);
       if (d.action === "delete_branch") return deleteBranch(d);
       if (d.action === "feedback_action") return feedbackAction(d);
+      if (d.action === "plus_order") return plusOrderCreate(d);
+      if (d.action === "plus_orders") return plusOrders(d);
+      if (d.action === "plus_style") return plusSetStyle(d);
+      if (d.action === "plus_admin") return plusAdminList();
+      if (d.action === "plus_decide") return plusDecide(d);
       if (d.action === "goal_get") return goalGet();
       if (d.action === "goal_set") return goalSet(d);
       if (d.action === "admin_list") return adminList();
