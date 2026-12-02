@@ -908,3 +908,11 @@ a.mname { color: var(--text); text-decoration: none; }
 .plus-order ol { margin: 6px 0; padding-left: 18px; }
 .plus-code { color: var(--acc); letter-spacing: 1px; }
 .plus-qr { display: block; width: 180px; max-width: 70%; margin: 6px 0; border-radius: 8px; background: #fff; }
+
+/* slim dark scrollbars everywhere (side panel, panels, popups) instead of the default light ones */
+* { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+*::-webkit-scrollbar-thumb:hover { background-color: rgba(255,255,255,.32); }
+*::-webkit-scrollbar-button { display: none; }
