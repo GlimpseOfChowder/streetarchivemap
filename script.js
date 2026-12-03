@@ -56,7 +56,7 @@
   var GOAL_BAR_LIVE = false;
   // Media people + album links (update 34). Turn on ONLY after supabase/update-34-media.sql has been run.
   // Preview on one device first: open the site with #mediatest (remembered in localStorage "sa-mediatest"); #mediatestoff ends it.
-  var MEDIA_LIVE = false;
+  var MEDIA_LIVE = true;    // switched on Dec 4, 2026 (v20261204f)
   var MEDIA_ON = MEDIA_LIVE;
   try {
     if (/mediatestoff/.test(location.hash)) localStorage.removeItem("sa-mediatest");
