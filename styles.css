@@ -93,6 +93,10 @@ input, select, textarea { font: inherit; }
 }
 .tab.active { color: var(--text); border-bottom-color: var(--acc); }
 .badge { background: #ff3b3b; color: #fff; border-radius: 999px; font-size: 11px; padding: 1px 7px; margin-left: 4px; letter-spacing: 0; vertical-align: 2px; }
+/* tabs never wrap or overflow: the "new" bubble sits on the corner instead of pushing the label (Dec 4) */
+.tab { position: relative; min-width: 0; white-space: nowrap; }
+.tabs .badge { position: absolute; top: 4px; right: 2px; margin: 0; padding: 0 5px; font-size: 10px; line-height: 15px; min-width: 15px; text-align: center; }
+.tabs.four .tab { font-size: 14px; letter-spacing: .06em; }
 .count { color: var(--muted); font-size: 13px; letter-spacing: 0; }
 
 .tab-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 10px; overscroll-behavior: contain; }
@@ -943,7 +947,11 @@ a.mname { color: var(--text); text-decoration: none; }
 .media-coming { font-size: 12px; font-weight: 700; color: var(--acc); margin: 4px 0; }
 .media-line { margin: 6px 0; color: var(--muted); font-size: 13px; }
 .media-edit { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 10px 0; }
-.media-switch { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.prof-form label.media-switch { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 14px; letter-spacing: 0; color: var(--text); cursor: pointer; }
+.prof-form label.media-switch input { width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; flex: none; accent-color: var(--acc); }
+.media-status { font-size: 14px; font-weight: 700; color: var(--text); }
+.media-status.wait { color: var(--acc); }
+.media-leave { margin-top: 4px; }
 .media-fields { margin-top: 8px; display: grid; gap: 8px; }
 .albums { margin: 8px 0; }
 .album-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }

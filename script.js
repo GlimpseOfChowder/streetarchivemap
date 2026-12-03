@@ -1103,7 +1103,8 @@
   })();
 
   var TAB_ORDER = MEDIA_ON ? ["meets", "crews", "places", "media"] : ["meets", "crews", "places"];
-  if (MEDIA_ON && $(".tab[data-tab='media']")) $(".tab[data-tab='media']").hidden = false;
+  if (MEDIA_ON && $(".tab[data-tab='media']")) { $(".tab[data-tab='media']").hidden = false; $(".tabs").classList.add("four"); }
+  if (MEDIA_ON && $("#admin-tabs [data-t='media']")) $("#admin-tabs [data-t='media']").hidden = false;
   function tabIndex() { var a = $(".tab.active"); return Math.max(0, TAB_ORDER.indexOf(a ? a.dataset.tab : "meets")); }
   // from = "left" means the new tab slides in from the right (you swiped left)
   function switchTab(name, from) {
@@ -1626,16 +1627,31 @@
     var s = e.target.closest("[data-fb-filter]"); if (!s) return;
     fbFilter[s.dataset.fbFilter] = s.value; renderAdmin();
   });
+  var mediaAdmin = { waiting: [], approved: [] };
+  document.addEventListener("click", function (e) {   // Admin -> Media: Approve / Decline / Remove
+    var b = e.target.closest("[data-media-decide]"); if (!b) return;
+    e.preventDefault();
+    var ok = b.dataset.ok === "1";
+    if (!b.classList.contains("confirm")) { b.classList.add("confirm"); var was = b.textContent; b.textContent = "Tap again";
+      setTimeout(function () { if (b.isConnected) { b.classList.remove("confirm"); b.textContent = was; } }, 4000); return; }
+    b.disabled = true;
+    api({ action: "media_decide", user_id: b.dataset.mediaDecide, ok: ok }).then(function (r) {
+      if (!r.ok) throw new Error(r.error);
+      toast(ok ? "Approved 📷" : "Done"); MEDIALIST = null; loadAdmin();
+    }).catch(function (err) { b.disabled = false; toast("Couldn't save", err.message); });
+  });
   function loadAdmin() {
     var list = $("#admin-list");
     if (!adminItems.length) list.innerHTML = "<li class='muted'>Loading…</li>";
-    Promise.all([api({ action: "admin_list" }), api({ action: "join_requests" }), api({ action: "feedback_list" }), api({ action: "plus_admin" }).catch(function () { return null; })]).then(function (rr) {
+    Promise.all([api({ action: "admin_list" }), api({ action: "join_requests" }), api({ action: "feedback_list" }), api({ action: "plus_admin" }).catch(function () { return null; }),
+                 MEDIA_ON ? api({ action: "media_requests" }).catch(function () { return null; }) : null]).then(function (rr) {
       var r = rr[0];
       if (!r.ok) throw new Error(r.error);
       adminItems = r.items || [];
       joinReqs = (rr[1] && rr[1].ok && rr[1].items) || [];
       feedbackItems = (rr[2] && rr[2].ok && rr[2].items) || [];
       plusItems = (rr[3] && rr[3].ok && rr[3].items) || [];
+      mediaAdmin = rr[4] && rr[4].ok ? rr[4] : { waiting: [], approved: [] };
       renderAdmin(); loadAdminCounts();
     }).catch(function (e) { list.innerHTML = "<li class='muted'>Couldn't load: " + esc(e.message || "") + "</li>"; });
   }
@@ -1645,11 +1661,25 @@
     counts.requests = joinReqs.length;
     counts.feedback = feedbackItems.filter(function (f) { return f.status === "new"; }).length;
     counts.payments = plusItems.filter(function (o) { return o.status === "pending"; }).length;
+    counts.media = mediaAdmin.waiting.length;
     $$("#admin-tabs .chip").forEach(function (c) {
       c.classList.toggle("active", c.dataset.t === adminTab);
       c.querySelector("b").textContent = counts[c.dataset.t] || 0;
     });
-    $("#admin-kinds").hidden = adminTab === "requests" || adminTab === "feedback" || adminTab === "payments";
+    $("#admin-kinds").hidden = adminTab === "requests" || adminTab === "feedback" || adminTab === "payments" || adminTab === "media";
+    if (adminTab === "media") {   // media applications: check their work (socials), then Approve
+      var mrow = function (m, waiting) {
+        return "<li class='admin-item'><div class='ai-main'><span class='tag tag-type'>📷 Media</span><a href='#' data-profile='" + esc(m.id) + "'><b>" + esc(m.media_name || m.name) + "</b></a>" +
+          (m.media_name ? " · " + esc(m.name) : "") + "<div class='muted'>" + esc([mediaKindsLabel(m.kinds), m.area].filter(Boolean).join(" · ") || "—") + "</div>" +
+          socialRow(m.links, m.media_name || m.name) + (m.at ? "<div class='muted small'>applied " + esc(m.at) + "</div>" : "") + "</div><div class='ai-btns'>" +
+          (waiting ? "<button class='btn sm btn-accent' data-media-decide='" + esc(m.id) + "' data-ok='1'>Approve</button><button class='btn sm' data-media-decide='" + esc(m.id) + "' data-ok='0'>Decline</button>"
+                   : "<button class='btn sm btn-danger' data-media-decide='" + esc(m.id) + "' data-ok='0'>Remove</button>") + "</div></li>";
+      };
+      $("#admin-list").innerHTML = "<li class='muted small'>Check their socials first. Approved media get the 📷 badge, a spot in the Media tab and can add album links to meets they pulled up to.</li>" +
+        (mediaAdmin.waiting.length ? mediaAdmin.waiting.map(function (m) { return mrow(m, true); }).join("") : "<li class='muted'>No applications waiting.</li>") +
+        (mediaAdmin.approved.length ? "<li class='muted small'><b>Featured media (" + mediaAdmin.approved.length + ")</b></li>" + mediaAdmin.approved.map(function (m) { return mrow(m, false); }).join("") : "");
+      return;
+    }
     if (adminTab === "payments") {   // Crew Plus orders: match the GCash message code, then Confirm
       var pend = plusItems.filter(function (o) { return o.status === "pending"; }), done = plusItems.filter(function (o) { return o.status !== "pending"; }).slice(0, 20);
       var row = function (o) {
@@ -1798,7 +1828,7 @@
   function loadAdminCounts() {
     if (!ROLE.admin || !authValid()) { adminWaiting = 0; updateBadge(); return Promise.resolve(); }
     return api({ action: "admin_counts" }).then(function (r) {
-      if (r && r.ok) { adminWaiting = r.pending + r.reported + r.requests + (r.feedback || 0); updateBadge(); }
+      if (r && r.ok) { adminWaiting = r.pending + r.reported + r.requests + (r.feedback || 0) + (r.media || 0); updateBadge(); }
     }).catch(function () {});
   }
   // Keep lists fresh without reloading the page: re-check when you come back to the
@@ -2338,7 +2368,7 @@
           var sub = [g.car, repLabel(g)].filter(Boolean).join(" · ");
           return "<li><a href='#' data-profile='" + esc(g.user_id) + "'><span class='mav sm'>" +
             (g.avatar ? "<img src='" + esc(thumb(g.avatar)) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(g.name)) + "</b>") +
-            "</span>" + esc(g.name) + (MEDIA_ON && g.media ? " <span class='media-tag'>📷 Media</span>" : "") + "</a>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</li>";
+            "</span>" + esc(g.name) + (MEDIA_ON && g.media ? " <span class='media-tag'>📷 " + esc(g.media_name || "Media") + "</span>" : "") + "</a>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</li>";
         }).join("") + "</ul>" : "<span class='muted small'>No one yet.</span>";
       }).catch(function (e) { box.innerHTML = "<span class='muted small'>" + esc(e.message || "Couldn't load") + "</span>"; });
       return;
@@ -2393,7 +2423,7 @@
   function badgesFor(r) {
     var b = [], st = r.stats;
     if (r.profile.admin) b.push(["⭐", "Street Archive admin"]);
-    if (MEDIA_ON && r.profile.media) b.push(["📷", "Media"]);
+    if (MEDIA_ON && r.profile.media) b.push(["📷", r.profile.media_name || "Media"]);
     if (new Date(r.profile.joined) < FOUNDING_BEFORE) b.push(["🏁", "Founding member"]);
     if (r.crews.some(function (c) { return c.role === "owner"; })) b.push(["👑", "Crew owner"]);
     else if (r.crews.some(function (c) { return c.role === "admin"; })) b.push(["🛡️", "Crew admin"]);
@@ -2475,7 +2505,7 @@
     $("#profile-title").textContent = r.me ? "My profile" : "Profile";
     $("#profile-body").innerHTML = h;
     $("#profile-body").dataset.json = JSON.stringify({ name: p.name, bio: p.bio, link: p.link, links: p.links && p.links.length ? p.links : (p.link ? [p.link] : []), avatar: p.avatar,
-      media: !!p.media, media_area: p.media_area || "", media_kinds: p.media_kinds || [] });
+      media: !!p.media, media_area: p.media_area || "", media_kinds: p.media_kinds || [], media_name: p.media_name || "", media_request: !!p.media_request });
   }
   function closeProfile() { $("#profile-panel").hidden = true; profileId = null; }
   // jump to a meet / crew from a profile
@@ -2513,16 +2543,17 @@
   function renderMedia() {
     var q = ($("#media-search").value || "").trim().toLowerCase();
     var list = (MEDIALIST || []).filter(function (m) {
-      return (!mediaKind || m.kinds.indexOf(mediaKind) > -1) && (!q || (m.name + " " + m.area).toLowerCase().indexOf(q) > -1);
+      return (!mediaKind || m.kinds.indexOf(mediaKind) > -1) && (!q || (m.name + " " + m.media_name + " " + m.area).toLowerCase().indexOf(q) > -1);
     });
-    $("#media-count").textContent = MEDIALIST ? MEDIALIST.length : "";
+    $("#media-count").textContent = MEDIALIST && MEDIALIST.length ? MEDIALIST.length : "";
     $("#media-list").innerHTML = list.length ? list.map(function (m) {
       return "<li class='media-row'><a href='#' data-profile='" + esc(m.id) + "'><span class='mav'>" +
         (m.avatar ? "<img src='" + esc(thumb(m.avatar)) + "' alt='' loading='lazy' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(m.name || "?")) + "</b>") + "</span>" +
-        "<span class='media-who'><b>" + esc(m.name || "Media") + "</b><small>" + esc([mediaKindsLabel(m.kinds), m.area].filter(Boolean).join(" · ")) + "</small></span></a>" +
-        socialRow(m.links, m.name) + "</li>";
+        "<span class='media-who'><b>" + esc(m.media_name || m.name || "Media") + "</b><small>" + esc([m.media_name ? m.name : "", mediaKindsLabel(m.kinds), m.area].filter(Boolean).join(" · ")) + "</small></span></a>" +
+        socialRow(m.links, m.media_name || m.name) + "</li>";
     }).join("") : "<li class='muted small'>" + (MEDIALIST && MEDIALIST.length ? "No one matches." :
-      "No media people yet. Shoot meets? Turn on 📷 Media in Edit profile.") + "</li>";
+      "No featured media yet.") + "</li>";
+    $("#media-list").innerHTML += "<li class='muted small media-hint'>Featured media are reviewed by Street Archive. Shoot meets? Apply in Edit profile → 📷 Apply as media.</li>";
   }
   if (MEDIA_ON && $("#tab-media")) {
     $("#media-search").addEventListener("input", renderMedia);
@@ -2534,9 +2565,20 @@
       };
     });
   }
+  document.addEventListener("click", function (e) {   // approved media: stop being listed
+    var b = e.target.closest("[data-media-leave]"); if (!b) return;
+    e.preventDefault();
+    if (!b.classList.contains("confirm")) { b.classList.add("confirm"); b.textContent = "Tap again to stop being listed";
+      setTimeout(function () { if (b.isConnected) { b.classList.remove("confirm"); b.textContent = "Stop being listed as media"; } }, 4000); return; }
+    b.disabled = true;
+    api({ action: "media_leave" }).then(function (r) {
+      if (!r.ok) throw new Error(r.error);
+      toast("You're no longer listed as media"); if (MYBASICS) MYBASICS.media = false; MEDIALIST = null; openProfile(profileId);
+    }).catch(function (err) { b.disabled = false; toast("Couldn't change it", err.message); });
+  });
   // profile edit: show the media fields only when the switch is on
   document.addEventListener("change", function (e) {
-    if (e.target && e.target.name === "media" && e.target.closest("#prof-form")) {
+    if (e.target && e.target.name === "media_request" && e.target.closest("#prof-form")) {
       var box = e.target.closest(".media-edit").querySelector(".media-fields"); if (box) box.hidden = !e.target.checked;
     }
   });
@@ -2628,12 +2670,18 @@
         "<label>Socials <span class='muted'>(up to 3 — Instagram, FB, TikTok…)</span>" +
         [0, 1, 2].map(function (i) { var l = (cur.links || [])[i] || (i === 0 ? cur.link || "" : "");
           return "<input name='link" + (i + 1) + "' maxlength='200' class='" + (i ? "link-more" : "") + "' placeholder='" + ["@yourhandle or https://…", "https://facebook.com/… (optional)", "https://tiktok.com/@… (optional)"][i] + "' value='" + esc(l) + "'>"; }).join("") + "</label>" +
-        (MEDIA_ON ? "<fieldset class='media-edit'><label class='media-switch'><input type='checkbox' name='media'" + (cur.media ? " checked" : "") + "> 📷 I'm a media person (I shoot meets)</label>" +
-          "<div class='media-fields'" + (cur.media ? "" : " hidden") + ">" +
+        (MEDIA_ON ? "<fieldset class='media-edit'>" + (cur.media
+            ? "<div class='media-status'>📷 You're a featured media person</div>"
+            : (cur.media_request ? "<div class='media-status wait'>⏳ Your media application is waiting for review</div>" : "") +
+              "<label class='media-switch'><input type='checkbox' name='media_request'" + (cur.media_request ? " checked" : "") + "> 📷 Apply as media (I shoot meets)</label>") +
+          "<div class='media-fields'" + (cur.media || cur.media_request ? "" : " hidden") + ">" +
+          "<label>Media page name <span class='muted'>(optional — e.g. your FB/IG page)</span><input name='media_name' maxlength='40' placeholder='e.g. Cheeky Minute' value='" + esc(cur.media_name || "") + "'></label>" +
           "<label>Area <span class='muted'>(where you usually shoot)</span><input name='media_area' maxlength='60' placeholder='e.g. Pampanga · Tarlac' value='" + esc(cur.media_area || "") + "'></label>" +
           "<div class='muted small'>What you shoot</div><div class='chips media-kinds'>" + MEDIA_KINDS.map(function (k) {
             return "<label class='chip chip-check'><input type='checkbox' name='media_kind' value='" + k[0] + "'" + ((cur.media_kinds || []).indexOf(k[0]) > -1 ? " checked" : "") + "><span>" + k[1] + "</span></label>";
-          }).join("") + "</div><p class='muted small'>Your socials above are shown in the Media tab. Media who pull up to a meet can add their album link after.</p></div></fieldset>" : "") +
+          }).join("") + "</div><p class='muted small'>" + (cur.media ? "Your socials above are shown in the Media tab. When you pull up to a meet you can add your album link after." :
+            "Media are reviewed by Street Archive before they're listed. Add your socials above so we can see your work.") + "</p>" +
+          (cur.media ? "<button type='button' class='btn sm media-leave' data-media-leave>Stop being listed as media</button>" : "") + "</div></fieldset>" : "") +
         "<p class='muted small'>Your email is never shown.</p>" +
         "<div class='modal-actions'><button type='button' class='btn' data-prof-cancel>Cancel</button><button type='button' class='btn btn-accent' data-prof-save>Save</button></div></form>";
       return;
@@ -2645,9 +2693,10 @@
       var d = { action: "save_profile", name: f.elements.name.value, bio: f.elements.bio.value,
                 links: [f.elements.link1.value, f.elements.link2.value, f.elements.link3.value].filter(function (x) { return x.trim(); }) };
       if (avatarChoice && avatarChoice.changed) { d.avatar = u.url || ""; d.old_avatar = avatarChoice.old; }
-      if (MEDIA_ON && f.elements.media) {
-        d.media = f.elements.media.checked;
+      if (MEDIA_ON && f.elements.media_area) {
+        d.media_request = f.elements.media_request ? f.elements.media_request.checked : null;   // null = already approved
         d.media_area = f.elements.media_area.value;
+        d.media_name = f.elements.media_name.value;
         d.media_kinds = $$("#prof-form input[name=media_kind]:checked").map(function (i) { return i.value; });
       }
       return api(d).then(function (r) { return [r, d]; });
@@ -2656,8 +2705,9 @@
       if (!r.ok) throw new Error(r.error);
       toast("Profile saved ✅");
       MYBASICS = { name: f.elements.name.value.trim(), avatar: d.avatar !== undefined ? d.avatar : (MYBASICS && MYBASICS.avatar) || "",
-                   media: d.media !== undefined ? d.media : !!(MYBASICS && MYBASICS.media) };
-      if (d.media !== undefined) { MEDIALIST = null; ALBUMS = {}; }
+                   media: !!(MYBASICS && MYBASICS.media) };
+      if (d.media_request !== undefined) MEDIALIST = null;
+      if (d.media_request && !JSON.parse($("#profile-body").dataset.json || "{}").media_request) toast("Application sent 📷", "Street Archive will review it soon.");
       if (auth) { auth.name = MYBASICS.name; if (d.avatar !== undefined) auth.picture = d.avatar || auth.googlePicture || ""; renderAccount(); }
       avatarChoice = null;
       openProfile(profileId);
@@ -3959,7 +4009,7 @@
   renderPlaceFilters(); renderPlaces();
 
   var newCount = EVENTS.filter(isNew).length;
-  if (newCount) { $("#new-badge").textContent = newCount + " new"; $("#new-badge").hidden = false; }
+  if (newCount) { $("#new-badge").textContent = newCount; $("#new-badge").title = newCount + " new meet" + (newCount === 1 ? "" : "s"); $("#new-badge").hidden = false; }
   if (!$("#tab-meets").hidden && !newCount) markSeen();
   if (firstVisit) markSeen();
 
