@@ -121,6 +121,8 @@
   function tagList(s) { return (Array.isArray(s) ? s : String(s || "").split(",")).map(function (t) { return clean(t, 30); }).filter(Boolean).slice(0, 25); }
   function friendly(err) {
     var m = (err && (err.message || err.details)) || "Something went wrong.";
+    if (/profiles_media_name_ok/.test(m)) return "Media page name: plain text only, no links (max 40 characters).";
+    if (/profiles_media_area_len/.test(m)) return "Area is too long (max 60 characters).";
     if (/violates check constraint/i.test(m)) return "Some details aren't valid — check the name, times and location.";
     if (/JWT|not authenticated|permission denied/i.test(m)) return "Please sign in again.";
     if (/reports_pkey/.test(m)) return "You already reported this — thanks!";
@@ -313,7 +315,7 @@
   // Media features (update 34) are only asked for once script.js switches them on (MEDIA_LIVE or #mediatest),
   // so the site keeps working before supabase/update-34-media.sql has been run.
   function mediaOn() { return !!window.SA_MEDIA; }
-  var MEDIA_COLS = ",is_media,media_area,media_kinds";
+  var MEDIA_COLS = ",is_media,media_area,media_kinds,media_name,media_request";
   function profile(d) {
     var id = d.user_id || uid(), me = id === uid();
     var qs = [
@@ -332,7 +334,7 @@
       var st = (res[1].data && res[1].data[0]) || {};
       return { ok: true, me: me, profile: {
           id: p.id, name: p.display_name, avatar: p.avatar_url, bio: p.bio, link: p.link, links: linksOf(p), joined: p.created_at, admin: !!p.is_admin,
-          media: !!p.is_media, media_area: p.media_area || "", media_kinds: p.media_kinds || [] },
+          media: !!p.is_media, media_area: p.media_area || "", media_kinds: p.media_kinds || [], media_name: p.media_name || "", media_request: !!p.media_request },
         albums: res[6] ? (res[6].data || []).filter(function (a) { return a.meet; }).map(function (a) {
           return { id: a.id, meet_id: a.meet_id, url: a.url, title: a.meet.title, start: toLocal(a.meet.start_at) }; }) : [],
         stats: { posted: +st.meets_posted || 0, attended: +st.meets_attended || 0, cars: +st.cars || 0, led: +st.crews_led || 0 },
@@ -365,9 +367,11 @@
     var row = { display_name: clean(d.name, 40), bio: multiline(d.bio, 300), link: links[0] || "", links: links };
     if (!row.display_name) return Promise.resolve({ ok: false, error: "Your name can't be empty." });
     if (d.avatar !== undefined) row.avatar_url = d.avatar || "";
-    if (d.media !== undefined && mediaOn()) {
-      row.is_media = !!d.media;
+    if (d.media_request !== undefined && mediaOn()) {
+      // is_media itself is set only by a site admin (update 36); members apply with media_request
+      if (d.media_request !== null) row.media_request = !!d.media_request;
       row.media_area = clean(d.media_area, 60);
+      row.media_name = clean(d.media_name, 40).replace(/[<>]/g, "");
       row.media_kinds = (Array.isArray(d.media_kinds) ? d.media_kinds : []).filter(function (k, i, a) {
         return MEDIA_KINDS.indexOf(k) > -1 && a.indexOf(k) === i; });
     }
@@ -473,7 +477,7 @@
   function unrsvp(d) { return sb.from("rsvps").delete().eq("meet_id", d.meet_id).eq("user_id", uid()).select("meet_id").then(expectOne); }
   function going(d) {
     return ready.then(function () {
-      return sb.from("rsvps").select("user_id,created_at,profile:user_id(display_name,avatar_url" + (mediaOn() ? ",is_media" : "") + "),car:car_id(year,make,model,nickname,crew_ids)")
+      return sb.from("rsvps").select("user_id,created_at,profile:user_id(display_name,avatar_url" + (mediaOn() ? ",is_media,media_name" : "") + "),car:car_id(year,make,model,nickname,crew_ids)")
         .eq("meet_id", d.meet_id).order("created_at").limit(100);
     }).then(function (r) {
       if (r.error) throw r.error;
@@ -486,6 +490,7 @@
         return { ok: true, items: rows.map(function (x) {
           var c = x.car;
           return { user_id: x.user_id, name: (x.profile || {}).display_name || "Someone", avatar: (x.profile || {}).avatar_url || "", media: !!(x.profile || {}).is_media,
+                   media_name: (x.profile || {}).is_media ? (x.profile || {}).media_name || "" : "",
                    car: c ? (nick(c.nickname) ? nick(c.nickname) + " · " : "") + [c.year, c.make, c.model].filter(Boolean).join(" ") : "",
                    crews: crewsOf[x.user_id] || [], car_crews: c && Array.isArray(c.crew_ids) ? c.crew_ids : null };
         }) };
@@ -499,19 +504,19 @@
   var ALBUM_HOST = /^https:\/\/([a-z0-9-]+\.)*(facebook\.com|fb\.com|fb\.watch|instagram\.com|drive\.google\.com|photos\.google\.com|photos\.app\.goo\.gl|youtube\.com|youtu\.be|tiktok\.com)(\/[^\s"'<>]*)?$/i;
   function mediaList() {   // the Media tab: everyone with the tag (small rows, tiny avatars)
     return ready.then(function () {
-      return sb.from("profiles").select("id,display_name,avatar_url,links,link,media_area,media_kinds").eq("is_media", true).order("display_name").limit(300);
+      return sb.from("profiles").select("id,display_name,avatar_url,links,link,media_area,media_kinds,media_name").eq("is_media", true).order("display_name").limit(300);
     }).then(function (r) {
       if (r.error) throw r.error;
       return { ok: true, items: r.data.map(function (p) {
-        return { id: p.id, name: p.display_name, avatar: p.avatar_url, links: linksOf(p), area: p.media_area || "", kinds: p.media_kinds || [] }; }) };
+        return { id: p.id, name: p.display_name, avatar: p.avatar_url, links: linksOf(p), area: p.media_area || "", kinds: p.media_kinds || [], media_name: p.media_name || "" }; }) };
     });
   }
   function albums(d) {     // album links of one meet
     return ready.then(function () {
-      return sb.from("meet_albums").select("id,user_id,url,created_at,profile:user_id(display_name)").eq("meet_id", d.meet_id).order("created_at").limit(20);
+      return sb.from("meet_albums").select("id,user_id,url,created_at,profile:user_id(display_name,is_media,media_name)").eq("meet_id", d.meet_id).order("created_at").limit(20);
     }).then(function (r) {
       if (r.error) throw r.error;
-      return { ok: true, items: r.data.map(function (a) { return { id: a.id, user_id: a.user_id, url: a.url, name: (a.profile || {}).display_name || "Someone" }; }) };
+      return { ok: true, items: r.data.map(function (a) { return { id: a.id, user_id: a.user_id, url: a.url, name: ((a.profile || {}).is_media && (a.profile || {}).media_name) || (a.profile || {}).display_name || "Someone" }; }) };
     });
   }
   function albumSave(d) {
@@ -521,6 +526,24 @@
     if (!ALBUM_HOST.test(u) || u.length > 300) return Promise.resolve({ ok: false, error: "Paste a Facebook, Instagram, Google Drive / Photos, YouTube or TikTok link." });
     return sb.from("meet_albums").upsert({ meet_id: d.meet_id, user_id: uid(), url: u }, { onConflict: "meet_id,user_id" }).select("id").then(expectOne);
   }
+  function mediaRequests() {   // site admin: Admin -> Media (waiting applications + who's approved)
+    return Promise.all([
+      sb.from("profiles").select("id,display_name,avatar_url,links,link,media_area,media_kinds,media_name,media_requested_at").eq("media_request", true).order("media_requested_at").limit(100),
+      mediaList()
+    ]).then(function (res) {
+      if (res[0].error) throw res[0].error;
+      var map = function (p) { return { id: p.id, name: p.display_name, avatar: p.avatar_url, links: linksOf(p), area: p.media_area || "", kinds: p.media_kinds || [],
+        media_name: p.media_name || "", at: p.media_requested_at ? toLocal(p.media_requested_at) : "" }; };
+      return { ok: true, waiting: res[0].data.map(map), approved: res[1].items || [] };
+    });
+  }
+  function mediaDecide(d) {
+    return sb.rpc("admin_media_decide", { p_user: d.user_id, p_ok: !!d.ok }).then(function (r) {
+      if (r.error) throw r.error;
+      return r.data ? { ok: true } : { ok: false, error: "That profile no longer exists." };
+    });
+  }
+  function mediaLeave() { return sb.rpc("media_leave").then(function (r) { if (r.error) throw r.error; return { ok: true }; }); }
   function albumDelete(d) { return sb.from("meet_albums").delete().eq("id", d.id).select("id").then(expectOne); }
 
   /* ---------- extra turf locations (crew owners / admins) ---------- */
@@ -740,10 +763,11 @@
     var qs = [c("meets", "status", "pending"), c("crews", "status", "pending"), c("places", "status", "pending"),
               c("meets", "status", "flagged"), c("crews", "status", "flagged"), c("places", "status", "flagged"),
               c("crew_members", "status", "pending"), sb.from("feedback").select("id", { count: "exact", head: true }).eq("status", "new")];
+    if (mediaOn()) qs.push(sb.from("profiles").select("id", { count: "exact", head: true }).eq("media_request", true));
     return Promise.all(qs).then(function (res) {
       res.forEach(function (r) { if (r.error) throw r.error; });
       var n = res.map(function (r) { return r.count || 0; });
-      return { ok: true, pending: n[0] + n[1] + n[2], reported: n[3] + n[4] + n[5], requests: n[6], feedback: n[7] };
+      return { ok: true, pending: n[0] + n[1] + n[2], reported: n[3] + n[4] + n[5], requests: n[6], feedback: n[7], media: n[8] || 0 };
     });
   }
 
@@ -852,6 +876,9 @@
       if (d.action === "plus_decide") return plusDecide(d);
       if (d.action === "plus_cancel") return plusCancel(d);
       if (d.action === "album_save") return albumSave(d);
+      if (d.action === "media_requests") return mediaRequests();
+      if (d.action === "media_decide") return mediaDecide(d);
+      if (d.action === "media_leave") return mediaLeave();
       if (d.action === "album_delete") return albumDelete(d);
       if (d.action === "goal_get") return goalGet();
       if (d.action === "goal_set") return goalSet(d);
