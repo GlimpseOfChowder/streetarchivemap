@@ -2675,7 +2675,7 @@
             : (cur.media_request ? "<div class='media-status wait'>⏳ Your media application is waiting for review</div>" : "") +
               "<label class='media-switch'><input type='checkbox' name='media_request'" + (cur.media_request ? " checked" : "") + "> 📷 Apply as media (I shoot meets)</label>") +
           "<div class='media-fields'" + (cur.media || cur.media_request ? "" : " hidden") + ">" +
-          "<label>Media page name <span class='muted'>(optional — e.g. your FB/IG page)</span><input name='media_name' maxlength='40' placeholder='e.g. Cheeky Minute' value='" + esc(cur.media_name || "") + "'></label>" +
+          "<label>Media page name <span class='muted'>(optional — e.g. your FB/IG page)</span><input name='media_name' maxlength='40' placeholder='e.g. Cheeky Minute, Afro.Visuals, Otousan' value='" + esc(cur.media_name || "") + "'></label>" +
           "<label>Area <span class='muted'>(where you usually shoot)</span><input name='media_area' maxlength='60' placeholder='e.g. Pampanga · Tarlac' value='" + esc(cur.media_area || "") + "'></label>" +
           "<div class='muted small'>What you shoot</div><div class='chips media-kinds'>" + MEDIA_KINDS.map(function (k) {
             return "<label class='chip chip-check'><input type='checkbox' name='media_kind' value='" + k[0] + "'" + ((cur.media_kinds || []).indexOf(k[0]) > -1 ? " checked" : "") + "><span>" + k[1] + "</span></label>";
