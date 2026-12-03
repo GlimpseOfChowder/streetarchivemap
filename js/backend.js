@@ -326,7 +326,7 @@
       sb.from("meets").select("id,title,start_at,visibility").eq("created_by", id).eq("status", "live").gte("start_at", new Date(Date.now() - 12 * 36e5).toISOString()).order("start_at").limit(10)
     ];
     qs.push(me ? sb.from("rsvps").select("meet_id,meet:meet_id(title,start_at,status)").eq("user_id", id) : Promise.resolve({ data: [] }));
-    if (mediaOn()) qs.push(sb.from("meet_albums").select("id,meet_id,url,created_at,meet:meet_id(title,start_at)").eq("user_id", id).order("created_at", { ascending: false }).limit(10));
+    if (mediaOn()) qs.push(sb.rpc("media_meets", { p_user: id }));   // "Meets covered" (update 37; empty unless approved media)
     return Promise.all(qs).then(function (res) {
       res.forEach(function (r) { if (r.error) throw r.error; });
       var p = res[0].data;
@@ -335,8 +335,9 @@
       return { ok: true, me: me, profile: {
           id: p.id, name: p.display_name, avatar: p.avatar_url, bio: p.bio, link: p.link, links: linksOf(p), joined: p.created_at, admin: !!p.is_admin,
           media: !!p.is_media, media_area: p.media_area || "", media_kinds: p.media_kinds || [], media_name: p.media_name || "", media_request: !!p.media_request },
-        albums: res[6] ? (res[6].data || []).filter(function (a) { return a.meet; }).map(function (a) {
-          return { id: a.id, meet_id: a.meet_id, url: a.url, title: a.meet.title, start: toLocal(a.meet.start_at) }; }) : [],
+        covered: res[6] ? (res[6].data || []).map(function (c) {
+          return { meet_id: c.meet_id, title: c.title, start: toLocal(c.start_at), url: c.album_url || "" }; }) : [],
+        covered_total: res[6] && res[6].data && res[6].data[0] ? Number(res[6].data[0].total) || 0 : 0,
         stats: { posted: +st.meets_posted || 0, attended: +st.meets_attended || 0, cars: +st.cars || 0, led: +st.crews_led || 0 },
         crews: res[2].data.filter(function (x) { return x.crew && x.crew.status === "live"; }).map(function (x) {
           return { id: x.crew_id, role: x.role, name: x.crew.name, logo: x.crew.logo_url, color: x.crew.color, verified: !!x.crew.verified }; }),
