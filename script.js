@@ -2325,7 +2325,7 @@
     var ids = Object.keys(n).sort(function (a, b) { return n[b] - n[a] || crewById[a].name.localeCompare(crewById[b].name); });
     var e = eventById[id], over = e && meetOver(e);
     var nMedia = MEDIA_ON ? items.filter(function (g) { return g.media; }).length : 0;
-    var mediaLine = nMedia ? "<div class='media-coming'>📷 " + nMedia + " media " + (over ? "came" : "coming") + "</div>" : "";
+    var mediaLine = nMedia ? "<div class='media-coming'><span class='mi'>📷</span>" + nMedia + " media " + (over ? "came" : "coming") + "</div>" : "";
     if (!ids.length) return mediaLine;
     var all = CREWSOPEN[id] || ids.length <= 5, show = all ? ids : ids.slice(0, 4);
     return mediaLine + "<span class='muted small'>" + (over ? "Crews that pulled up" : "Crews rolling in") + "</span><div class='crew-chips'>" + show.map(function (c) {
@@ -2368,7 +2368,9 @@
           var sub = [g.car, repLabel(g)].filter(Boolean).join(" · ");
           return "<li><a href='#' data-profile='" + esc(g.user_id) + "'><span class='mav sm'>" +
             (g.avatar ? "<img src='" + esc(thumb(g.avatar)) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(g.name)) + "</b>") +
-            "</span>" + esc(g.name) + (MEDIA_ON && g.media ? " <span class='media-tag'>📷 " + esc(g.media_name || "Media") + "</span>" : "") + "</a>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</li>";
+            "</span><span class='gname'>" + esc(g.name) + "</span></a>" +
+            (MEDIA_ON && g.media ? "<small class='media-sub'><span class='mi'>📷</span>" + esc(g.media_name || "Media") + "</small>" : "") +
+            (sub ? "<small>" + esc(sub) + "</small>" : "") + "</li>";
         }).join("") + "</ul>" : "<span class='muted small'>No one yet.</span>";
       }).catch(function (e) { box.innerHTML = "<span class='muted small'>" + esc(e.message || "Couldn't load") + "</span>"; });
       return;
@@ -2462,7 +2464,7 @@
     var badges = badgesFor(r);
     if (badges.length) h += "<div class='badges'>" + badges.map(function (x) { return "<span class='badge-chip' title='" + esc(x[1]) + "'>" + x[0] + " " + esc(x[1]) + "</span>"; }).join("") + "</div>";
     if (MEDIA_ON && p.media && (p.media_area || (p.media_kinds || []).length))
-      h += "<p class='media-line'>📷 " + esc(mediaKindsLabel(p.media_kinds) || "Media") + (p.media_area ? " · " + esc(p.media_area) : "") + "</p>";
+      h += "<p class='media-line'><span class='mi'>📷</span><span>" + esc(mediaKindsLabel(p.media_kinds) || "Media") + (p.media_area ? " · " + esc(p.media_area) : "") + "</span></p>";
     if (p.bio) h += "<p class='prof-bio'>" + esc(p.bio).replace(/\n/g, "<br>") + "</p>";
     if (r.me) h += "<div class='crew-actions'><button class='btn sm' data-prof-edit>Edit profile</button><button class='btn sm btn-accent' data-car-new>+ Add a ride</button></div>";
     // crews
@@ -2489,11 +2491,14 @@
         return "<li><a href='#' class='mname' data-goto-meet='" + esc(m.id) + "'>" + esc(m.title) + "<small>" + esc(d ? fmtFull.format(d) : "") + "</small></a></li>";
       }).join("") + "</ul>";
     }
-    if (MEDIA_ON && r.albums && r.albums.length) {
-      h += "<h5>Albums <b>" + r.albums.length + "</b></h5><ul class='member-list'>" + r.albums.map(function (a) {
-        var d = parseDate(a.start);
-        return "<li><a href='" + esc(safeUrl(a.url)) + "' target='_blank' rel='noopener' class='mname'>📷 " + esc(a.title) + "<small>" + esc(d ? fmtFull.format(d) : "") + " · " + esc(albumSite(a.url)) + "</small></a></li>";
-      }).join("") + "</ul>";
+    if (MEDIA_ON && p.media) {   // media portfolio: past public meets they pulled up to (archived ones too), with their album links
+      var cov = r.covered || [];
+      h += "<h5>Meets covered <b>" + (r.covered_total || cov.length) + "</b></h5>";
+      h += cov.length ? "<ul class='member-list covered-list'>" + cov.map(function (c) {
+        var d = parseDate(c.start), u = safeUrl(c.url);
+        return "<li><span class='mname'>" + esc(c.title) + "<small>" + esc(d ? fmtFull.format(d) : "") + "</small></span>" +
+          (u ? "<a class='btn sm' href='" + esc(u) + "' target='_blank' rel='noopener'>📷 Album · " + esc(albumSite(u)) + "</a>" : "<span class='tag tag-sample'>Attended</span>") + "</li>";
+      }).join("") + "</ul>" : "<p class='muted small'>" + (r.me ? "Tap “I'm pulling up” on meets you shoot — they'll show here after, and you can add your album link." : "No meets covered yet.") + "</p>";
     }
     if (r.meets.length) {
       h += "<h5>Upcoming meets they're hosting</h5><ul class='member-list'>" + r.meets.map(function (m) {
@@ -2531,6 +2536,7 @@
   }
   // Media tab: one small read when the tab is first opened (names, areas, links, 160 px avatars)
   var MEDIALIST = null, mediaKind = "";
+  var MEDIA_TOOLS_AT = 10;   // show the Photo/Video/Drone/Reels chips and search once this many media are listed
   function loadMedia() {
     if (!MEDIA_ON || !BE || !BE.mediaList) return;
     if (MEDIALIST) { renderMedia(); return; }
@@ -2541,9 +2547,12 @@
     }).catch(function (e) { $("#media-list").innerHTML = "<li class='muted small'>Couldn't load: " + esc(e.message || "") + "</li>"; });
   }
   function renderMedia() {
-    var q = ($("#media-search").value || "").trim().toLowerCase();
+    // filters + search only once the list is big enough to need them (early on: just show everyone)
+    var showTools = !!MEDIALIST && MEDIALIST.length >= MEDIA_TOOLS_AT;
+    $("#media-filters").hidden = !showTools; $("#media-search").hidden = !showTools;
+    var q = showTools ? ($("#media-search").value || "").trim().toLowerCase() : "", kind = showTools ? mediaKind : "";
     var list = (MEDIALIST || []).filter(function (m) {
-      return (!mediaKind || m.kinds.indexOf(mediaKind) > -1) && (!q || (m.name + " " + m.media_name + " " + m.area).toLowerCase().indexOf(q) > -1);
+      return (!kind || m.kinds.indexOf(kind) > -1) && (!q || (m.name + " " + m.media_name + " " + m.area).toLowerCase().indexOf(q) > -1);
     });
     $("#media-count").textContent = MEDIALIST && MEDIALIST.length ? MEDIALIST.length : "";
     $("#media-list").innerHTML = list.length ? list.map(function (m) {
@@ -2676,7 +2685,7 @@
               "<label class='media-switch'><input type='checkbox' name='media_request'" + (cur.media_request ? " checked" : "") + "> 📷 Apply as media (I shoot meets)</label>") +
           "<div class='media-fields'" + (cur.media || cur.media_request ? "" : " hidden") + ">" +
           "<label>Media page name <span class='muted'>(optional — e.g. your FB/IG page)</span><input name='media_name' maxlength='40' placeholder='e.g. Cheeky Minute, Afro.Visuals, Otousan' value='" + esc(cur.media_name || "") + "'></label>" +
-          "<label>Area <span class='muted'>(where you usually shoot)</span><input name='media_area' maxlength='60' placeholder='e.g. Pampanga · Tarlac' value='" + esc(cur.media_area || "") + "'></label>" +
+          "<label>Area <span class='muted'>(where you're based / usually shoot)</span><input name='media_area' maxlength='60' list='ph-areas' autocomplete='off' placeholder='Pick a city or province, e.g. Tarlac City, Tarlac' value='" + esc(cur.media_area || "") + "'></label>" +
           "<div class='muted small'>What you shoot</div><div class='chips media-kinds'>" + MEDIA_KINDS.map(function (k) {
             return "<label class='chip chip-check'><input type='checkbox' name='media_kind' value='" + k[0] + "'" + ((cur.media_kinds || []).indexOf(k[0]) > -1 ? " checked" : "") + "><span>" + k[1] + "</span></label>";
           }).join("") + "</div><p class='muted small'>" + (cur.media ? "Your socials above are shown in the Media tab. When you pull up to a meet you can add your album link after." :
