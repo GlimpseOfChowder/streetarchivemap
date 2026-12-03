@@ -310,23 +310,31 @@
   }
 
   /* ---------- profiles & My Garage ---------- */
+  // Media features (update 34) are only asked for once script.js switches them on (MEDIA_LIVE or #mediatest),
+  // so the site keeps working before supabase/update-34-media.sql has been run.
+  function mediaOn() { return !!window.SA_MEDIA; }
+  var MEDIA_COLS = ",is_media,media_area,media_kinds";
   function profile(d) {
     var id = d.user_id || uid(), me = id === uid();
     var qs = [
-      sb.from("profiles").select("id,display_name,avatar_url,bio,link,links,created_at,is_admin").eq("id", id).maybeSingle(),
+      sb.from("profiles").select("id,display_name,avatar_url,bio,link,links,created_at,is_admin" + (mediaOn() ? MEDIA_COLS : "")).eq("id", id).maybeSingle(),
       sb.rpc("profile_stats", { uid: id }),
       sb.from("crew_members").select("crew_id,role,status,crew:crew_id(name,logo_url,color,verified,status)").eq("user_id", id).eq("status", "active"),
       sb.from("cars").select("*").eq("owner", id).order("created_at"),
       sb.from("meets").select("id,title,start_at,visibility").eq("created_by", id).eq("status", "live").gte("start_at", new Date(Date.now() - 12 * 36e5).toISOString()).order("start_at").limit(10)
     ];
-    if (me) qs.push(sb.from("rsvps").select("meet_id,meet:meet_id(title,start_at,status)").eq("user_id", id));
+    qs.push(me ? sb.from("rsvps").select("meet_id,meet:meet_id(title,start_at,status)").eq("user_id", id) : Promise.resolve({ data: [] }));
+    if (mediaOn()) qs.push(sb.from("meet_albums").select("id,meet_id,url,created_at,meet:meet_id(title,start_at)").eq("user_id", id).order("created_at", { ascending: false }).limit(10));
     return Promise.all(qs).then(function (res) {
       res.forEach(function (r) { if (r.error) throw r.error; });
       var p = res[0].data;
       if (!p) return { ok: false, error: "This profile doesn't exist anymore." };
       var st = (res[1].data && res[1].data[0]) || {};
       return { ok: true, me: me, profile: {
-          id: p.id, name: p.display_name, avatar: p.avatar_url, bio: p.bio, link: p.link, links: linksOf(p), joined: p.created_at, admin: !!p.is_admin },
+          id: p.id, name: p.display_name, avatar: p.avatar_url, bio: p.bio, link: p.link, links: linksOf(p), joined: p.created_at, admin: !!p.is_admin,
+          media: !!p.is_media, media_area: p.media_area || "", media_kinds: p.media_kinds || [] },
+        albums: res[6] ? (res[6].data || []).filter(function (a) { return a.meet; }).map(function (a) {
+          return { id: a.id, meet_id: a.meet_id, url: a.url, title: a.meet.title, start: toLocal(a.meet.start_at) }; }) : [],
         stats: { posted: +st.meets_posted || 0, attended: +st.meets_attended || 0, cars: +st.cars || 0, led: +st.crews_led || 0 },
         crews: res[2].data.filter(function (x) { return x.crew && x.crew.status === "live"; }).map(function (x) {
           return { id: x.crew_id, role: x.role, name: x.crew.name, logo: x.crew.logo_url, color: x.crew.color, verified: !!x.crew.verified }; }),
@@ -357,6 +365,12 @@
     var row = { display_name: clean(d.name, 40), bio: multiline(d.bio, 300), link: links[0] || "", links: links };
     if (!row.display_name) return Promise.resolve({ ok: false, error: "Your name can't be empty." });
     if (d.avatar !== undefined) row.avatar_url = d.avatar || "";
+    if (d.media !== undefined && mediaOn()) {
+      row.is_media = !!d.media;
+      row.media_area = clean(d.media_area, 60);
+      row.media_kinds = (Array.isArray(d.media_kinds) ? d.media_kinds : []).filter(function (k, i, a) {
+        return MEDIA_KINDS.indexOf(k) > -1 && a.indexOf(k) === i; });
+    }
     return sb.from("profiles").update(row).eq("id", uid()).select("id").then(function (r) {
       var res = expectOne(r);
       // tidy up: remove the previous uploaded photo when it was replaced
@@ -414,9 +428,9 @@
   }
   // Your name + photo as saved in your profile (may differ from Google's).
   function myBasics() {
-    return sb.from("profiles").select("display_name,avatar_url").eq("id", uid()).maybeSingle().then(function (r) {
+    return sb.from("profiles").select("display_name,avatar_url" + (mediaOn() ? ",is_media" : "")).eq("id", uid()).maybeSingle().then(function (r) {
       if (r.error) throw r.error;
-      return { ok: true, name: r.data ? r.data.display_name : "", avatar: r.data ? r.data.avatar_url : "" };
+      return { ok: true, name: r.data ? r.data.display_name : "", avatar: r.data ? r.data.avatar_url : "", media: !!(r.data && r.data.is_media) };
     });
   }
   function uploadCarPhoto(d) {
@@ -459,7 +473,7 @@
   function unrsvp(d) { return sb.from("rsvps").delete().eq("meet_id", d.meet_id).eq("user_id", uid()).select("meet_id").then(expectOne); }
   function going(d) {
     return ready.then(function () {
-      return sb.from("rsvps").select("user_id,created_at,profile:user_id(display_name,avatar_url),car:car_id(year,make,model,nickname,crew_ids)")
+      return sb.from("rsvps").select("user_id,created_at,profile:user_id(display_name,avatar_url" + (mediaOn() ? ",is_media" : "") + "),car:car_id(year,make,model,nickname,crew_ids)")
         .eq("meet_id", d.meet_id).order("created_at").limit(100);
     }).then(function (r) {
       if (r.error) throw r.error;
@@ -471,13 +485,43 @@
         ((m && m.data) || []).forEach(function (x) { (crewsOf[x.user_id] = crewsOf[x.user_id] || []).push(x.crew_id); });
         return { ok: true, items: rows.map(function (x) {
           var c = x.car;
-          return { user_id: x.user_id, name: (x.profile || {}).display_name || "Someone", avatar: (x.profile || {}).avatar_url || "",
+          return { user_id: x.user_id, name: (x.profile || {}).display_name || "Someone", avatar: (x.profile || {}).avatar_url || "", media: !!(x.profile || {}).is_media,
                    car: c ? (nick(c.nickname) ? nick(c.nickname) + " · " : "") + [c.year, c.make, c.model].filter(Boolean).join(" ") : "",
                    crews: crewsOf[x.user_id] || [], car_crews: c && Array.isArray(c.crew_ids) ? c.crew_ids : null };
         }) };
       });
     });
   }
+
+  /* ---------- Media people + album links after meets (update 34) ---------- */
+  var MEDIA_KINDS = ["photo", "video", "drone", "reels"];
+  // allowed album hosts — same list as album_url_ok() in update-34 (the database checks it again)
+  var ALBUM_HOST = /^https:\/\/([a-z0-9-]+\.)*(facebook\.com|fb\.com|fb\.watch|instagram\.com|drive\.google\.com|photos\.google\.com|photos\.app\.goo\.gl|youtube\.com|youtu\.be|tiktok\.com)(\/[^\s"'<>]*)?$/i;
+  function mediaList() {   // the Media tab: everyone with the tag (small rows, tiny avatars)
+    return ready.then(function () {
+      return sb.from("profiles").select("id,display_name,avatar_url,links,link,media_area,media_kinds").eq("is_media", true).order("display_name").limit(300);
+    }).then(function (r) {
+      if (r.error) throw r.error;
+      return { ok: true, items: r.data.map(function (p) {
+        return { id: p.id, name: p.display_name, avatar: p.avatar_url, links: linksOf(p), area: p.media_area || "", kinds: p.media_kinds || [] }; }) };
+    });
+  }
+  function albums(d) {     // album links of one meet
+    return ready.then(function () {
+      return sb.from("meet_albums").select("id,user_id,url,created_at,profile:user_id(display_name)").eq("meet_id", d.meet_id).order("created_at").limit(20);
+    }).then(function (r) {
+      if (r.error) throw r.error;
+      return { ok: true, items: r.data.map(function (a) { return { id: a.id, user_id: a.user_id, url: a.url, name: (a.profile || {}).display_name || "Someone" }; }) };
+    });
+  }
+  function albumSave(d) {
+    var u = String(d.url || "").trim();
+    if (/^http:\/\//i.test(u)) u = "https://" + u.slice(7);
+    if (u && !/^https?:\/\//i.test(u)) u = "https://" + u;
+    if (!ALBUM_HOST.test(u) || u.length > 300) return Promise.resolve({ ok: false, error: "Paste a Facebook, Instagram, Google Drive / Photos, YouTube or TikTok link." });
+    return sb.from("meet_albums").upsert({ meet_id: d.meet_id, user_id: uid(), url: u }, { onConflict: "meet_id,user_id" }).select("id").then(expectOne);
+  }
+  function albumDelete(d) { return sb.from("meet_albums").delete().eq("id", d.id).select("id").then(expectOne); }
 
   /* ---------- extra turf locations (crew owners / admins) ---------- */
   // the same crew / shop already has a location in this spot (update 25)
@@ -807,6 +851,8 @@
       if (d.action === "plus_admin") return plusAdminList();
       if (d.action === "plus_decide") return plusDecide(d);
       if (d.action === "plus_cancel") return plusCancel(d);
+      if (d.action === "album_save") return albumSave(d);
+      if (d.action === "album_delete") return albumDelete(d);
       if (d.action === "goal_get") return goalGet();
       if (d.action === "goal_set") return goalSet(d);
       if (d.action === "admin_list") return adminList();
@@ -851,6 +897,8 @@
     crewPanel: function (d) { return ready.then(function () { return crewPanel(d); }).catch(function (e) { return { ok: false, error: friendly(e) }; }); },
     profile: function (d) { return ready.then(function () { return profile(d); }).catch(function (e) { return { ok: false, error: friendly(e) }; }); },
     going: function (d) { return going(d).catch(function (e) { return { ok: false, error: friendly(e) }; }); },
+    mediaList: function () { return mediaList().catch(function (e) { return { ok: false, error: friendly(e) }; }); },
+    albums: function (d) { return albums(d).catch(function (e) { return { ok: false, error: friendly(e) }; }); },
     memberCounts: memberCounts,
     goalGet: function () { return ready.then(goalGet).catch(function (e) { return { ok: false, error: friendly(e) }; }); },   // public: one tiny read for the goal bar
     call: call,
