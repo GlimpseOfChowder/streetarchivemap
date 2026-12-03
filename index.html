@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=20261204b">
+  <link rel="stylesheet" href="styles.css?v=20261204c">
 </head>
 <body>
 
@@ -95,6 +95,7 @@
       <button class="tab active" data-tab="meets" role="tab">Meets <span id="new-badge" class="badge" hidden></span></button>
       <button class="tab" data-tab="crews" role="tab">Crews <span id="crew-count" class="count"></span></button>
       <button class="tab" data-tab="places" role="tab">Places <span id="place-count" class="count"></span></button>
+      <button class="tab" data-tab="media" role="tab" hidden>Media <span id="media-count" class="count"></span></button>
     </nav>
 
     <section id="tab-meets" class="tab-body">
@@ -118,6 +119,18 @@
       <select id="place-tag" class="tag-select" aria-label="Specialty"><option value="">All specialties</option></select>
       <p class="list-hint muted small" id="place-hint">Tap a type of shop to see the list.</p>
       <ul id="place-list" class="list"></ul>
+    </section>
+
+    <section id="tab-media" class="tab-body" hidden>
+      <div class="chips" id="media-filters">
+        <button class="chip active" data-k="">All</button>
+        <button class="chip" data-k="photo">Photo</button>
+        <button class="chip" data-k="video">Video</button>
+        <button class="chip" data-k="drone">Drone</button>
+        <button class="chip" data-k="reels">Reels</button>
+      </div>
+      <input id="media-search" class="media-search" type="search" placeholder="Search name or area…" aria-label="Search media">
+      <ul id="media-list" class="list media-list"></ul>
     </section>
 
     <footer class="panel-foot">
@@ -525,10 +538,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261204b"></script>
-  <script src="js/backend.js?v=20261204b"></script>
-  <script src="data/crews.js?v=20261204b"></script>
-  <script src="data/events.js?v=20261204b"></script>
+  <script src="js/config.js?v=20261204c"></script>
+  <script src="js/backend.js?v=20261204c"></script>
+  <script src="data/crews.js?v=20261204c"></script>
+  <script src="data/events.js?v=20261204c"></script>
   <div id="tip-panel" class="modal" hidden>
     <div class="modal-card tip-card" role="dialog" aria-modal="true" aria-labelledby="tip-title">
       <button class="modal-x" data-tip-close aria-label="Close">×</button>
@@ -575,7 +588,7 @@
     </div>
   </div>
   <datalist id="ph-areas"></datalist>
-  <script src="data/ph-places.js?v=20261204b"></script>
-  <script src="script.js?v=20261204b"></script>
+  <script src="data/ph-places.js?v=20261204c"></script>
+  <script src="script.js?v=20261204c"></script>
 </body>
 </html>

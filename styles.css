@@ -928,3 +928,28 @@ a.mname { color: var(--text); text-decoration: none; }
 .acct-grp > .acct-posts { margin: 0; padding: 0 8px 8px; }
 .acct-req { padding: 1px 7px; border-radius: 999px; background: var(--acc); color: #111; font-size: 10px; letter-spacing: .04em; text-transform: none; }
 .acct-grp + .acct-actions { margin-top: 12px; }
+
+/* ================= Media people + album links (update 34) ================= */
+.media-search { width: 100%; margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: #12151c; color: var(--text); }
+.media-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.media-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.02); }
+.media-row > a { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--text); text-decoration: none; }
+.media-row .mav { width: 40px; height: 40px; }
+.media-who { display: flex; flex-direction: column; min-width: 0; }
+.media-who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.media-who small { color: var(--muted); font-size: 12px; }
+.media-row .soc-row { margin-top: 0; flex: none; }
+.media-tag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: rgba(255,214,10,.12); border: 1px solid rgba(255,214,10,.4); color: var(--acc); margin-left: 4px; }
+.media-coming { font-size: 12px; font-weight: 700; color: var(--acc); margin: 4px 0; }
+.media-line { margin: 6px 0; color: var(--muted); font-size: 13px; }
+.media-edit { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 10px 0; }
+.media-switch { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.media-fields { margin-top: 8px; display: grid; gap: 8px; }
+.albums { margin: 8px 0; }
+.album-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.album-btn { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; }
+.album-btn .btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+.album-x { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 12px; padding: 4px 6px; }
+.album-x.confirm { color: #ff6b6b; font-weight: 700; }
+.album-form { display: flex; gap: 6px; margin-top: 6px; }
+.album-form input { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: #12151c; color: var(--text); }

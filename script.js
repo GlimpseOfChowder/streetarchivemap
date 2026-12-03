@@ -54,6 +54,16 @@
   // "Keep Street Archive alive" goal bar. Hidden for everyone until this is true (planned for January).
   // To preview it before then, open the site with #goaltest once, e.g. https://streetarchivemap.com/#goaltest (remembered in localStorage "sa-goaltest").
   var GOAL_BAR_LIVE = false;
+  // Media people + album links (update 34). Turn on ONLY after supabase/update-34-media.sql has been run.
+  // Preview on one device first: open the site with #mediatest (remembered in localStorage "sa-mediatest"); #mediatestoff ends it.
+  var MEDIA_LIVE = false;
+  var MEDIA_ON = MEDIA_LIVE;
+  try {
+    if (/mediatestoff/.test(location.hash)) localStorage.removeItem("sa-mediatest");
+    else if (/mediatest/.test(location.hash)) localStorage.setItem("sa-mediatest", "1");
+    MEDIA_ON = MEDIA_LIVE || localStorage.getItem("sa-mediatest") === "1";
+  } catch (e) {}
+  window.SA_MEDIA = MEDIA_ON;   // js/backend.js only asks for the media columns when this is on
   var TIP_SHOWN = false;      // set by the tip block at the bottom: tip link allowed here (not in the Play app)
   var goalApply = null;       // set by the goal bar block at the bottom; the Admin "Goal" box uses it to refresh the bar
   function peso(n) { return "₱" + Number(n || 0).toLocaleString("en-US"); }
@@ -719,6 +729,7 @@
     if (e.details) html += "<p>" + esc(e.details) + "</p>";
     if (e.by_id) html += "<div class='posted-by'>Posted by <a href='#' data-profile='" + esc(e.by_id) + "'>" + esc(e.by || "a member") + "</a></div>";
     html += rsvpBlock(e);
+    html += albumBlock(e);
     html += "<div class='actions'>";
     if (!meetOver(e)) {
       html += "<button class='btn sm" + (reminders[e.id] ? " btn-accent" : "") + "' data-remind='" + esc(e.id) + "'>" + (reminders[e.id] ? "🔔 Reminder on" : "🔔 Remind me") + "</button>";
@@ -1091,7 +1102,8 @@
     });
   })();
 
-  var TAB_ORDER = ["meets", "crews", "places"];
+  var TAB_ORDER = MEDIA_ON ? ["meets", "crews", "places", "media"] : ["meets", "crews", "places"];
+  if (MEDIA_ON && $(".tab[data-tab='media']")) $(".tab[data-tab='media']").hidden = false;
   function tabIndex() { var a = $(".tab.active"); return Math.max(0, TAB_ORDER.indexOf(a ? a.dataset.tab : "meets")); }
   // from = "left" means the new tab slides in from the right (you swiped left)
   function switchTab(name, from) {
@@ -1109,6 +1121,8 @@
       $("#tab-meets").hidden = b.dataset.tab !== "meets";
       $("#tab-crews").hidden = b.dataset.tab !== "crews";
       $("#tab-places").hidden = b.dataset.tab !== "places";
+      if ($("#tab-media")) $("#tab-media").hidden = b.dataset.tab !== "media";
+      if (b.dataset.tab === "media") loadMedia();
       if (b.dataset.tab === "meets") markSeen();
       if (mq.matches && sheet === "peek") setSheet("full");
     };
@@ -2206,6 +2220,7 @@
     if (MYBASICS.name) auth.name = MYBASICS.name;
     if (MYBASICS.avatar && !/(fbcdn\.net|fbsbx\.com|facebook\.com)/i.test(MYBASICS.avatar)) auth.picture = MYBASICS.avatar;   // Facebook photo links expire
     renderAccount();
+    if (MEDIA_ON) Object.keys(ALBUMS).forEach(refreshAlbums);   // "Add your album link" depends on the Media tag
   }
   function loadMyBasics() {
     if (!AUTH_ON || !authValid()) { MYBASICS = null; return Promise.resolve(); }
@@ -2278,9 +2293,12 @@
     var items = GOINGLIST[id] || [], n = {};
     items.forEach(function (g) { repCrews(g).forEach(function (c) { n[c] = (n[c] || 0) + 1; }); });
     var ids = Object.keys(n).sort(function (a, b) { return n[b] - n[a] || crewById[a].name.localeCompare(crewById[b].name); });
-    if (!ids.length) return "";
-    var e = eventById[id], over = e && meetOver(e), all = CREWSOPEN[id] || ids.length <= 5, show = all ? ids : ids.slice(0, 4);
-    return "<span class='muted small'>" + (over ? "Crews that pulled up" : "Crews rolling in") + "</span><div class='crew-chips'>" + show.map(function (c) {
+    var e = eventById[id], over = e && meetOver(e);
+    var nMedia = MEDIA_ON ? items.filter(function (g) { return g.media; }).length : 0;
+    var mediaLine = nMedia ? "<div class='media-coming'>📷 " + nMedia + " media " + (over ? "came" : "coming") + "</div>" : "";
+    if (!ids.length) return mediaLine;
+    var all = CREWSOPEN[id] || ids.length <= 5, show = all ? ids : ids.slice(0, 4);
+    return mediaLine + "<span class='muted small'>" + (over ? "Crews that pulled up" : "Crews rolling in") + "</span><div class='crew-chips'>" + show.map(function (c) {
       return "<a href='#' class='crew-chip' data-goto-crew='" + esc(c) + "' style='--c:" + esc(routeColor(crewById[c].color)) + "'>" + esc(crewById[c].name) + (n[c] > 1 ? " <b>×" + n[c] + "</b>" : "") + "</a>";
     }).join("") + (ids.length > show.length ? "<button type='button' class='crew-chip more' data-crews-more='" + esc(id) + "' title='Show all crews'>+" + (ids.length - show.length) + " more</button>"
       : CREWSOPEN[id] ? "<button type='button' class='crew-chip more' data-crews-more='" + esc(id) + "'>Show less</button>" : "") + "</div>";
@@ -2320,7 +2338,7 @@
           var sub = [g.car, repLabel(g)].filter(Boolean).join(" · ");
           return "<li><a href='#' data-profile='" + esc(g.user_id) + "'><span class='mav sm'>" +
             (g.avatar ? "<img src='" + esc(thumb(g.avatar)) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(g.name)) + "</b>") +
-            "</span>" + esc(g.name) + "</a>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</li>";
+            "</span>" + esc(g.name) + (MEDIA_ON && g.media ? " <span class='media-tag'>📷 Media</span>" : "") + "</a>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</li>";
         }).join("") + "</ul>" : "<span class='muted small'>No one yet.</span>";
       }).catch(function (e) { box.innerHTML = "<span class='muted small'>" + esc(e.message || "Couldn't load") + "</span>"; });
       return;
@@ -2375,6 +2393,7 @@
   function badgesFor(r) {
     var b = [], st = r.stats;
     if (r.profile.admin) b.push(["⭐", "Street Archive admin"]);
+    if (MEDIA_ON && r.profile.media) b.push(["📷", "Media"]);
     if (new Date(r.profile.joined) < FOUNDING_BEFORE) b.push(["🏁", "Founding member"]);
     if (r.crews.some(function (c) { return c.role === "owner"; })) b.push(["👑", "Crew owner"]);
     else if (r.crews.some(function (c) { return c.role === "admin"; })) b.push(["🛡️", "Crew admin"]);
@@ -2412,6 +2431,8 @@
       socialRow(p.links && p.links.length ? p.links : [link]) + "</div></div>";
     var badges = badgesFor(r);
     if (badges.length) h += "<div class='badges'>" + badges.map(function (x) { return "<span class='badge-chip' title='" + esc(x[1]) + "'>" + x[0] + " " + esc(x[1]) + "</span>"; }).join("") + "</div>";
+    if (MEDIA_ON && p.media && (p.media_area || (p.media_kinds || []).length))
+      h += "<p class='media-line'>📷 " + esc(mediaKindsLabel(p.media_kinds) || "Media") + (p.media_area ? " · " + esc(p.media_area) : "") + "</p>";
     if (p.bio) h += "<p class='prof-bio'>" + esc(p.bio).replace(/\n/g, "<br>") + "</p>";
     if (r.me) h += "<div class='crew-actions'><button class='btn sm' data-prof-edit>Edit profile</button><button class='btn sm btn-accent' data-car-new>+ Add a ride</button></div>";
     // crews
@@ -2438,6 +2459,12 @@
         return "<li><a href='#' class='mname' data-goto-meet='" + esc(m.id) + "'>" + esc(m.title) + "<small>" + esc(d ? fmtFull.format(d) : "") + "</small></a></li>";
       }).join("") + "</ul>";
     }
+    if (MEDIA_ON && r.albums && r.albums.length) {
+      h += "<h5>Albums <b>" + r.albums.length + "</b></h5><ul class='member-list'>" + r.albums.map(function (a) {
+        var d = parseDate(a.start);
+        return "<li><a href='" + esc(safeUrl(a.url)) + "' target='_blank' rel='noopener' class='mname'>📷 " + esc(a.title) + "<small>" + esc(d ? fmtFull.format(d) : "") + " · " + esc(albumSite(a.url)) + "</small></a></li>";
+      }).join("") + "</ul>";
+    }
     if (r.meets.length) {
       h += "<h5>Upcoming meets they're hosting</h5><ul class='member-list'>" + r.meets.map(function (m) {
         var d = parseDate(m.start);
@@ -2447,7 +2474,8 @@
     }
     $("#profile-title").textContent = r.me ? "My profile" : "Profile";
     $("#profile-body").innerHTML = h;
-    $("#profile-body").dataset.json = JSON.stringify({ name: p.name, bio: p.bio, link: p.link, links: p.links && p.links.length ? p.links : (p.link ? [p.link] : []), avatar: p.avatar });
+    $("#profile-body").dataset.json = JSON.stringify({ name: p.name, bio: p.bio, link: p.link, links: p.links && p.links.length ? p.links : (p.link ? [p.link] : []), avatar: p.avatar,
+      media: !!p.media, media_area: p.media_area || "", media_kinds: p.media_kinds || [] });
   }
   function closeProfile() { $("#profile-panel").hidden = true; profileId = null; }
   // jump to a meet / crew from a profile
@@ -2455,6 +2483,130 @@
     if (e.target.id === "profile-panel") { closeProfile(); return; }
     if (e.target.closest("[data-goto-meet],[data-goto-crew]")) closeProfile();
   }, true);
+
+  /* ---------------- Media people + album links after meets (update 34, behind MEDIA_ON) ---------------- */
+  var MEDIA_KINDS = [["photo", "Photo"], ["video", "Video"], ["drone", "Drone"], ["reels", "Reels"]];
+  function mediaKindsLabel(kinds) {
+    return MEDIA_KINDS.filter(function (k) { return (kinds || []).indexOf(k[0]) > -1; }).map(function (k) { return k[1]; }).join(", ");
+  }
+  function albumSite(u) {
+    var h = ""; try { h = new URL(u).hostname.toLowerCase(); } catch (e) { return "Album"; }
+    if (/(^|\.)(facebook\.com|fb\.com|fb\.watch)$/.test(h)) return "Facebook";
+    if (/(^|\.)instagram\.com$/.test(h)) return "Instagram";
+    if (/(^|\.)drive\.google\.com$/.test(h)) return "Google Drive";
+    if (/(^|\.)(photos\.google\.com|photos\.app\.goo\.gl)$/.test(h)) return "Google Photos";
+    if (/(^|\.)(youtube\.com|youtu\.be)$/.test(h)) return "YouTube";
+    if (/(^|\.)tiktok\.com$/.test(h)) return "TikTok";
+    return "Album";
+  }
+  // Media tab: one small read when the tab is first opened (names, areas, links, 160 px avatars)
+  var MEDIALIST = null, mediaKind = "";
+  function loadMedia() {
+    if (!MEDIA_ON || !BE || !BE.mediaList) return;
+    if (MEDIALIST) { renderMedia(); return; }
+    $("#media-list").innerHTML = "<li class='muted small'>Loading…</li>";
+    BE.mediaList().then(function (r) {
+      if (!r.ok) throw new Error(r.error);
+      MEDIALIST = r.items; renderMedia();
+    }).catch(function (e) { $("#media-list").innerHTML = "<li class='muted small'>Couldn't load: " + esc(e.message || "") + "</li>"; });
+  }
+  function renderMedia() {
+    var q = ($("#media-search").value || "").trim().toLowerCase();
+    var list = (MEDIALIST || []).filter(function (m) {
+      return (!mediaKind || m.kinds.indexOf(mediaKind) > -1) && (!q || (m.name + " " + m.area).toLowerCase().indexOf(q) > -1);
+    });
+    $("#media-count").textContent = MEDIALIST ? MEDIALIST.length : "";
+    $("#media-list").innerHTML = list.length ? list.map(function (m) {
+      return "<li class='media-row'><a href='#' data-profile='" + esc(m.id) + "'><span class='mav'>" +
+        (m.avatar ? "<img src='" + esc(thumb(m.avatar)) + "' alt='' loading='lazy' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(m.name || "?")) + "</b>") + "</span>" +
+        "<span class='media-who'><b>" + esc(m.name || "Media") + "</b><small>" + esc([mediaKindsLabel(m.kinds), m.area].filter(Boolean).join(" · ")) + "</small></span></a>" +
+        socialRow(m.links, m.name) + "</li>";
+    }).join("") : "<li class='muted small'>" + (MEDIALIST && MEDIALIST.length ? "No one matches." :
+      "No media people yet. Shoot meets? Turn on 📷 Media in Edit profile.") + "</li>";
+  }
+  if (MEDIA_ON && $("#tab-media")) {
+    $("#media-search").addEventListener("input", renderMedia);
+    $$("#media-filters .chip").forEach(function (c) {
+      c.onclick = function () {
+        mediaKind = c.dataset.k || "";
+        $$("#media-filters .chip").forEach(function (x) { x.classList.toggle("active", x === c); });
+        renderMedia();
+      };
+    });
+  }
+  // profile edit: show the media fields only when the switch is on
+  document.addEventListener("change", function (e) {
+    if (e.target && e.target.name === "media" && e.target.closest("#prof-form")) {
+      var box = e.target.closest(".media-edit").querySelector(".media-fields"); if (box) box.hidden = !e.target.checked;
+    }
+  });
+
+  // Album links on a meet: shown once the meet has started (loaded per meet, only when its card is opened)
+  var ALBUMS = {}, albumsLoading = {};
+  function albumBlock(e) {
+    if (!MEDIA_ON || !BE || !BE.albums || e._src !== "sheet" || e.startD > Date.now()) return "";
+    var id = e.id;
+    if (!ALBUMS[id] && !albumsLoading[id]) setTimeout(function () { loadAlbums(id); }, 0);
+    return "<div class='albums' data-albums-for='" + esc(id) + "'>" + albumInner(e) + "</div>";
+  }
+  function loadAlbums(id) {
+    albumsLoading[id] = BE.albums({ meet_id: id }).then(function (r) {
+      delete albumsLoading[id];
+      if (!r.ok) return;
+      ALBUMS[id] = r.items; refreshAlbums(id);
+    }, function () { delete albumsLoading[id]; });
+  }
+  function refreshAlbums(id) {
+    var e = eventById[id]; if (!e) return;
+    document.querySelectorAll("[data-albums-for='" + id + "']").forEach(function (el) { el.innerHTML = albumInner(e); });
+  }
+  function canAddAlbum(e) {
+    if (!authValid() || !auth) return false;
+    return e.by_id === auth.id || (!!(MYBASICS && MYBASICS.media) && MYRSVP[e.id] !== undefined);
+  }
+  function albumInner(e) {
+    var items = ALBUMS[e.id], me = auth && authValid() ? auth.id : "";
+    if (!items) return "";
+    var mine = items.filter(function (a) { return a.user_id === me; })[0];
+    var h = items.length ? "<div class='muted small'>📸 Albums</div><div class='album-btns'>" + items.map(function (a) {
+      var del = me && (a.user_id === me || e.by_id === me || ROLE.admin);
+      return "<span class='album-btn'><a class='btn sm' href='" + esc(safeUrl(a.url)) + "' target='_blank' rel='noopener'>📷 " + esc(a.name) + "'s album · " + esc(albumSite(a.url)) + "</a>" +
+        (del ? "<button type='button' class='album-x' data-album-del='" + esc(a.id) + "' data-meet='" + esc(e.id) + "' title='Remove this album'>✕</button>" : "") + "</span>";
+    }).join("") + "</div>" : "";
+    if (canAddAlbum(e) && items.length < 20)
+      h += "<button type='button' class='btn sm album-add' data-album-add='" + esc(e.id) + "'>" + (mine ? "✏️ Change your album link" : "📸 Add your album link") + "</button>";
+    return h;
+  }
+  document.addEventListener("click", function (ev) {
+    var add = ev.target.closest("[data-album-add]"), save = ev.target.closest("[data-album-save]"), del = ev.target.closest("[data-album-del]");
+    if (!add && !save && !del) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (add) {
+      var id = add.dataset.albumAdd, mine = (ALBUMS[id] || []).filter(function (a) { return auth && a.user_id === auth.id; })[0];
+      add.outerHTML = "<div class='album-form'><input type='url' maxlength='300' placeholder='Paste your FB / IG / Drive / YouTube / TikTok album link' value='" + esc(mine ? mine.url : "") + "'>" +
+        "<button type='button' class='btn sm btn-accent' data-album-save='" + esc(id) + "'>Save</button></div>";
+      return;
+    }
+    if (save) {
+      var mid = save.dataset.albumSave, inp = save.parentNode.querySelector("input");
+      save.disabled = true; save.textContent = "Saving…";
+      api({ action: "album_save", meet_id: mid, url: inp.value }).then(function (r) {
+        if (!r.ok) throw new Error(r.error);
+        toast("Album added 📸"); delete ALBUMS[mid]; loadAlbums(mid);
+      }).catch(function (err) { save.disabled = false; save.textContent = "Save"; toast("Couldn't save", err.message); });
+      return;
+    }
+    if (!del.classList.contains("confirm")) {   // tap twice to remove
+      del.classList.add("confirm"); del.textContent = "Remove?";
+      setTimeout(function () { if (del.isConnected) { del.classList.remove("confirm"); del.textContent = "✕"; } }, 4000);
+      return;
+    }
+    var meetId = del.dataset.meet;
+    api({ action: "album_delete", id: del.dataset.albumDel }).then(function (r) {
+      if (!r.ok) throw new Error(r.error);
+      toast("Album removed"); delete ALBUMS[meetId]; loadAlbums(meetId);
+    }).catch(function (err) { toast("Couldn't remove", err.message); });
+  });
 
   // edit profile (inline form)
   document.addEventListener("click", function (e) {
@@ -2476,6 +2628,12 @@
         "<label>Socials <span class='muted'>(up to 3 — Instagram, FB, TikTok…)</span>" +
         [0, 1, 2].map(function (i) { var l = (cur.links || [])[i] || (i === 0 ? cur.link || "" : "");
           return "<input name='link" + (i + 1) + "' maxlength='200' class='" + (i ? "link-more" : "") + "' placeholder='" + ["@yourhandle or https://…", "https://facebook.com/… (optional)", "https://tiktok.com/@… (optional)"][i] + "' value='" + esc(l) + "'>"; }).join("") + "</label>" +
+        (MEDIA_ON ? "<fieldset class='media-edit'><label class='media-switch'><input type='checkbox' name='media'" + (cur.media ? " checked" : "") + "> 📷 I'm a media person (I shoot meets)</label>" +
+          "<div class='media-fields'" + (cur.media ? "" : " hidden") + ">" +
+          "<label>Area <span class='muted'>(where you usually shoot)</span><input name='media_area' maxlength='60' placeholder='e.g. Pampanga · Tarlac' value='" + esc(cur.media_area || "") + "'></label>" +
+          "<div class='muted small'>What you shoot</div><div class='chips media-kinds'>" + MEDIA_KINDS.map(function (k) {
+            return "<label class='chip chip-check'><input type='checkbox' name='media_kind' value='" + k[0] + "'" + ((cur.media_kinds || []).indexOf(k[0]) > -1 ? " checked" : "") + "><span>" + k[1] + "</span></label>";
+          }).join("") + "</div><p class='muted small'>Your socials above are shown in the Media tab. Media who pull up to a meet can add their album link after.</p></div></fieldset>" : "") +
         "<p class='muted small'>Your email is never shown.</p>" +
         "<div class='modal-actions'><button type='button' class='btn' data-prof-cancel>Cancel</button><button type='button' class='btn btn-accent' data-prof-save>Save</button></div></form>";
       return;
@@ -2487,12 +2645,19 @@
       var d = { action: "save_profile", name: f.elements.name.value, bio: f.elements.bio.value,
                 links: [f.elements.link1.value, f.elements.link2.value, f.elements.link3.value].filter(function (x) { return x.trim(); }) };
       if (avatarChoice && avatarChoice.changed) { d.avatar = u.url || ""; d.old_avatar = avatarChoice.old; }
+      if (MEDIA_ON && f.elements.media) {
+        d.media = f.elements.media.checked;
+        d.media_area = f.elements.media_area.value;
+        d.media_kinds = $$("#prof-form input[name=media_kind]:checked").map(function (i) { return i.value; });
+      }
       return api(d).then(function (r) { return [r, d]; });
     }).then(function (rd) {
       var r = rd[0], d = rd[1];
       if (!r.ok) throw new Error(r.error);
       toast("Profile saved ✅");
-      MYBASICS = { name: f.elements.name.value.trim(), avatar: d.avatar !== undefined ? d.avatar : (MYBASICS && MYBASICS.avatar) || "" };
+      MYBASICS = { name: f.elements.name.value.trim(), avatar: d.avatar !== undefined ? d.avatar : (MYBASICS && MYBASICS.avatar) || "",
+                   media: d.media !== undefined ? d.media : !!(MYBASICS && MYBASICS.media) };
+      if (d.media !== undefined) { MEDIALIST = null; ALBUMS = {}; }
       if (auth) { auth.name = MYBASICS.name; if (d.avatar !== undefined) auth.picture = d.avatar || auth.googlePicture || ""; renderAccount(); }
       avatarChoice = null;
       openProfile(profileId);
