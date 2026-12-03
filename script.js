@@ -203,91 +203,74 @@
     .setView(CFG.center || [15.1, 120.8], CFG.zoom || 9);
   L.control.zoom({ position: "bottomright" }).addTo(map);
 
-  // Basemaps. CARTO's dark map needs a free API key (carto.com/basemaps/apikey)
-  // set in js/config.js -> cartoKey. Without one we use Esri's dark grey map.
-  // OSM's tile server refuses pages opened straight from disk (file://), so the
-  // Street map falls back to Esri there.
+  // Basemaps. Night = OpenFreeMap (openfreemap.org: free incl. commercial use, no key, no limits, no account),
+  // drawn with MapLibre through the maplibre-gl-leaflet bridge and recoloured below to keep the old CARTO night look.
+  // Switched from CARTO on Dec 4, 2026 (CARTO's free commercial tier is only 1M tile requests/month).
+  // If MapLibre/OpenFreeMap can't load (offline, no WebGL, service down) Night falls back to Esri's dark grey map.
+  // OSM's tile server refuses pages opened straight from disk (file://), so the Street map falls back to Esri there.
   var LOCAL_FILE = location.protocol === "file:";
-  // Live site uses cartoKey; localhost / 127.0.0.1 uses cartoKeyLocal (CARTO
-  // requires local hosts on a separate key). Opened from disk = no key (Esri map).
-  var IS_LOCALHOST = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  var CARTO_KEY = (LOCAL_FILE ? "" : IS_LOCALHOST ? (CFG.cartoKeyLocal || "") : (CFG.cartoKey || "")).trim();
   var esri = function (path, max) {
     return L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/" + path + "/MapServer/tile/{z}/{y}/{x}",
       { maxZoom: max || 19, attribution: "Tiles &copy; Esri" });
   };
+  var OFM_ATTR = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+  var glLibs = null;
+  function loadGL() {   // MapLibre + the Leaflet bridge (versioned on unpkg, so sw.js keeps them after the first visit)
+    if (glLibs) return glLibs;
+    glLibs = new Promise(function (res, rej) {
+      var css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css";
+      document.head.appendChild(css);
+      var a = document.createElement("script"); a.src = "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js";
+      a.onerror = rej;
+      a.onload = function () {
+        var b = document.createElement("script"); b.src = "https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js";
+        b.onload = res; b.onerror = rej; document.head.appendChild(b);
+      };
+      document.head.appendChild(a);
+    });
+    return glLibs;
+  }
+  // OpenFreeMap "dark" recoloured to sit close to the old CARTO night map (teal water, grey roads, muted labels)
+  var NIGHT_TUNE = { background: "#0d0e11", water: "#1f2b31", waterway: "#2c4250", landuse_residential: "#111216",
+    landcover_wood: "#13161a", landuse_park: "#13161a", building: "#16181c", highway_path: "#22262c", highway_minor: "#2a2e35",
+    highway_major_casing: "#363a42", highway_major_inner: "#2c3037", highway_major_subtle: "#363a42",
+    highway_motorway_casing: "#3e434b", highway_motorway_subtle: "#3e434b", highway_motorway_inner: "#4a5059" };
+  function tuneNight(st) {
+    (st.layers || []).forEach(function (l) {
+      var p = l.paint || (l.paint = {}), c = NIGHT_TUNE[l.id];
+      if (c) p[l.type === "background" ? "background-color" : l.type === "fill" ? "fill-color" : "line-color"] = c;
+      if (l.type === "symbol" && p["text-color"] !== undefined) {
+        p["text-color"] = l.id === "water_name" ? "#4d6a78" : "#8d939c"; p["text-halo-color"] = "#0d0e11";
+      }
+    });
+    return st;
+  }
+  function nightLayer() {
+    var g = L.layerGroup(), done = false;
+    function fallback() { if (done) return; done = true; g.addLayer(esri("Canvas/World_Dark_Gray_Base", 16)); g.addLayer(esri("Canvas/World_Dark_Gray_Reference", 16)); }
+    if (LOCAL_FILE) { fallback(); return g; }
+    g.on("add", function () {
+      if (done || g._busy) return;
+      g._busy = true;
+      loadGL().then(function () {
+        return fetch("https://tiles.openfreemap.org/styles/dark").then(function (r) { if (!r.ok) throw new Error("style"); return r.json(); });
+      }).then(function (st) {
+        if (done) return;
+        var gl = L.maplibreGL({ style: tuneNight(st), attribution: OFM_ATTR });
+        g.addLayer(gl);   // throws here if the device has no WebGL
+        done = true;
+      }).catch(function () { glLibs = null; fallback(); }).then(function () { g._busy = false; });
+    });
+    return g;
+  }
   var BASEMAPS = [
-    { name: "Night", cls: "style-night", layer: CARTO_KEY
-        ? L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png?key=" + encodeURIComponent(CARTO_KEY), {
-            maxZoom: 20, maxNativeZoom: 18,
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, &copy; <a href="https://carto.com/attribution/">CARTO</a>' })
-        : L.layerGroup([esri("Canvas/World_Dark_Gray_Base", 16), esri("Canvas/World_Dark_Gray_Reference", 16)]) },
+    { name: "Night", cls: "style-night", layer: nightLayer() },
     { name: "Street", cls: "", layer: LOCAL_FILE
         ? esri("World_Street_Map")
         : L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
             maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }) },
     { name: "Satellite", cls: "", layer: esri("World_Imagery") }
   ];
-
-  // Map preview (Dec 4): OpenFreeMap vector maps (free incl. commercial use, no key, no limits) to compare with
-  // CARTO before deciding to switch. Open the site with #maptest to add them to the map-style button on THIS device
-  // (remembered in localStorage "sa-maptest"); #maptestoff removes them. Visitors never load any of this.
-  (function () {
-    if (/maptestoff/.test(location.hash)) { try { localStorage.removeItem("sa-maptest"); } catch (e) {} }
-    else if (/maptest/.test(location.hash)) { try { localStorage.setItem("sa-maptest", "1"); } catch (e) {} }
-    var on = false; try { on = localStorage.getItem("sa-maptest") === "1"; } catch (e) {}
-    if (!on || LOCAL_FILE) return;
-    var ATTR = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
-    var libs = null;
-    function loadLibs() {   // MapLibre + the Leaflet bridge, loaded only when a preview map is picked
-      if (libs) return libs;
-      libs = new Promise(function (res, rej) {
-        var css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css";
-        document.head.appendChild(css);
-        var a = document.createElement("script"); a.src = "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js";
-        a.onerror = rej;
-        a.onload = function () {
-          var b = document.createElement("script"); b.src = "https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js";
-          b.onload = res; b.onerror = rej; document.head.appendChild(b);
-        };
-        document.head.appendChild(a);
-      });
-      return libs;
-    }
-    // Recolour OpenFreeMap's Dark style to sit close to today's CARTO night map (teal water, grey roads, muted labels)
-    var TUNE = { background: "#0d0e11", water: "#1f2b31", waterway: "#2c4250", landuse_residential: "#111216",
-      landcover_wood: "#13161a", landuse_park: "#13161a", building: "#16181c", highway_path: "#22262c", highway_minor: "#2a2e35",
-      highway_major_casing: "#363a42", highway_major_inner: "#2c3037", highway_major_subtle: "#363a42",
-      highway_motorway_casing: "#3e434b", highway_motorway_subtle: "#3e434b", highway_motorway_inner: "#4a5059" };
-    function tune(st) {
-      (st.layers || []).forEach(function (l) {
-        var p = l.paint || (l.paint = {}), c = TUNE[l.id];
-        if (c) p[l.type === "background" ? "background-color" : l.type === "fill" ? "fill-color" : "line-color"] = c;
-        if (l.type === "symbol" && p["text-color"] !== undefined) {
-          p["text-color"] = l.id === "water_name" ? "#4d6a78" : "#8d939c"; p["text-halo-color"] = "#0d0e11";
-        }
-      });
-      return st;
-    }
-    function ofm(style, tuned) {
-      var g = L.layerGroup();
-      g.on("add", function () {
-        if (g._gl || g._busy) return;
-        g._busy = true;
-        var url = "https://tiles.openfreemap.org/styles/" + style;
-        loadLibs().then(function () {
-          return tuned ? fetch(url).then(function (r) { return r.json(); }).then(tune) : url;
-        }).then(function (st) {
-          g._gl = L.maplibreGL({ style: st, attribution: ATTR });
-          g.addLayer(g._gl);
-        }).catch(function () { libs = null; }).then(function () { g._busy = false; });
-      });
-      return g;
-    }
-    BASEMAPS.splice(1, 0,
-      { name: "Night · NEW (tuned to match)", cls: "style-night", layer: ofm("dark", true) },
-      { name: "Night · NEW (plain OpenFreeMap Dark)", cls: "style-night", layer: ofm("dark", false) });
-  })();
   var baseIdx = store.get("basemap", 0) % BASEMAPS.length;
   function setBase(i, announce) {
     BASEMAPS.forEach(function (b) { if (map.hasLayer(b.layer)) map.removeLayer(b.layer); });
