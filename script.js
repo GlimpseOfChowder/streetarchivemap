@@ -197,6 +197,8 @@
                owned: owned, monthly: monthly, monthlyUntil: monthly ? (mu || until) : null };
   });
   function plusBadge(c) { return c && c.plus ? " <span class='plus-badge' title='Crew Plus supporter'>★ Plus</span>" : ""; }
+  // which Plus look a crew is wearing, so curious visitors can see what it's called (Dec 4)
+  function plusLook(c) { return c && c.plus && PLUS_STYLES[c.plus.style] ? " <span class='plus-look plus-look-" + c.plus.style + "'>✦ " + esc(PLUS_STYLES[c.plus.style]) + " turf</span>" : ""; }
 
   var ALL_EVENTS = RAW_EVENTS.map(function (e) {
     var ev = Object.assign({}, e);
@@ -465,7 +467,7 @@
         (c.logo ? "<img src='" + esc(thumb(c.logo)) + "' alt=''>" : "") +
         "<div>" + (link && !many ? "<a href='" + esc(link) + "' target='_blank' rel='noopener'>" + esc(c.name) + " ↗</a>" : "<b>" + esc(c.name) + "</b>") +
         (c.verified ? " <span class='verified' title='Verified crew'>✔</span>" : "") + plusBadge(c) + "<br>" + clubTag(c) +
-        (MEMBERS_N[c.id] ? " <span class='muted small'>· " + turfKm(MEMBERS_N[c.id]) + " km turf</span>" : "") +
+        (MEMBERS_N[c.id] ? " <span class='muted small'>· " + turfKm(MEMBERS_N[c.id]) + " km turf</span>" : "") + (c.plus ? "<br>" + plusLook(c) : "") +
         (!many && c.tags && c.tags.length ? "<br>" + c.tags.map(function (x) { return "<span class='tag tag-type'>" + esc(x) + "</span>"; }).join("") : "") +
         "</div></div>";
       if (!many) { html += head + crewButtons(c) + adminButtons("crew", c); return; }
@@ -2110,7 +2112,7 @@
     var extras = EXTRA_TURFS.filter(function (x) { return x.crew_id === id; });
     h += "<div class='crew-head' style='--c:" + esc(c.color || "#ffd400") + "'>" + (c.logo ? "<img src='" + esc(thumb(c.logo)) + "' alt=''>" : "") +
       "<div><div class='muted small'>" + clubOf(c).icon + " " + esc(clubOf(c).label) + " · " + esc([c.area].concat(extras.map(function (x) { return x.area; })).filter(Boolean).join(" · ")) +
-      (c.verified ? " · <span class='verified'>✔</span> Verified crew" : "") + (c.plus ? " ·" + plusBadge(c) : "") + "</div>" +
+      (c.verified ? " · <span class='verified'>✔</span> Verified crew" : "") + (c.plus ? " ·" + plusBadge(c) + plusLook(c) : "") + "</div>" +
       socialRow(c.links && c.links.length ? c.links : [link], c.name) + "</div>" +
       (c.turf ? "<button class='btn sm' data-goto-crew='" + esc(id) + "'>Show on map</button>" : "") + "</div>";
     if (!canMembers && AUTH_ON) {
