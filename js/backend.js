@@ -764,11 +764,13 @@
     var qs = [c("meets", "status", "pending"), c("crews", "status", "pending"), c("places", "status", "pending"),
               c("meets", "status", "flagged"), c("crews", "status", "flagged"), c("places", "status", "flagged"),
               c("crew_members", "status", "pending"), sb.from("feedback").select("id", { count: "exact", head: true }).eq("status", "new")];
+    var ed = function (tbl) { return sb.from(tbl).select("id", { count: "exact", head: true }).eq("status", "live").not("edited_at", "is", null); };
+    qs.push(ed("meets"), ed("crews"), ed("places"));   // n[8..10]: live posts edited since the admin last checked
     if (mediaOn()) qs.push(sb.from("profiles").select("id", { count: "exact", head: true }).eq("media_request", true));
     return Promise.all(qs).then(function (res) {
       res.forEach(function (r) { if (r.error) throw r.error; });
       var n = res.map(function (r) { return r.count || 0; });
-      return { ok: true, pending: n[0] + n[1] + n[2], reported: n[3] + n[4] + n[5], requests: n[6], feedback: n[7], media: n[8] || 0 };
+      return { ok: true, pending: n[0] + n[1] + n[2], reported: n[3] + n[4] + n[5], requests: n[6], feedback: n[7], edited: n[8] + n[9] + n[10], media: n[11] || 0 };
     });
   }
 
