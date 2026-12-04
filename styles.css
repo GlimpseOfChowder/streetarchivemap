@@ -977,3 +977,8 @@ a.mname { color: var(--text); text-decoration: none; }
 .admin-acc[open] > summary::before { transform: rotate(90deg); }
 .admin-acc > summary b { color: var(--acc); }
 .admin-acc-list { list-style: none; margin: 0; padding: 0 10px 10px; display: grid; gap: 8px; }
+/* media "Book" button (Dec 4) */
+.media-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+.media-side .soc-row { margin-top: 0; }
+.book-btn { white-space: nowrap; padding: 5px 12px; font-size: 13px; text-decoration: none; }
+.media-book { margin: 8px 0 2px; }

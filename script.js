@@ -2465,6 +2465,7 @@
       socialRow(p.links && p.links.length ? p.links : [link]) + "</div></div>";
     var badges = badgesFor(r);
     if (badges.length) h += "<div class='badges'>" + badges.map(function (x) { return "<span class='badge-chip' title='" + esc(x[1]) + "'>" + x[0] + " " + esc(x[1]) + "</span>"; }).join("") + "</div>";
+    if (MEDIA_ON && p.media) { var bb = bookBtn(p.links && p.links.length ? p.links : [p.link]); if (bb) h += "<div class='media-book'>" + bb + "</div>"; }
     if (MEDIA_ON && p.media && (p.media_area || (p.media_kinds || []).length))
       h += "<p class='media-line'><span class='mi'>📷</span><span>" + esc(mediaKindsLabel(p.media_kinds) || "Media") + (p.media_area ? " · " + esc(p.media_area) : "") + "</span></p>";
     if (p.bio) h += "<p class='prof-bio'>" + esc(p.bio).replace(/\n/g, "<br>") + "</p>";
@@ -2536,6 +2537,30 @@
     if (/(^|\.)tiktok\.com$/.test(h)) return "TikTok";
     return "Album";
   }
+  // "Book" button for media: a direct chat link worked out from their own social links (no extra field to fill in).
+  // Facebook page/profile -> Messenger (m.me), otherwise Instagram -> IG DM (ig.me). Share/group links can't be turned into a chat.
+  function bookLink(links) {
+    var fb = "", ig = "", fbPage = "";
+    (links || []).forEach(function (raw) {
+      var u; try { u = new URL(raw); } catch (e) { return; }
+      var h = u.hostname.toLowerCase().replace(/^(www|m|web|mobile)\./, ""), parts = u.pathname.split("/").filter(Boolean);
+      if (!fbPage && /^(facebook\.com|fb\.com|fb\.me)$/.test(h)) fbPage = raw;   // e.g. a facebook.com/share/… link: opens their page
+      if (!fb && /^(facebook\.com|fb\.com)$/.test(h)) {
+        if (parts[0] === "profile.php" && /^\d+$/.test(u.searchParams.get("id") || "")) fb = u.searchParams.get("id");
+        else if (parts[0] === "people" && /^\d+$/.test(parts[2] || "")) fb = parts[2];
+        else if (parts.length && /^[A-Za-z0-9.]{3,80}$/.test(parts[0]) && !/^(share|groups|events|watch|reel|photo|photos|story\.php|permalink\.php|pages|p|hashtag|marketplace)$/i.test(parts[0])) fb = parts[0];
+      }
+      if (!ig && h === "instagram.com" && parts.length && /^[A-Za-z0-9._]{1,30}$/.test(parts[0]) && !/^(p|reel|reels|stories|explore|tv)$/i.test(parts[0])) ig = parts[0];
+    });
+    if (fb) return { url: "https://m.me/" + encodeURIComponent(fb), via: "Messenger" };
+    if (ig) return { url: "https://ig.me/m/" + encodeURIComponent(ig), via: "Instagram" };
+    if (fbPage) return { url: fbPage, via: "Facebook (tap Message on their page)" };
+    return null;
+  }
+  function bookBtn(links, cls) {
+    var b = bookLink(links);
+    return b ? "<a class='btn sm btn-accent book-btn " + (cls || "") + "' href='" + esc(b.url) + "' target='_blank' rel='noopener' title='Message them on " + b.via + " to book'>💬 Book</a>" : "";
+  }
   // Media tab: one small read when the tab is first opened (names, areas, links, 160 px avatars)
   var MEDIALIST = null, mediaKind = "";
   var MEDIA_TOOLS_AT = 10;   // show the Photo/Video/Drone/Reels chips and search once this many media are listed
@@ -2561,7 +2586,7 @@
       return "<li class='media-row'><a href='#' data-profile='" + esc(m.id) + "'><span class='mav'>" +
         (m.avatar ? "<img src='" + esc(thumb(m.avatar)) + "' alt='' loading='lazy' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(m.name || "?")) + "</b>") + "</span>" +
         "<span class='media-who'><b>" + esc(m.media_name || m.name || "Media") + "</b><small>" + esc([m.media_name ? m.name : "", mediaKindsLabel(m.kinds), m.area].filter(Boolean).join(" · ")) + "</small></span></a>" +
-        socialRow(m.links, m.media_name || m.name) + "</li>";
+        "<div class='media-side'>" + bookBtn(m.links) + socialRow(m.links, m.media_name || m.name) + "</div></li>";
     }).join("") : "<li class='muted small'>" + (MEDIALIST && MEDIALIST.length ? "No one matches." :
       "No featured media yet.") + "</li>";
     $("#media-list").innerHTML += "<li class='muted small media-hint'>Featured media are reviewed by Street Archive. Shoot meets? Apply in Edit profile → 📷 Apply as media.</li>";
