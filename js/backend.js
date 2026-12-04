@@ -141,7 +141,8 @@
         sb.rpc("rsvp_counts"),
         sb.from("crew_turfs").select("id,crew_id,area,lat,lng,radius_km"),
         sb.from("place_branches").select("id,place_id,area,lat,lng,phone,hours"),
-        sb.from("crew_plus").select("crew_id,style,color2,plus_until").gt("plus_until", new Date().toISOString())   // update-31
+        sb.from("crew_plus").select("crew_id,style,color2,plus_until,monthly_until").gt("plus_until", new Date().toISOString()),   // update-31 / 42
+        sb.from("crew_plus_looks").select("crew_id,style")   // looks a crew owns forever (update-42)
       ]);
     }).then(function (res) {
       res.slice(0, 3).forEach(function (r) { if (r.error) throw r.error; });
@@ -152,6 +153,7 @@
         turfs: res[4] && !res[4].error ? res[4].data : [],
         branches: res[5] && !res[5].error ? res[5].data : [],
         plus: res[6] && !res[6].error ? res[6].data : [],
+        plus_looks: res[7] && !res[7].error ? res[7].data : [],
         crews: res[0].data.map(function (c) {
           return { id: c.id, name: c.name, area: c.area, color: c.color, radius_km: c.radius_km, lat: c.lat, lng: c.lng,
                    logo: c.logo_url, link: c.link, links: linksOf(c), tags: (c.tags || []).join(", "), verified: !!c.verified, club: c.club_type || "car" };
@@ -605,13 +607,14 @@
 
   /* ---------- Crew Plus (update-31): cosmetic crew styles, paid by GCash, confirmed by a site admin ---------- */
   function plusOrderCreate(d) {
-    return sb.rpc("create_plus_order", { p_crew: d.crew_id, p_style: d.style || "neon", p_color2: d.color2 || "", p_gcash_name: d.gcash_name || "" }).then(function (r) {
+    return sb.rpc("create_plus_order", { p_crew: d.crew_id, p_style: d.style || "neon", p_color2: d.color2 || "", p_gcash_name: d.gcash_name || "",
+                                          p_plan: d.plan === "lifetime" ? "lifetime" : "monthly" }).then(function (r) {   // update-41
       if (r.error) return { ok: false, error: r.error.message || "Couldn't create the order." };
       var o = (r.data || [])[0]; return o ? { ok: true, order: o } : { ok: false, error: "Couldn't create the order." };
     });
   }
   function plusOrders(d) {   // a crew's recent orders (crew owner/admins + site admins can read them)
-    return sb.from("plus_orders").select("id,code,style,color2,amount_php,days,gcash_name,status,created_at").eq("crew_id", d.crew_id)
+    return sb.from("plus_orders").select("id,code,style,color2,amount_php,days,plan,gcash_name,status,created_at").eq("crew_id", d.crew_id)
       .order("created_at", { ascending: false }).limit(5).then(function (r) {
         if (r.error) throw r.error; return { ok: true, items: r.data || [] };
       });
@@ -622,11 +625,11 @@
     });
   }
   function plusAdminList() {   // site admin: Payments tab
-    return sb.from("plus_orders").select("id,code,crew_id,style,amount_php,days,gcash_name,status,created_at,decided_at,crew:crew_id(name),author:created_by(display_name)")
+    return sb.from("plus_orders").select("id,code,crew_id,style,amount_php,days,plan,gcash_name,status,created_at,decided_at,crew:crew_id(name),author:created_by(display_name)")
       .order("created_at", { ascending: false }).limit(60).then(function (r) {
         if (r.error) throw r.error;
         return { ok: true, items: (r.data || []).map(function (o) {
-          return { id: o.id, code: o.code, crew_id: o.crew_id, crew: o.crew && o.crew.name ? o.crew.name : o.crew_id, style: o.style, amount: o.amount_php, days: o.days,
+          return { id: o.id, code: o.code, crew_id: o.crew_id, crew: o.crew && o.crew.name ? o.crew.name : o.crew_id, style: o.style, amount: o.amount_php, days: o.days, plan: o.plan || "monthly",
                    gcash_name: o.gcash_name, status: o.status, at: toLocal(o.created_at).replace("T", " "), by: o.author && o.author.display_name ? o.author.display_name : "" };
         }) };
       });
