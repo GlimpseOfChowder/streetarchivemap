@@ -4099,14 +4099,20 @@
 
   // Deep links: #meet=id or #crew=id
   function fromHash() {
-    if (location.hash === "#admin" || location.hash === "#admin=payments" || /^#manage=/.test(location.hash)) {   // from a phone notification
+    if (location.hash === "#admin" || location.hash === "#admin=payments" || location.hash === "#admin=media" || /^#manage=/.test(location.hash)) {   // from a phone notification
       if (location.hash === "#admin=payments") adminTab = "payments";
+      if (location.hash === "#admin=media") adminTab = "media";
       var mid = /^#admin/.test(location.hash) ? "" : decodeURIComponent(location.hash.slice(8));
       var tries = 0;
       (function go() {
         if (mid ? (runsCrew(mid) || ROLE.admin) : ROLE.admin) { if (mid) openCrewPanel(mid); else openAdmin(); return; }
         if (++tries < 20) setTimeout(go, 500);
       })();
+      return;
+    }
+    if (location.hash === "#profile") {   // from a phone notification ("You're featured media")
+      var pt = 0;
+      (function goP() { if (auth && authValid()) { openProfile(); return; } if (++pt < 20) setTimeout(goP, 500); })();
       return;
     }
     var m = location.hash.match(/^#(meet|crew|place)=(.+)$/);
