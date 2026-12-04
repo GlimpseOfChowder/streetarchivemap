@@ -1627,7 +1627,8 @@
     var s = e.target.closest("[data-fb-filter]"); if (!s) return;
     fbFilter[s.dataset.fbFilter] = s.value; renderAdmin();
   });
-  var mediaAdmin = { waiting: [], approved: [] };
+  var mediaAdmin = { waiting: [], approved: [] }, mediaAccOpen = false;   // "Featured media" list starts folded
+  document.addEventListener("toggle", function (e) { if (e.target.matches && e.target.matches("[data-media-acc]")) mediaAccOpen = e.target.open; }, true);
   document.addEventListener("click", function (e) {   // Admin -> Media: Approve / Decline / Remove
     var b = e.target.closest("[data-media-decide]"); if (!b) return;
     e.preventDefault();
@@ -1677,7 +1678,8 @@
       };
       $("#admin-list").innerHTML = "<li class='muted small'>Check their socials first. Approved media get the 📷 badge, a spot in the Media tab and can add album links to meets they pulled up to.</li>" +
         (mediaAdmin.waiting.length ? mediaAdmin.waiting.map(function (m) { return mrow(m, true); }).join("") : "<li class='muted'>No applications waiting.</li>") +
-        (mediaAdmin.approved.length ? "<li class='muted small'><b>Featured media (" + mediaAdmin.approved.length + ")</b></li>" + mediaAdmin.approved.map(function (m) { return mrow(m, false); }).join("") : "");
+        (mediaAdmin.approved.length ? "<li class='admin-acc-li'><details class='admin-acc' data-media-acc" + (mediaAccOpen ? " open" : "") + "><summary>Featured media <b>" + mediaAdmin.approved.length + "</b></summary>" +
+          "<ul class='admin-acc-list'>" + mediaAdmin.approved.map(function (m) { return mrow(m, false); }).join("") + "</ul></details></li>" : "");
       return;
     }
     if (adminTab === "payments") {   // Crew Plus orders: match the GCash message code, then Confirm

@@ -968,3 +968,12 @@ a.mname { color: var(--text); text-decoration: none; }
 .covered-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .covered-list .mname { min-width: 0; }
 .covered-list .btn, .covered-list .tag { flex: none; }
+/* Admin -> Media: featured list folds away (Dec 4) */
+.admin-acc-li { list-style: none; margin-top: 6px; }
+.admin-acc { border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.02); }
+.admin-acc > summary { cursor: pointer; list-style: none; padding: 12px 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.admin-acc > summary::-webkit-details-marker { display: none; }
+.admin-acc > summary::before { content: "▸"; color: var(--muted); transition: transform .15s; }
+.admin-acc[open] > summary::before { transform: rotate(90deg); }
+.admin-acc > summary b { color: var(--acc); }
+.admin-acc-list { list-style: none; margin: 0; padding: 0 10px 10px; display: grid; gap: 8px; }
