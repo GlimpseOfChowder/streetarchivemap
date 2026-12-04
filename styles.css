@@ -1013,3 +1013,11 @@ a.mname { color: var(--text); text-decoration: none; }
 #plus-prev-chip .pp-look.on { background: var(--acc); color: #111; }
 #plus-prev-chip .pp-get { background: transparent; border: 1px solid var(--acc); color: var(--acc); }
 #plus-prev-chip .pp-x { width: 28px; height: 28px; padding: 0; border-radius: 50%; }
+
+/* Crew Plus: looks per turf (update-44, Dec 5) */
+.plus-turfs { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.plus-turfs p { margin: 0 0 6px; }
+.pt-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 14px; }
+.pt-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-row i { font-style: normal; font-size: 12px; }
+.pt-row select { flex: 0 0 auto; max-width: 52%; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); background: #0b0d12; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; }

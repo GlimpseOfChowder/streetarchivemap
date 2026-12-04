@@ -198,7 +198,12 @@
   });
   function plusBadge(c) { return c && c.plus ? " <span class='plus-badge' title='Crew Plus supporter'>★ Plus</span>" : ""; }
   // which Plus look a crew is wearing, so curious visitors can see what it's called (Dec 4)
-  function plusLook(c) { return c && c.plus && PLUS_STYLES[c.plus.style] ? " <span class='plus-look plus-look-" + c.plus.style + "'>✦ " + esc(PLUS_STYLES[c.plus.style]) + " turf</span>" : ""; }
+  function plusLook(c, st) { st = st || (c && c.plus && c.plus.style); return c && c.plus && PLUS_STYLES[st] ? " <span class='plus-look plus-look-" + st + "'>✦ " + esc(PLUS_STYLES[st]) + " turf</span>" : ""; }
+  // update-44: an extra turf can wear its own look (one the crew owns, or any while a 30-day plan runs); otherwise the main look
+  function lookOf(t, c) {
+    var s = t && t.look;
+    return s && PLUS_STYLES[s] && c.plus && (c.plus.monthly || (c.plus.owned || []).indexOf(s) > -1) ? s : c.plus.style;
+  }
 
   var ALL_EVENTS = RAW_EVENTS.map(function (e) {
     var ev = Object.assign({}, e);
@@ -336,8 +341,8 @@
   }
 
   function svgEl(tag, attrs, parent) { var e = document.createElementNS(svgNS, tag); Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); }); if (parent) parent.appendChild(e); return e; }
-  function plusTurf(id, c) {
-    var col = c.color, c2 = c.plus.color2, st = c.plus.style;
+  function plusTurf(id, c, look) {
+    var col = c.color, c2 = c.plus.color2, st = look || c.plus.style;
     if (st === "neon") {
       var g = svgEl("radialGradient", { id: id }, defs);
       svgEl("stop", { offset: "55%", "stop-color": col, "stop-opacity": "0.04" }, g); svgEl("stop", { offset: "100%", "stop-color": col, "stop-opacity": "0.3" }, g);
@@ -373,7 +378,7 @@
   CREWS.forEach(function (c) { if (c.turf) turfPoints.push({ crew: c, turf: c.turf, area: c.area, main: true }); });
   EXTRA_TURFS.forEach(function (x) {
     var c = crewById[x.crew_id];
-    turfPoints.push({ crew: c, turf: { center: [num(x.lat), num(x.lng)], radius: Math.round(Math.min(MAX_TURF_KM, num(x.radius_km) || 3) * 1000) }, area: str(x.area) || c.area, main: false, id: x.id });
+    turfPoints.push({ crew: c, turf: { center: [num(x.lat), num(x.lng)], radius: Math.round(Math.min(MAX_TURF_KM, num(x.radius_km) || 3) * 1000) }, area: str(x.area) || c.area, main: false, id: x.id, look: str(x.plus_style) || null });
   });
   var turfs = [];
   turfPoints.forEach(function (pt) {
@@ -385,7 +390,7 @@
         if (pt.main) g.mains.push(c.id);
         g.radius = Math.max(g.radius, tf.radius || 3000); return;
       }
-      turfs.push({ center: tf.center, radius: tf.radius || 3000, crews: [c], area: pt.area, mains: pt.main ? [c.id] : [] });
+      turfs.push({ center: tf.center, radius: tf.radius || 3000, crews: [c], area: pt.area, mains: pt.main ? [c.id] : [], tid: pt.main ? null : pt.id, look: pt.main ? null : pt.look });
     } else if (tf.polygon) {
       turfs.push({ polygon: tf.polygon, crews: [c], area: pt.area, mains: pt.main ? [c.id] : [] });
     }
@@ -408,7 +413,7 @@
     };
     // Crew Plus look on a crew's own turf (shared spots keep the normal mixed stripes so nobody takes them over)
     var solo = t.crews.length === 1 ? t.crews[0] : null;
-    if (solo && solo.plus) Object.assign(style, plusTurf("plus-" + i, solo));
+    if (solo && solo.plus) Object.assign(style, plusTurf("plus-" + i, solo, lookOf(t, solo)));
     var shape = t.center ? L.circle(t.center, Object.assign({ radius: t.radius }, style))
                          : L.polygon(t.polygon, style);
     var turfPopOpts = { maxWidth: Math.min(300, window.innerWidth - 50), maxHeight: Math.max(260, Math.round(window.innerHeight * 0.62)), autoPanPaddingTopLeft: [12, 80], autoPanPaddingBottomRight: [12, 90] };
@@ -424,7 +429,7 @@
 
     var pos = t.center || shape.getBounds().getCenter();
     var stack = t.crews.map(function (c) {
-      var pl = c.plus ? " plus plus-" + c.plus.style : "";
+      var pl = c.plus ? " plus plus-" + (solo ? lookOf(t, c) : c.plus.style) : "";
       return "<div class='blip-slot" + pl + "' style='--c:" + esc(c.color) + (c.plus ? ";--c2:" + esc(c.plus.color2) : "") + "'>" + (c.plus ? "<span class='plus-ring'></span>" : "") + "<div class='blip' style='--c:" + esc(c.color) + "'>" +
         (c.logo ? "<img src='" + esc(thumb(c.logo)) + "' alt='' onerror=\"this.replaceWith(Object.assign(document.createElement('div'),{className:'initials',textContent:'" + esc(initials(c.name)) + "'}))\">"
                 : "<div class='initials'>" + esc(initials(c.name)) + "</div>") + "</div>" +
@@ -436,7 +441,7 @@
     var label = all.length <= 2 ? names : all[0] + ", " + all[1] + " & " + (all.length - 2) + " more";
     var icon = L.divIcon({
       className: "blip-wrap", iconSize: [w, 46], iconAnchor: [w / 2, 23], popupAnchor: [0, -22],
-      html: "<div class='blip-stack'>" + stack + "</div><div class='blip-name" + (all.length > 1 ? " many" : "") + (solo && solo.plus ? " plus-name-" + solo.plus.style : "") + "' style='--c:" + esc(colors[0]) + "'>" + esc(label) + "</div>"
+      html: "<div class='blip-stack'>" + stack + "</div><div class='blip-name" + (all.length > 1 ? " many" : "") + (solo && solo.plus ? " plus-name-" + lookOf(t, solo) : "") + "' style='--c:" + esc(colors[0]) + "'>" + esc(label) + "</div>"
     });
     var m = L.marker(pos, { icon: icon, title: names, riseOnHover: true })
       .bindPopup(function () { return turfPopup(t); }, turfPopOpts);
@@ -467,7 +472,7 @@
         (c.logo ? "<img src='" + esc(thumb(c.logo)) + "' alt=''>" : "") +
         "<div>" + (link && !many ? "<a href='" + esc(link) + "' target='_blank' rel='noopener'>" + esc(c.name) + " ↗</a>" : "<b>" + esc(c.name) + "</b>") +
         (c.verified ? " <span class='verified' title='Verified crew'>✔</span>" : "") + plusBadge(c) + "<br>" + clubTag(c) +
-        (MEMBERS_N[c.id] ? " <span class='muted small'>· " + turfKm(MEMBERS_N[c.id]) + " km turf</span>" : "") + (c.plus ? "<br>" + plusLook(c) : "") +
+        (MEMBERS_N[c.id] ? " <span class='muted small'>· " + turfKm(MEMBERS_N[c.id]) + " km turf</span>" : "") + (c.plus ? "<br>" + plusLook(c, many ? null : lookOf(t, c)) : "") +
         (!many && c.tags && c.tags.length ? "<br>" + c.tags.map(function (x) { return "<span class='tag tag-type'>" + esc(x) + "</span>"; }).join("") : "") +
         "</div></div>";
       if (!many) { html += head + crewButtons(c) + adminButtons("crew", c); return; }
@@ -1949,7 +1954,7 @@
   var PLUS_PRICE = 149, PLUS_LOOK = 249, PLUS_BUNDLE = 499, plusPick = { style: "neon", color2: "#7c5cff" };
   function plusOwned(id) { var c = crewById[id]; return (c && c.plus && c.plus.owned) || PLUS_OWNED[id] || []; }
   // ---- Preview a look on the map (Dec 4): only on this device, nothing is saved or bought ----
-  var PLUSPREV = null, plusKeepPick = false;   // { crewId, style, items: [{ t, icon, opts, cls }] }
+  var PLUSPREV = null, plusKeepPick = false;   // { crewId, style, tid, items: [{ t, icon, opts, cls }] }
   function stopPlusPreview() {
     if (!PLUSPREV) return;
     PLUSPREV.items.forEach(function (it) {
@@ -1961,13 +1966,15 @@
     var chip = $("#plus-prev-chip"); if (chip) chip.remove();
     $$(".plus-prev-note").forEach(function (n) { n.hidden = true; });
   }
-  function previewPlus(crewId, style, color2) {
+  // tid = preview on that one extra turf only (per-turf looks, update-44); otherwise every turf wearing the main look
+  function previewPlus(crewId, style, color2, tid) {
     var c = crewById[crewId]; if (!c || !PLUS_STYLES[style]) return;
     stopPlusPreview();
     var fake = Object.assign({}, c, { plus: { style: style, color2: color2 || "#7c5cff" } });
-    PLUSPREV = { crewId: crewId, style: style, items: [] };
+    PLUSPREV = { crewId: crewId, style: style, tid: tid || null, items: [] };
     turfs.forEach(function (t, i) {
       if (t.crews.indexOf(c) < 0 || !t._marker || !t._shape) return;
+      if (tid ? t.tid !== tid : (c.plus && t.crews.length === 1 && lookOf(t, c) !== c.plus.style)) return;   // own-look turfs keep theirs
       var it = { t: t, icon: t._marker.options.icon, opts: Object.assign({}, t._shape.options), cls: t._shape._path ? t._shape._path.getAttribute("class") : "" };
       PLUSPREV.items.push(it);
       var solo = t.crews.length === 1;
@@ -2003,7 +2010,15 @@
   document.addEventListener("click", function (e) {
     if (e.target.closest("[data-plus-prev-stop]")) { e.preventDefault(); stopPlusPreview(); return; }
     var pp = e.target.closest("[data-plus-prev-pick]");
-    if (pp && PLUSPREV) { e.preventDefault(); plusPick.style = pp.dataset.plusPrevPick; previewPlus(PLUSPREV.crewId, plusPick.style, plusPick.color2); return; }
+    if (pp && PLUSPREV) {
+      e.preventDefault();
+      if (PLUSPREV.tid) {   // previewing one turf: keep it on that turf, and match its dropdown when that look is unlocked
+        var tsel = $("[data-turf-look='" + PLUSPREV.tid + "']"), k = pp.dataset.plusPrevPick;
+        if (tsel && tsel.querySelector("option[value='" + k + "']")) { tsel.value = k; var sb2 = $("[data-turf-looks-save]"); if (sb2) sb2.hidden = false; }
+        previewPlus(PLUSPREV.crewId, k, plusPick.color2, PLUSPREV.tid); return;
+      }
+      plusPick.style = pp.dataset.plusPrevPick; previewPlus(PLUSPREV.crewId, plusPick.style, plusPick.color2); return;
+    }
     if (e.target.closest("[data-plus-prev-get]") && PLUSPREV) {   // back to the crew's Crew Plus box with this look picked
       e.preventDefault(); var cid = PLUSPREV.crewId; plusPick.style = PLUSPREV.style; PLUSOPEN[cid] = true; plusKeepPick = true;
       openCrewPanel(cid); return;
@@ -2058,7 +2073,7 @@
       h += "<p class='muted small'>" + (c.plus ? "Tap a look to preview it on the map — ✓ = yours." : "Tap a look to preview it on your crew's turf:") + "</p>" + plusSwatches(plusPick.style, c) +
         "<div class='plus-prev-note'" + (PLUSPREV && PLUSPREV.crewId === id ? "" : " hidden") + ">👀 Previewing <b>" + (PLUSPREV && PLUSPREV.crewId === id ? esc(PLUS_STYLES[PLUSPREV.style]) : "") + "</b> on your turf — only you see this. " +
         "<button type='button' class='btn sm' data-plus-prev-go>See it on the map</button> <button type='button' class='btn sm' data-plus-prev-stop>Stop preview</button></div>";
-      if (c.plus) h += "<div class='crew-actions'><button class='btn sm btn-accent' data-plus-save='" + esc(id) + "'>Save look</button></div>";
+      if (c.plus) h += "<div class='crew-actions'><button class='btn sm btn-accent' data-plus-save='" + esc(id) + "'>Save look</button></div>" + turfLooksBox(c);
       if (canBuy && !allOwned && !pend.length) {
         var lt = plusLookBtnText(id);
         h += "<label class='plus-gname'>Your GCash name (so we can match the payment)<input data-plus-gname maxlength='60' placeholder='e.g. Juan D.'></label>" +
@@ -2074,6 +2089,40 @@
       box.innerHTML = wrap(tag, h, PLUSOPEN[id] != null ? PLUSOPEN[id] : pend.length > 0);
     }).catch(function () { box.innerHTML = wrap("", "<p class='muted small'>Couldn't load Crew Plus right now.</p>", false); });
   }
+  // Looks per turf (update-44): main turf wears the look above; each extra turf can pick any unlocked look
+  function turfLooksBox(c) {
+    var mine = turfs.filter(function (t) { return t.tid && t.crews.length === 1 && t.crews[0] === c; });
+    if (!c.plus || !mine.length) return "";
+    var open = c.plus.monthly ? Object.keys(PLUS_STYLES) : (c.plus.owned || []);
+    if (open.length < 2) return "<p class='muted small plus-turfs'>Own more looks to give each of your " + (mine.length + 1) + " turfs its own look.</p>";
+    return "<div class='plus-turfs'><p class='small'><b>Looks per turf</b> · mix your looks across your spots.</p>" +
+      "<div class='pt-row'><span>📍 " + esc(c.area || "Main turf") + " <i class='muted'>(main)</i></span><span class='muted small'>Look above</span></div>" +
+      mine.map(function (t) {
+        var cur = t.look && open.indexOf(t.look) > -1 ? t.look : "";
+        return "<label class='pt-row'><span>📍 " + esc(t.area || "Turf") + "</span><select data-turf-look='" + esc(t.tid) + "' data-crew='" + esc(c.id) + "' data-orig='" + cur + "'>" +
+          "<option value=''>Same as main</option>" + open.map(function (k) { return "<option value='" + k + "'" + (k === cur ? " selected" : "") + ">" + esc(PLUS_STYLES[k]) + "</option>"; }).join("") + "</select></label>";
+      }).join("") +
+      "<div class='crew-actions'><button class='btn sm btn-accent' data-turf-looks-save='" + esc(c.id) + "' hidden>Save turf looks</button></div></div>";
+  }
+  document.addEventListener("change", function (e) {
+    var sel = e.target.closest && e.target.closest("[data-turf-look]"); if (!sel) return;
+    var c = crewById[sel.dataset.crew]; if (!c || !c.plus) return;
+    previewPlus(c.id, sel.value || c.plus.style, c.plus.color2, sel.dataset.turfLook);
+    var b = $("[data-turf-looks-save]");
+    if (b) b.hidden = !$$("[data-turf-look]").some(function (s) { return s.value !== s.dataset.orig; });
+  });
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-turf-looks-save]"); if (!b) return;
+    e.preventDefault();
+    var todo = $$("[data-turf-look]").filter(function (s) { return s.value !== s.dataset.orig; });
+    if (!todo.length) return;
+    b.disabled = true;
+    todo.reduce(function (p, s) {
+      return p.then(function () { return api({ action: "turf_look", id: s.dataset.turfLook, style: s.value }).then(function (r) { if (!r.ok) throw new Error(r.error || ""); }); });
+    }, Promise.resolve()).then(function () {
+      toast("Turf looks saved ★", "Refreshing the map…"); setTimeout(function () { location.reload(); }, 900);
+    }).catch(function (er) { b.disabled = false; toast("Couldn't save", (er && er.message) || ""); });
+  });
   function plusOrderCard(o) {
     return "<div class='plus-order'><div><b>Waiting for payment</b> · order <b class='plus-code'>" + esc(o.code) + "</b>" + (o.plan === "look" ? " · ♾ " + esc(PLUS_STYLES[o.style] || "look") + " forever" : o.plan === "bundle" ? " · ♾ All 5 looks forever" : " · 30 days") + "</div>" +
       "<ol class='small'><li>Scan the QR with GCash (or any bank app via InstaPay).</li><li>Send <b>₱" + esc(o.amount_php) + "</b>.</li>" +
@@ -2149,7 +2198,7 @@
   document.addEventListener("input", function (e) {
     if (!e.target.matches || !e.target.matches("[data-plus-c2]")) return;
     plusPick.color2 = e.target.value;
-    if (PLUSPREV) previewPlus(PLUSPREV.crewId, PLUSPREV.style, plusPick.color2);
+    if (PLUSPREV) previewPlus(PLUSPREV.crewId, PLUSPREV.style, plusPick.color2, PLUSPREV.tid);
     $$("[data-plus-pick]").forEach(function (b) { b.style.setProperty("--c2", plusPick.color2); });
   });
 
