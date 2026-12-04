@@ -1948,6 +1948,62 @@
   // labels only — the real prices are fixed in the database (update-42): ₱149 = all looks for 30 days, ₱249 = own one look, ₱499 = own all 5
   var PLUS_PRICE = 149, PLUS_LOOK = 249, PLUS_BUNDLE = 499, plusPick = { style: "neon", color2: "#7c5cff" };
   function plusOwned(id) { var c = crewById[id]; return (c && c.plus && c.plus.owned) || PLUS_OWNED[id] || []; }
+  // ---- Preview a look on the map (Dec 4): only on this device, nothing is saved or bought ----
+  var PLUSPREV = null;   // { crewId, style, items: [{ t, icon, opts, cls }] }
+  function stopPlusPreview() {
+    if (!PLUSPREV) return;
+    PLUSPREV.items.forEach(function (it) {
+      it.t._shape.setStyle(it.opts);
+      if (it.t._shape._path) { it.t._shape._path.setAttribute("class", it.cls || ""); }
+      it.t._marker.setIcon(it.icon);
+    });
+    PLUSPREV = null;
+    var chip = $("#plus-prev-chip"); if (chip) chip.remove();
+    $$(".plus-prev-note").forEach(function (n) { n.hidden = true; });
+  }
+  function previewPlus(crewId, style, color2) {
+    var c = crewById[crewId]; if (!c || !PLUS_STYLES[style]) return;
+    stopPlusPreview();
+    var fake = Object.assign({}, c, { plus: { style: style, color2: color2 || "#7c5cff" } });
+    PLUSPREV = { crewId: crewId, style: style, items: [] };
+    turfs.forEach(function (t, i) {
+      if (t.crews.indexOf(c) < 0 || !t._marker || !t._shape) return;
+      var it = { t: t, icon: t._marker.options.icon, opts: Object.assign({}, t._shape.options), cls: t._shape._path ? t._shape._path.getAttribute("class") : "" };
+      PLUSPREV.items.push(it);
+      var solo = t.crews.length === 1;
+      if (solo) {   // turf look (shared spots keep the normal mixed stripes, same as real Plus)
+        var st = plusTurf("plusprev-" + i + "-" + style, fake);
+        t._shape.setStyle(Object.assign({ color: c.color, fillOpacity: 1 }, st));
+        if (t._shape._path) { t._shape._path.setAttribute("class", "leaflet-interactive " + (st.className || "")); t._shape._path.style.setProperty("--c", c.color); }
+      }
+      var el = t._marker.getElement(); if (!el) return;   // pin look
+      var slot = el.querySelectorAll(".blip-slot")[t.crews.indexOf(c)];
+      if (slot) {
+        slot.className = "blip-slot plus plus-" + style;
+        slot.style.setProperty("--c2", fake.plus.color2);
+        if (!slot.querySelector(".plus-ring")) slot.insertAdjacentHTML("afterbegin", "<span class='plus-ring'></span>");
+      }
+      var nm = el.querySelector(".blip-name");
+      if (nm && solo) nm.className = nm.className.replace(/\s*plus-name-\w+/g, "") + " plus-name-" + style;
+    });
+    $$(".plus-prev-note").forEach(function (n) { n.hidden = false; n.querySelector("b").textContent = PLUS_STYLES[style]; });
+    showPlusPreviewChip();   // stays on screen (also after the panel closes) until they stop it
+  }
+  function showPlusPreviewChip() {
+    if (!PLUSPREV) return;
+    var chip = $("#plus-prev-chip");
+    if (!chip) { chip = document.createElement("div"); chip.id = "plus-prev-chip"; document.body.appendChild(chip); }
+    chip.innerHTML = "👀 Previewing <b>" + esc(PLUS_STYLES[PLUSPREV.style]) + "</b> · only you see this <button type='button' data-plus-prev-stop aria-label='Stop preview'>✕</button>";
+  }
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-plus-prev-stop]")) { e.preventDefault(); stopPlusPreview(); return; }
+    var go = e.target.closest("[data-plus-prev-go]"); if (!go || !PLUSPREV) return;
+    e.preventDefault();
+    var c = crewById[PLUSPREV.crewId];
+    $("#crew-panel").hidden = true; panelCrew = null; closePanelOnMobile();
+    showPlusPreviewChip();
+    if (c && c._pos) map.flyTo(c._pos, Math.max(map.getZoom(), 12));
+  });
   function plusLookBtnText(id) { return plusOwned(id).indexOf(plusPick.style) > -1 ? "" : "♾ Own " + (PLUS_STYLES[plusPick.style] || "this look") + " · ₱" + PLUS_LOOK; }
   function plusSwatches(cur, c) {
     return "<div class='plus-styles'>" + Object.keys(PLUS_STYLES).map(function (k) {
@@ -1974,21 +2030,30 @@
       var orders = r && r.ok ? r.items : [], pend = orders.filter(function (o) { return o.status === "pending"; });
       var h = "", tag;
       var owned = plusOwned(id), monthly = !!(c.plus && c.plus.monthly), allOwned = owned.length >= 5;
+      // fair upgrade (update-43): never more than ₱499 in total — the database charges ₱499 minus what was already paid for looks
+      var paid = orders.filter(function (o) { return o.status === "confirmed" && (o.plan === "look" || o.plan === "bundle"); })
+        .reduce(function (t, o) { return t + (+o.amount_php || 0); }, 0);
+      var bundlePrice = owned.length ? Math.max(1, PLUS_BUNDLE - (paid || owned.length * PLUS_LOOK)) : PLUS_BUNDLE;
       var names = function (l) { return l.map(function (k) { return PLUS_STYLES[k]; }).join(", "); };
       if (owned.length) h += "<p class='small'>♾ Your crew owns <b>" + esc(allOwned ? "all 5 looks" : names(owned)) + "</b> forever." +
         (monthly ? " Every look is unlocked until <b>" + esc(fmtFull.format(c.plus.monthlyUntil)) + "</b>." : "") + "</p>";
       else if (c.plus) h += "<p class='small'>Every look unlocked until <b>" + esc(fmtFull.format(c.plus.monthlyUntil || c.plus.until)) + "</b>.</p>";
       else h += "<p class='small'>Give your crew a special look on the map: glowing pin, styled turf and a ★ Plus badge. Same turf size as everyone, just a cooler look.</p>";
-      if (!allOwned) h += "<ul class='plus-prices small'><li><b>₱" + PLUS_LOOK + "</b> · own one look forever</li><li><b>₱" + PLUS_BUNDLE + "</b> · own all 5 looks forever</li>" +
-        "<li><b>₱" + PLUS_PRICE + "</b> · try every look for 30 days</li></ul>";
-      h += "<p class='muted small'>" + (c.plus ? "Pick a look — ✓ = yours. Changes show after a refresh." : "Pick a look to preview it:") + "</p>" + plusSwatches(c.plus ? c.plus.style : plusPick.style, c);
+      if (!allOwned) h += owned.length
+        ? "<p class='small plus-upsell'>♾ Unlock the other " + (5 - owned.length) + " look" + (5 - owned.length > 1 ? "s" : "") + " forever for <b>₱" + bundlePrice + "</b> — you never pay more than ₱" + PLUS_BUNDLE + " in total.</p>"
+        : "<ul class='plus-prices small'><li><b>₱" + PLUS_LOOK + "</b> · own one look forever</li><li><b>₱" + PLUS_BUNDLE + "</b> · own all 5 looks forever</li>" +
+          "<li><b>₱" + PLUS_PRICE + "</b> · try every look for 30 days</li></ul>";
+      h += "<p class='muted small'>" + (c.plus ? "Tap a look to preview it on the map — ✓ = yours." : "Tap a look to preview it on your crew's turf:") + "</p>" + plusSwatches(c.plus ? c.plus.style : plusPick.style, c) +
+        "<div class='plus-prev-note' hidden>👀 Previewing <b></b> on your turf — only you see this. " +
+        "<button type='button' class='btn sm' data-plus-prev-go>See it on the map</button> <button type='button' class='btn sm' data-plus-prev-stop>Stop preview</button></div>";
       if (c.plus) h += "<div class='crew-actions'><button class='btn sm btn-accent' data-plus-save='" + esc(id) + "'>Save look</button></div>";
       if (canBuy && !allOwned && !pend.length) {
         var lt = plusLookBtnText(id);
         h += "<label class='plus-gname'>Your GCash name (so we can match the payment)<input data-plus-gname maxlength='60' placeholder='e.g. Juan D.'></label>" +
-          "<div class='crew-actions plus-buys'><button class='btn sm btn-accent' data-plus-buy='" + esc(id) + "' data-plan='look'" + (lt ? "" : " hidden") + ">" + esc(lt) + "</button>" +
-          "<button class='btn sm btn-accent' data-plus-buy='" + esc(id) + "' data-plan='bundle'>♾ All 5 looks · ₱" + PLUS_BUNDLE + "</button>" +
-          "<button class='btn sm' data-plus-buy='" + esc(id) + "' data-plan='monthly'>30 days · ₱" + PLUS_PRICE + "</button></div>";
+          "<div class='crew-actions plus-buys'>" +
+          (owned.length ? "" : "<button class='btn sm btn-accent' data-plus-buy='" + esc(id) + "' data-plan='look' data-price='" + PLUS_LOOK + "'" + (lt ? "" : " hidden") + ">" + esc(lt) + "</button>") +
+          "<button class='btn sm btn-accent' data-plus-buy='" + esc(id) + "' data-plan='bundle' data-price='" + bundlePrice + "'>♾ " + (owned.length ? "Unlock all 5" : "All 5 looks") + " · ₱" + bundlePrice + "</button>" +
+          (owned.length ? "" : "<button class='btn sm' data-plus-buy='" + esc(id) + "' data-plan='monthly' data-price='" + PLUS_PRICE + "'>30 days · ₱" + PLUS_PRICE + "</button>") + "</div>";
       } else if (!canBuy && !allOwned) h += "<p class='muted small'>Get Crew Plus on the website: streetarchivemap.com</p>";
       if (pend.length) h += pend.map(plusOrderCard).join("");
       tag = pend.length ? "<span class='plus-tag wait'>Waiting for payment</span>"
@@ -2013,6 +2078,7 @@
       e.preventDefault(); plusPick.style = pick.dataset.plusPick;
       $$("[data-plus-pick]").forEach(function (b) { b.classList.toggle("on", b === pick); });
       var c2 = $(".plus-c2"); if (c2) c2.hidden = plusPick.style !== "twotone";
+      var pbox = pick.closest("[data-plus-crew]"); if (pbox) previewPlus(pbox.dataset.plusCrew, plusPick.style, plusPick.color2);
       var lb = $("[data-plus-buy][data-plan='look']");
       if (lb) { var t = plusLookBtnText(lb.dataset.plusBuy); lb.textContent = t; lb.hidden = !t; lb.classList.remove("confirm"); }
       return;
@@ -2033,7 +2099,7 @@
       var gn = $("[data-plus-gname]");
       if (gn && !gn.value.trim()) { toast("Add your GCash name first", "So we can match your payment to your crew."); gn.focus(); return; }
       if (!buy.classList.contains("confirm")) {   // second tap needed, so a stray tap doesn't create an order
-        var was = buy.textContent; buy.classList.add("confirm"); buy.textContent = "Tap again to order · ₱" + (buy.dataset.plan === "look" ? PLUS_LOOK : buy.dataset.plan === "bundle" ? PLUS_BUNDLE : PLUS_PRICE);
+        var was = buy.textContent; buy.classList.add("confirm"); buy.textContent = "Tap again to order · ₱" + (buy.dataset.price || PLUS_PRICE);
         setTimeout(function () { if (buy.isConnected) { buy.classList.remove("confirm"); buy.textContent = was; } }, 4000);
         return;
       }
@@ -2071,6 +2137,7 @@
   document.addEventListener("input", function (e) {
     if (!e.target.matches || !e.target.matches("[data-plus-c2]")) return;
     plusPick.color2 = e.target.value;
+    if (PLUSPREV) previewPlus(PLUSPREV.crewId, PLUSPREV.style, plusPick.color2);
     $$("[data-plus-pick]").forEach(function (b) { b.style.setProperty("--c2", plusPick.color2); });
   });
 

@@ -999,3 +999,10 @@ a.mname { color: var(--text); text-decoration: none; }
 .plus-sw-carbon i { animation: carbonSheen 3.2s linear infinite; background-image: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.35) 50%, transparent 60%), repeating-conic-gradient(#2b3039 0 25%, #16191f 0 50%); background-size: 200% 100%, 8px 8px; }
 @keyframes carbonSheen { from { background-position: 150% 0, 0 0; } to { background-position: -50% 0, 0 0; } }
 @media (prefers-reduced-motion: reduce) { .plus-sw-carbon i { animation: none; } }
+/* Crew Plus look preview (Dec 4) */
+.plus-prev-note { margin: 6px 0 8px; padding: 8px 10px; border-radius: 10px; border: 1px dashed rgba(255,212,0,.5); background: rgba(255,212,0,.06); font-size: 12px; line-height: 1.6; }
+.plus-prev-note .btn { margin-top: 4px; }
+#plus-prev-chip { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 1200; display: flex; align-items: center; gap: 8px;
+  padding: 8px 8px 8px 14px; border-radius: 999px; background: #151922; border: 1px solid var(--acc); color: var(--text); font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.5); white-space: nowrap; }
+#plus-prev-chip b { color: var(--acc); }
+#plus-prev-chip button { border: 0; background: #262c38; color: var(--text); width: 26px; height: 26px; border-radius: 50%; cursor: pointer; font-size: 13px; }
