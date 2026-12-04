@@ -1949,11 +1949,11 @@
   var PLUS_PRICE = 149, PLUS_LOOK = 249, PLUS_BUNDLE = 499, plusPick = { style: "neon", color2: "#7c5cff" };
   function plusOwned(id) { var c = crewById[id]; return (c && c.plus && c.plus.owned) || PLUS_OWNED[id] || []; }
   // ---- Preview a look on the map (Dec 4): only on this device, nothing is saved or bought ----
-  var PLUSPREV = null;   // { crewId, style, items: [{ t, icon, opts, cls }] }
+  var PLUSPREV = null, plusKeepPick = false;   // { crewId, style, items: [{ t, icon, opts, cls }] }
   function stopPlusPreview() {
     if (!PLUSPREV) return;
     PLUSPREV.items.forEach(function (it) {
-      it.t._shape.setStyle(it.opts);
+      it.t._shape.setStyle(Object.assign({ dashArray: null }, it.opts));
       if (it.t._shape._path) { it.t._shape._path.setAttribute("class", it.cls || ""); }
       it.t._marker.setIcon(it.icon);
     });
@@ -1973,7 +1973,8 @@
       var solo = t.crews.length === 1;
       if (solo) {   // turf look (shared spots keep the normal mixed stripes, same as real Plus)
         var st = plusTurf("plusprev-" + i + "-" + style, fake);
-        t._shape.setStyle(Object.assign({ color: c.color, fillOpacity: 1 }, st));
+        // start from a clean style so nothing carries over from the previous look (e.g. Checkered's dashes)
+        t._shape.setStyle(Object.assign({}, it.opts, { color: c.color, fillOpacity: 1, dashArray: null, weight: 2, opacity: 0.8 }, st));
         if (t._shape._path) { t._shape._path.setAttribute("class", "leaflet-interactive " + (st.className || "")); t._shape._path.style.setProperty("--c", c.color); }
       }
       var el = t._marker.getElement(); if (!el) return;   // pin look
@@ -1993,10 +1994,20 @@
     if (!PLUSPREV) return;
     var chip = $("#plus-prev-chip");
     if (!chip) { chip = document.createElement("div"); chip.id = "plus-prev-chip"; document.body.appendChild(chip); }
-    chip.innerHTML = "👀 Previewing <b>" + esc(PLUS_STYLES[PLUSPREV.style]) + "</b> · only you see this <button type='button' data-plus-prev-stop aria-label='Stop preview'>✕</button>";
+    var short = { neon: "Neon", carbon: "Carbon", checker: "Checker", twotone: "Two-tone", burnout: "Burnout" };
+    chip.innerHTML = "<span class='pp-eye' title='Preview — only you see this'>👀</span><div class='pp-looks'>" + Object.keys(PLUS_STYLES).map(function (k) {
+        return "<button type='button' class='pp-look" + (k === PLUSPREV.style ? " on" : "") + "' data-plus-prev-pick='" + k + "'>" + short[k] + "</button>";
+      }).join("") + "</div>" +
+      "<button type='button' class='pp-get' data-plus-prev-get>Get it</button><button type='button' class='pp-x' data-plus-prev-stop aria-label='Stop preview'>✕</button>";
   }
   document.addEventListener("click", function (e) {
     if (e.target.closest("[data-plus-prev-stop]")) { e.preventDefault(); stopPlusPreview(); return; }
+    var pp = e.target.closest("[data-plus-prev-pick]");
+    if (pp && PLUSPREV) { e.preventDefault(); plusPick.style = pp.dataset.plusPrevPick; previewPlus(PLUSPREV.crewId, plusPick.style, plusPick.color2); return; }
+    if (e.target.closest("[data-plus-prev-get]") && PLUSPREV) {   // back to the crew's Crew Plus box with this look picked
+      e.preventDefault(); var cid = PLUSPREV.crewId; plusPick.style = PLUSPREV.style; PLUSOPEN[cid] = true; plusKeepPick = true;
+      openCrewPanel(cid); return;
+    }
     var go = e.target.closest("[data-plus-prev-go]"); if (!go || !PLUSPREV) return;
     e.preventDefault();
     var c = crewById[PLUSPREV.crewId];
@@ -2025,7 +2036,8 @@
       return "<details class='plus-acc' data-plus-acc" + (open ? " open" : "") + "><summary><span>★ Crew Plus</span>" + tag +
         "<span class='chev'>›</span></summary><div class='plus-body'>" + body + "</div></details>";
     }
-    if (c.plus) { plusPick.style = c.plus.style; plusPick.color2 = c.plus.color2; }
+    if (c.plus && !plusKeepPick) { plusPick.style = c.plus.style; plusPick.color2 = c.plus.color2; }
+    plusKeepPick = false;
     api({ action: "plus_orders", crew_id: id }).then(function (r) {
       var orders = r && r.ok ? r.items : [], pend = orders.filter(function (o) { return o.status === "pending"; });
       var h = "", tag;
@@ -2043,8 +2055,8 @@
         ? "<p class='small plus-upsell'>♾ Unlock the other " + (5 - owned.length) + " look" + (5 - owned.length > 1 ? "s" : "") + " forever for <b>₱" + bundlePrice + "</b> — you never pay more than ₱" + PLUS_BUNDLE + " in total.</p>"
         : "<ul class='plus-prices small'><li><b>₱" + PLUS_LOOK + "</b> · own one look forever</li><li><b>₱" + PLUS_BUNDLE + "</b> · own all 5 looks forever</li>" +
           "<li><b>₱" + PLUS_PRICE + "</b> · try every look for 30 days</li></ul>";
-      h += "<p class='muted small'>" + (c.plus ? "Tap a look to preview it on the map — ✓ = yours." : "Tap a look to preview it on your crew's turf:") + "</p>" + plusSwatches(c.plus ? c.plus.style : plusPick.style, c) +
-        "<div class='plus-prev-note' hidden>👀 Previewing <b></b> on your turf — only you see this. " +
+      h += "<p class='muted small'>" + (c.plus ? "Tap a look to preview it on the map — ✓ = yours." : "Tap a look to preview it on your crew's turf:") + "</p>" + plusSwatches(plusPick.style, c) +
+        "<div class='plus-prev-note'" + (PLUSPREV && PLUSPREV.crewId === id ? "" : " hidden") + ">👀 Previewing <b>" + (PLUSPREV && PLUSPREV.crewId === id ? esc(PLUS_STYLES[PLUSPREV.style]) : "") + "</b> on your turf — only you see this. " +
         "<button type='button' class='btn sm' data-plus-prev-go>See it on the map</button> <button type='button' class='btn sm' data-plus-prev-stop>Stop preview</button></div>";
       if (c.plus) h += "<div class='crew-actions'><button class='btn sm btn-accent' data-plus-save='" + esc(id) + "'>Save look</button></div>";
       if (canBuy && !allOwned && !pend.length) {
