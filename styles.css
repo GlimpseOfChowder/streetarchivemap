@@ -982,3 +982,10 @@ a.mname { color: var(--text); text-decoration: none; }
 .media-side .soc-row { margin-top: 0; }
 .book-btn { white-space: nowrap; padding: 5px 12px; font-size: 13px; text-decoration: none; }
 .media-book { margin: 8px 0 2px; }
+/* Crew Plus owned looks (Dec 4) */
+.plus-sw.locked { opacity: .55; }
+.plus-sw.locked.on { opacity: 1; }
+.plus-own { color: #4ade80; font-weight: 800; }
+.plus-prices { margin: 6px 0 8px; padding-left: 18px; }
+.plus-prices li { margin: 2px 0; }
+.plus-buys { flex-wrap: wrap; }
