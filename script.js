@@ -1830,7 +1830,7 @@
   function loadAdminCounts() {
     if (!ROLE.admin || !authValid()) { adminWaiting = 0; updateBadge(); return Promise.resolve(); }
     return api({ action: "admin_counts" }).then(function (r) {
-      if (r && r.ok) { adminWaiting = r.pending + r.reported + r.requests + (r.feedback || 0) + (r.media || 0); updateBadge(); }
+      if (r && r.ok) { adminWaiting = r.pending + r.reported + r.requests + (r.feedback || 0) + (r.media || 0) + (r.edited || 0); updateBadge(); }
     }).catch(function () {});
   }
   // Keep lists fresh without reloading the page: re-check when you come back to the
@@ -4101,9 +4101,10 @@
 
   // Deep links: #meet=id or #crew=id
   function fromHash() {
-    if (location.hash === "#admin" || location.hash === "#admin=payments" || location.hash === "#admin=media" || /^#manage=/.test(location.hash)) {   // from a phone notification
+    if (location.hash === "#admin" || location.hash === "#admin=payments" || location.hash === "#admin=media" || location.hash === "#admin=edited" || /^#manage=/.test(location.hash)) {   // from a phone notification
       if (location.hash === "#admin=payments") adminTab = "payments";
       if (location.hash === "#admin=media") adminTab = "media";
+      if (location.hash === "#admin=edited") { adminTab = "live"; adminKind = "edited"; }
       var mid = /^#admin/.test(location.hash) ? "" : decodeURIComponent(location.hash.slice(8));
       var tries = 0;
       (function go() {
