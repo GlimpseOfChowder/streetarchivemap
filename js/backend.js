@@ -139,7 +139,9 @@
         sb.from("meets").select("id,title,type,audience,route,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,created_by,author:created_by(display_name)").eq("status", "live"),
         sb.from("places").select("id,name,category,tags,area,lat,lng,phone,hours,link,details,photo_url").eq("status", "live"),
         sb.rpc("rsvp_counts"),
-        sb.from("crew_turfs").select("id,crew_id,area,lat,lng,radius_km"),
+        sb.from("crew_turfs").select("id,crew_id,area,lat,lng,radius_km,plus_style").then(function (r) {   // plus_style = update-44
+          return r.error ? sb.from("crew_turfs").select("id,crew_id,area,lat,lng,radius_km") : r;
+        }),
         sb.from("place_branches").select("id,place_id,area,lat,lng,phone,hours"),
         sb.from("crew_plus").select("crew_id,style,color2,plus_until,monthly_until").gt("plus_until", new Date().toISOString()),   // update-31 / 42
         sb.from("crew_plus_looks").select("crew_id,style")   // looks a crew owns forever (update-42)
@@ -615,12 +617,17 @@
   }
   function plusOrders(d) {   // a crew's recent orders (crew owner/admins + site admins can read them)
     return sb.from("plus_orders").select("id,code,style,color2,amount_php,days,plan,gcash_name,status,created_at").eq("crew_id", d.crew_id)
-      .order("created_at", { ascending: false }).limit(5).then(function (r) {
+      .order("created_at", { ascending: false }).limit(20).then(function (r) {
         if (r.error) throw r.error; return { ok: true, items: r.data || [] };
       });
   }
   function plusSetStyle(d) {
     return sb.rpc("set_crew_plus_style", { p_crew: d.crew_id, p_style: d.style || "", p_color2: d.color2 || "" }).then(function (r) {
+      return r.error ? { ok: false, error: r.error.message || "Couldn't save." } : { ok: true };
+    });
+  }
+  function turfSetLook(d) {   // a different Plus look on one extra turf (update-44); "" = same as the main turf
+    return sb.rpc("set_turf_plus_style", { p_turf: d.id, p_style: d.style || "" }).then(function (r) {
       return r.error ? { ok: false, error: r.error.message || "Couldn't save." } : { ok: true };
     });
   }
@@ -878,6 +885,7 @@
       if (d.action === "plus_order") return plusOrderCreate(d);
       if (d.action === "plus_orders") return plusOrders(d);
       if (d.action === "plus_style") return plusSetStyle(d);
+      if (d.action === "turf_look") return turfSetLook(d);
       if (d.action === "plus_admin") return plusAdminList();
       if (d.action === "plus_decide") return plusDecide(d);
       if (d.action === "plus_cancel") return plusCancel(d);
