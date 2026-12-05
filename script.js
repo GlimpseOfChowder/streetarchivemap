@@ -204,7 +204,7 @@
   }
   function pnameHtml(name, look) {
     if (!look || !PLUS_STYLES[look.style]) return esc(name);
-    return "<span class='pname pname-" + look.style + "' style='--c:" + esc(look.c) + ";--c2:" + esc(look.c2) + "'>" + esc(name) + "</span>";
+    return "<span class='pname pname-" + look.style + (look.plain ? " pname-plain" : "") + "' style='--c:" + esc(look.c) + ";--c2:" + esc(look.c2) + "'>" + esc(name) + "</span>";
   }
   function plusBadge(c) { return c && c.plus ? " <span class='plus-badge' title='Crew Plus supporter'>★ Plus</span>" : ""; }
   // which Plus look a crew is wearing, so curious visitors can see what it's called (Dec 4)
@@ -2143,7 +2143,7 @@
       if (!m || !m.ok) throw new Error((m && m.error) || "");
       var lk = r.profile.look;
       PLOOK = { r: r, owned: m.owned, bought: m.bought, unlocks: m.unlocks, orders: m.orders,
-                pick: { style: lk ? lk.style : (m.owned[0] || "neon"), c: lk ? lk.c : "#ffd60a", c2: lk ? lk.c2 : "#7c5cff" } };
+                pick: { style: lk ? lk.style : (m.owned[0] || "neon"), c: lk ? lk.c : "#ffd60a", c2: lk ? lk.c2 : "#7c5cff", plain: !!(lk && lk.plain) } };
       drawPlookBox();
     }).catch(function () { box.innerHTML = ""; });
   }
@@ -2164,6 +2164,7 @@
     }).join("") + "</div>" +
       "<label class='plus-c2'>Colour <input type='color' data-plook-c value='" + esc(pk.c) + "'></label>" +
       "<label class='plus-c2'" + (pk.style === "twotone" ? "" : " hidden") + " data-plook-c2-row>Second colour <input type='color' data-plook-c2 value='" + esc(pk.c2) + "'></label>" +
+      "<label class='alerts-toggle plook-font'><input type='checkbox' data-plook-font" + (pk.plain ? "" : " checked") + "> <span>Use the look's font for my name <small class='muted'>(off = normal font, same colour and glow)</small></span></label>" +
       "<p class='muted small'>👀 Tapping a look previews it on your profile above. Only you see it until you save.</p>";
     if (owned.indexOf(pk.style) > -1) h += "<div class='crew-actions'><button class='btn sm btn-accent' data-plook-save>Save look</button>" + (cur ? "<button class='btn sm' data-plook-off>Take it off</button>" : "") + "</div>";
     else if (cur) h += "<div class='crew-actions'><button class='btn sm' data-plook-off>Take off my look</button></div>";
@@ -2191,7 +2192,7 @@
   function plookPreview() {   // swap the ring + name at the top of my profile (this device only)
     if (!PLOOK) return;
     var head = $("#profile-body .prof-head"); if (!head) return;
-    var p = PLOOK.r.profile, look = { style: PLOOK.pick.style, c: PLOOK.pick.c, c2: PLOOK.pick.c2 };
+    var p = PLOOK.r.profile, look = { style: PLOOK.pick.style, c: PLOOK.pick.c, c2: PLOOK.pick.c2, plain: PLOOK.pick.plain };
     var av = head.querySelector(".mav-wrap, .mav"); if (av) av.outerHTML = mavHtml("lg", p.avatar, p.name, look);
     var h2 = head.querySelector("h2"); if (h2) h2.innerHTML = pnameHtml(p.name || "Member", look);
   }
@@ -2201,7 +2202,7 @@
     if (t.dataset.plookPick) { PLOOK.pick.style = t.dataset.plookPick; drawPlookBox(true); plookPreview(); return; }
     if (t.hasAttribute("data-plook-save") || t.hasAttribute("data-plook-off")) {
       var off = t.hasAttribute("data-plook-off"); t.disabled = true;
-      api({ action: "plook_set", style: off ? "" : PLOOK.pick.style, color: PLOOK.pick.c, color2: PLOOK.pick.c2 }).then(function (r) {
+      api({ action: "plook_set", style: off ? "" : PLOOK.pick.style, color: PLOOK.pick.c, color2: PLOOK.pick.c2, plain: PLOOK.pick.plain }).then(function (r) {
         if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't save");
         toast(off ? "Look taken off" : "Look saved ★"); GOINGLIST = {}; MEDIALIST = null; openProfile();
       }).catch(function (er) { t.disabled = false; toast("Couldn't save", er.message); });
@@ -2236,6 +2237,7 @@
     if (!PLOOK || !e.target.matches) return;
     if (e.target.matches("[data-plook-c]")) { PLOOK.pick.c = e.target.value; plookPreview(); }
     else if (e.target.matches("[data-plook-c2]")) { PLOOK.pick.c2 = e.target.value; plookPreview(); }
+    else if (e.target.matches("[data-plook-font]")) { PLOOK.pick.plain = !e.target.checked; plookPreview(); }
   });
   function plusOrderCard(o) {
     return "<div class='plus-order'><div><b>Waiting for payment</b> · order <b class='plus-code'>" + esc(o.code) + "</b>" + (o.plan === "look" ? " · ♾ " + esc(PLUS_STYLES[o.style] || "look") + " forever" : o.plan === "bundle" ? " · ♾ All 5 looks forever" : " · 30 days") + "</div>" +

@@ -1067,3 +1067,18 @@ a.mname { color: var(--text); text-decoration: none; }
 .pname-burnout { color: #fff3c4; text-shadow: 0 0 6px var(--c), 0 0 12px var(--c); }
 #plook-box { margin-top: 10px; }
 @media (prefers-reduced-motion: reduce) { .pring { animation: none !important; } }
+/* lists that scroll crop anything sticking out: give the avatar rings room (Dec 5) */
+.going-list { padding: 6px 4px 6px 8px; }
+/* name fonts per look (Dec 5): Neon = Audiowide (Tron-ish), Carbon = Orbitron, Checkered = Racing Sans One,
+   Two-tone = Bungee, Burnout = Rubik Burned */
+.pname { letter-spacing: 0; }
+.pname-neon { font-family: 'Audiowide', var(--font); font-size: .92em; }
+.pname-carbon { font-family: 'Orbitron', var(--font); font-weight: 700; font-size: .88em; }
+.pname-checker { font-family: 'Racing Sans One', var(--font); font-style: normal; }
+.pname-twotone { font-family: 'Bungee', var(--font); font-size: .82em; }
+.pname-burnout { font-family: 'Rubik Burned', var(--font); font-size: .95em; }
+.prof-head h2 .pname { font-size: 25px; overflow-wrap: anywhere; }   /* these fonts are wider than the graffiti font: keep long names on screen */
+.prof-head h2 .pname-twotone { font-size: 21px; }
+.pname.pname-plain { font-family: inherit; font-size: inherit; font-weight: inherit; }   /* "Use the look's font" off */
+.plook-font { margin: 6px 0; }
+.prof-head h2 .pname.pname-plain { font-size: inherit; }
