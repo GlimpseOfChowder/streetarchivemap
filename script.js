@@ -750,7 +750,10 @@
     if (host) html += "<div class='crew-row' style='--c:" + esc(host.color) + "'>" + (host.logo ? "<img src='" + esc(thumb(host.logo)) + "' alt=''>" : "") + "<div>Hosted by <a data-goto-crew='" + esc(host.id) + "' href='#'>" + esc(host.name) + "</a></div></div>";
     if (e.place) html += "<p>📍 " + esc(e.place) + "</p>";
     if (e.route) html += "<p class='route-sum' data-route-for='" + esc(e.id) + "'>🏁 Convoy route: " + esc(routeSummary(e)) + "</p>";
-    if (e.details) html += "<p>" + esc(e.details) + "</p>";
+    if (e.details) {   // long descriptions are cut to a few lines on phones, with "Show more" (Dec 6)
+      var longD = e.details.length > 180 || (e.details.match(/\n/g) || []).length > 3;
+      html += "<p class='pop-details" + (longD ? " clamp" : "") + "'>" + esc(e.details) + "</p>" + (longD ? "<a href='#' class='more-details' data-more-details>Show more</a>" : "");
+    }
     if (e.by_id) html += "<div class='posted-by'>Posted by <a href='#' data-profile='" + esc(e.by_id) + "'>" + esc(e.by || "a member") + "</a></div>";
     html += rsvpBlock(e);
     html += albumBlock(e);
@@ -800,7 +803,23 @@
   }
   function hideRouteLine() { routePinned = false; if (routeShown) { map.removeLayer(routeShown); routeShown = null; } }
   // short screens (Facebook's in-app browser, landscape phones): tidy the map chrome while a popup is open
-  map.on("popupopen", function () { document.body.classList.add("pop-open"); });
+  map.on("popupopen", function (ev) {
+    document.body.classList.add("pop-open");
+    // phones: keep the whole popup between the top bar and the bottom sheet (Dec 6)
+    if (window.innerWidth <= 700 && ev.popup && ev.popup._adjustPan) {
+      var sheet = $("#panel"), below = sheet ? Math.max(0, window.innerHeight - sheet.getBoundingClientRect().top) : 90;
+      ev.popup.options.autoPanPaddingTopLeft = [12, 96];
+      ev.popup.options.autoPanPaddingBottomRight = [12, Math.min(below, window.innerHeight * 0.5) + 16];
+      setTimeout(function () { if (ev.popup.isOpen && ev.popup.isOpen()) ev.popup._adjustPan(); }, 0);
+    }
+  });
+  document.addEventListener("click", function (ev) {   // "Show more" / "Show less" on a long meet description
+    var t = ev.target.closest("[data-more-details]"); if (!t) return;
+    ev.preventDefault(); ev.stopPropagation();
+    var p = t.previousElementSibling; if (!p) return;
+    var open = p.classList.toggle("open"); t.textContent = open ? "Show less" : "Show more";
+    if (map._popup && map._popup.isOpen()) { map._popup.update(); }
+  });
   map.on("popupclose", function () { setTimeout(function () { if (!map._popup || !map.hasLayer(map._popup)) document.body.classList.remove("pop-open"); }, 0); });
   $("#btn-more").onclick = function () {
     var hc = $(".hud-controls"), open = !hc.classList.contains("open");

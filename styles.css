@@ -1086,3 +1086,12 @@ a.mname { color: var(--text); text-decoration: none; }
 .prof-head > div { min-width: 0; flex: 1; }
 .prof-head h2 { white-space: nowrap; }
 .pname { white-space: nowrap; }
+
+/* Phones: popups stay clear of the map buttons and inside the screen (Dec 6) */
+.more-details { display: none; }
+@media (max-width: 700px) {
+  .pop-details.clamp:not(.open) { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .more-details { display: inline-block; margin: -4px 0 8px; font-size: 13px; font-weight: 700; color: var(--acc); }
+  body.pop-open .hud-controls, body.pop-open .legend, body.pop-open .goal-fab { visibility: hidden; }
+  .leaflet-popup-content { max-height: calc(100dvh - var(--sheet-visible, 74px) - 180px); overflow-y: auto; overscroll-behavior: contain; }
+}
