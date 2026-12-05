@@ -779,7 +779,7 @@
   // Members + requests + this crew's meets (only crew admins / site admin see pending ones).
   function crewPanel(d) {
     return Promise.all([
-      sb.from("crew_members").select("user_id,role,status,created_at,profile:user_id(display_name,avatar_url)").eq("crew_id", d.crew_id).order("created_at"),
+      sb.from("crew_members").select("user_id,role,status,created_at,profile:user_id(display_name,avatar_url,look_style,look_color,look_color2,look_plain)").eq("crew_id", d.crew_id).order("created_at"),
       sb.from("meets").select("id,title,start_at,status,visibility,created_by,author:created_by(display_name)").eq("host_crew", d.crew_id).order("start_at", { ascending: false }).limit(30)
     ]).then(function (res) {
       res.forEach(function (r) { if (r.error) throw r.error; });
@@ -791,7 +791,7 @@
       return { ok: true, cars: cars,
         members: res[0].data.map(function (m) {
           var pr = m.profile || {};
-          return { user_id: m.user_id, role: m.role, status: m.status, name: pr.display_name || "Member", avatar: pr.avatar_url || "", since: toLocal(m.created_at) };
+          return { user_id: m.user_id, role: m.role, status: m.status, name: pr.display_name || "Member", avatar: pr.avatar_url || "", look: lk(pr), since: toLocal(m.created_at) };
         }),
         meets: res[1].data.map(function (m) {
           return { id: m.id, title: m.title, start: toLocal(m.start_at), status: m.status, visibility: m.visibility,
