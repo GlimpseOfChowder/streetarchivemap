@@ -1095,3 +1095,8 @@ a.mname { color: var(--text); text-decoration: none; }
   body.pop-open .hud-controls, body.pop-open .legend, body.pop-open .goal-fab { visibility: hidden; }
   .leaflet-popup-content { max-height: calc(100dvh - var(--sheet-visible, 74px) - 210px); overflow-y: auto; overscroll-behavior: contain; }
 }
+/* popup scrolling on phones: keep the swipe, hide the bar that sat on top of the text (Dec 6) */
+@media (max-width: 700px) {
+  .leaflet-popup-content { scrollbar-width: none; }
+  .leaflet-popup-content::-webkit-scrollbar { display: none; }
+}
