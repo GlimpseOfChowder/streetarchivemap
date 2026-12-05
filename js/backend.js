@@ -470,6 +470,46 @@
     });
   }
   /* ---------- "Pulling up" ---------- */
+  /* ---------- follows + blocks (update-45) ---------- */
+  function followState(d) {   // counts + whether I follow / blocked this person
+    var id = d.user_id, me = uid();
+    var qs = [
+      sb.from("follows").select("follower", { count: "exact", head: true }).eq("followee", id),
+      sb.from("follows").select("followee", { count: "exact", head: true }).eq("follower", id),
+      me && me !== id ? sb.from("follows").select("followee").eq("follower", me).eq("followee", id).maybeSingle() : Promise.resolve({ data: null }),
+      me && me !== id ? sb.from("blocks").select("blocked").eq("blocker", me).eq("blocked", id).maybeSingle() : Promise.resolve({ data: null })
+    ];
+    return Promise.all(qs).then(function (r) {
+      if (r[0].error) throw r[0].error;
+      return { ok: true, followers: r[0].count || 0, following: r[1].count || 0, iFollow: !!r[2].data, iBlocked: !!r[3].data };
+    });
+  }
+  function followList(d) {   // who follows them / who they follow (newest first)
+    var fol = d.which === "following";
+    return sb.from("follows").select(fol ? "id:followee,p:followee(display_name,avatar_url)" : "id:follower,p:follower(display_name,avatar_url)")
+      .eq(fol ? "follower" : "followee", d.user_id).order("created_at", { ascending: false }).limit(300).then(function (r) {
+        if (r.error) throw r.error;
+        return { ok: true, items: (r.data || []).map(function (x) { return { id: x.id, name: (x.p || {}).display_name || "Member", avatar: (x.p || {}).avatar_url || "" }; }) };
+      });
+  }
+  function myFollows() {
+    if (!uid()) return Promise.resolve({ ok: true, ids: [] });
+    return sb.from("follows").select("followee").eq("follower", uid()).limit(3000).then(function (r) {
+      if (r.error) throw r.error; return { ok: true, ids: (r.data || []).map(function (x) { return x.followee; }) };
+    });
+  }
+  function done(r) { return r.error ? { ok: false, error: friendly(r.error) } : { ok: true }; }
+  function follow(d) { return sb.from("follows").insert({ follower: uid(), followee: d.user_id }).then(function (r) { return r.error && r.error.code === "23505" ? { ok: true } : done(r); }); }
+  function unfollow(d) { return sb.from("follows").delete().eq("follower", uid()).eq("followee", d.user_id).then(done); }
+  function removeFollower(d) { return sb.from("follows").delete().eq("follower", d.user_id).eq("followee", uid()).then(done); }
+  function block(d) { return sb.from("blocks").insert({ blocker: uid(), blocked: d.user_id }).then(function (r) { return r.error && r.error.code === "23505" ? { ok: true } : done(r); }); }
+  function unblock(d) { return sb.from("blocks").delete().eq("blocker", uid()).eq("blocked", d.user_id).then(done); }
+  function followPingsGet() {
+    return sb.from("profiles").select("follow_pings").eq("id", uid()).maybeSingle().then(function (r) {
+      if (r.error) throw r.error; return { ok: true, on: !(r.data && r.data.follow_pings === false) };
+    });
+  }
+  function followPingsSet(d) { return sb.from("profiles").update({ follow_pings: !!d.on }).eq("id", uid()).select("id").then(expectOne); }
   function myRsvps() {
     return sb.from("rsvps").select("meet_id,car_id").eq("user_id", uid()).then(function (r) {
       if (r.error) throw r.error;
@@ -868,6 +908,16 @@
       if (d.action === "delete_car") return deleteCar(d);
       if (d.action === "my_rsvps") return myRsvps();
       if (d.action === "alerts_get") return alertsGet();
+      if (d.action === "follow_state") return followState(d);
+      if (d.action === "follow_list") return followList(d);
+      if (d.action === "my_follows") return myFollows();
+      if (d.action === "follow") return follow(d);
+      if (d.action === "unfollow") return unfollow(d);
+      if (d.action === "remove_follower") return removeFollower(d);
+      if (d.action === "block") return block(d);
+      if (d.action === "unblock") return unblock(d);
+      if (d.action === "follow_pings_get") return followPingsGet();
+      if (d.action === "follow_pings_set") return followPingsSet(d);
       if (d.action === "alerts_save") return alertsSave(d);
       if (d.action === "reminder_set") return reminderSet(d);
       if (d.action === "rsvp") return rsvp(d);
