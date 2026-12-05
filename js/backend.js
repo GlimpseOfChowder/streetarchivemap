@@ -865,9 +865,9 @@
   /* ---------- admin ---------- */
   function adminList() {
     var cols = {
-      meets: "id,title,type,host_crew,start_at,end_at,place,lat,lng,details,link,status,created_at,edited_at,created_by,author:created_by(display_name)",
-      crews: "id,name,area,lat,lng,tags,link,links,logo_url,status,created_at,edited_at,created_by,author:created_by(display_name)",
-      places: "id,name,category,area,tags,lat,lng,link,status,created_at,edited_at,created_by,author:created_by(display_name)"
+      meets: "id,title,type,host_crew,start_at,end_at,place,lat,lng,details,link,status,created_at,edited_at,edit_changes,created_by,author:created_by(display_name)",
+      crews: "id,name,area,lat,lng,tags,link,links,logo_url,status,created_at,edited_at,edit_changes,created_by,author:created_by(display_name)",
+      places: "id,name,category,area,tags,lat,lng,link,status,created_at,edited_at,edit_changes,created_by,author:created_by(display_name)"
     };
     var qs = Object.keys(cols).map(function (t) { return sb.from(t).select(cols[t]).order("created_at", { ascending: false }); });
     qs.push(sb.from("reports").select("kind,item_id,reason,created_at"));
@@ -881,11 +881,11 @@
         var ed = function (x) { return x.edited_at ? toLocal(x.edited_at).replace("T", " ") : ""; };
         var items = []
           .concat(res[0].data.map(function (m) { return { kind: "meet", id: m.id, label: m.title, where: m.place, start: toLocal(m.start_at), end: toLocal(m.end_at),
-            type: m.type, host: m.host_crew || "", details: m.details, link: m.link, links: m.link ? [m.link] : [], by_id: m.created_by || "", by: by(m), submitted_at: at(m), lat: m.lat, lng: m.lng, status: m.status, edited: ed(m) }; }))
+            type: m.type, host: m.host_crew || "", details: m.details, link: m.link, links: m.link ? [m.link] : [], by_id: m.created_by || "", by: by(m), submitted_at: at(m), lat: m.lat, lng: m.lng, status: m.status, edited: ed(m), changes: m.edit_changes || null }; }))
           .concat(res[1].data.map(function (c) { return { kind: "crew", id: c.id, label: c.name, where: c.area, start: "", tags: (c.tags || []).join(", "),
-            links: (c.links && c.links.length ? c.links : (c.link ? [c.link] : [])), logo: c.logo_url || "", by_id: c.created_by || "", by: by(c), submitted_at: at(c), lat: c.lat, lng: c.lng, status: c.status, edited: ed(c) }; }))
+            links: (c.links && c.links.length ? c.links : (c.link ? [c.link] : [])), logo: c.logo_url || "", by_id: c.created_by || "", by: by(c), submitted_at: at(c), lat: c.lat, lng: c.lng, status: c.status, edited: ed(c), changes: c.edit_changes || null }; }))
           .concat(res[2].data.map(function (p) { return { kind: "place", id: p.id, label: p.name, where: p.area, start: "", type: p.category, tags: (p.tags || []).join(", "),
-            links: p.link ? [p.link] : [], by_id: p.created_by || "", by: by(p), submitted_at: at(p), lat: p.lat, lng: p.lng, status: p.status, edited: ed(p) }; }));
+            links: p.link ? [p.link] : [], by_id: p.created_by || "", by: by(p), submitted_at: at(p), lat: p.lat, lng: p.lng, status: p.status, edited: ed(p), changes: p.edit_changes || null }; }));
         items.forEach(function (i) { i.reports = reps[i.kind + ":" + i.id] || []; });
         items.sort(function (a, b) { return a.submitted_at < b.submitted_at ? 1 : -1; });
         return { ok: true, items: items };
