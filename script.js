@@ -1422,7 +1422,7 @@
     if (!resp || !resp.credential) { toast("Sign-in failed", "Please try again."); return; }
     BE.signInWithGoogle(resp.credential).then(function (u) {
       auth = u;
-      renderAccount(); updateGate(); loadRole(); loadMyCrews(); MYCARS = null; loadMyRsvps(); loadMyBasics(); checkPush(); loadMyPlaces(); loadAlerts();
+      renderAccount(); updateGate(); loadRole(); loadMyCrews(); MYCARS = null; loadMyRsvps(); loadMyBasics(); checkPush(); loadMyPlaces(); loadAlerts(); loadMyFollows();
       toast("Signed in", "Welcome, " + ((auth && auth.name) || "").split(" ")[0] + "!");
       // crew-only meets you belong to appear after a refresh of the data
       BE.load().then(function (d) { cacheSet(d); }).catch(function () {});
@@ -1434,7 +1434,7 @@
       var g = gis(); if (g) g.disableAutoSelect();
       renderAccount(); updateGate(); $("#acct-menu").hidden = true;
       ROLE = { admin: false, trusted: false }; $("#acct-admin").hidden = true; document.body.classList.remove("is-admin");
-      MY = {}; MYPLACES = {}; adminWaiting = 0; renderMyCrews(); MYRSVP = {}; MYCARS = null; renderMeets(); renderHostOptions("");
+      MY = {}; MYPLACES = {}; adminWaiting = 0; renderMyCrews(); MYRSVP = {}; MYCARS = null; MYFOLLOWS = {}; renderMeets(); renderHostOptions("");
       // forget crew-only meets on this device
       var c = cacheGet(); if (c && c.events) { c.events = c.events.filter(function (x) { return x.visibility !== "crew"; }); cacheSet(c); }
       toast("Signed out");
@@ -1508,7 +1508,7 @@
     function syncAuth() {
       var was = auth && auth.id;
       auth = BE.user(); applyBasics(); renderAccount(); updateGate();
-      if ((auth && auth.id) !== was) { MYBASICS = null; loadRole(); loadMyCrews(); MYCARS = null; loadMyRsvps(); loadMyBasics(); checkPush(); loadMyPlaces(); loadAlerts(); }   // signed in / out / switched account
+      if ((auth && auth.id) !== was) { MYBASICS = null; loadRole(); loadMyCrews(); MYCARS = null; loadMyRsvps(); loadMyBasics(); checkPush(); loadMyPlaces(); loadAlerts(); loadMyFollows(); }   // signed in / out / switched account
     }
     BE.onAuthChange(syncAuth);
     // Back from Facebook: the sign-in may finish before or after this script started listening, so check once it's ready.
@@ -2479,6 +2479,8 @@
     var e = eventById[id], over = e && meetOver(e);
     var nMedia = MEDIA_ON ? items.filter(function (g) { return g.media; }).length : 0;
     var mediaLine = nMedia ? "<div class='media-coming'><span class='mi'>📷</span>" + nMedia + " media " + (over ? "came" : "coming") + "</div>" : "";
+    var nFol = items.filter(function (g) { return MYFOLLOWS[g.user_id]; }).length;   // update-45
+    if (nFol) mediaLine = "<div class='media-coming follow-coming'><span class='mi'>👥</span>" + nFol + (nFol === 1 ? " person" : " people") + " you follow " + (over ? "pulled up" : (nFol === 1 ? "is pulling up" : "are pulling up")) + "</div>" + mediaLine;
     if (!ids.length) return mediaLine;
     var all = CREWSOPEN[id] || ids.length <= 5, show = all ? ids : ids.slice(0, 4);
     return mediaLine + "<span class='muted small'>" + (over ? "Crews that pulled up" : "Crews rolling in") + "</span><div class='crew-chips'>" + show.map(function (c) {
@@ -2517,11 +2519,12 @@
       if (box.dataset.open === "going") { box.innerHTML = ""; box.dataset.open = ""; return; }
       box.dataset.open = "going"; box.innerHTML = "<span class='muted small'>Loading…</span>";
       loadGoing(t.dataset.going).then(function (items) {
+        items = items.slice().sort(function (a, b) { return (MYFOLLOWS[b.user_id] ? 1 : 0) - (MYFOLLOWS[a.user_id] ? 1 : 0); });   // people I follow first
         box.innerHTML = items.length ? "<ul class='going-list'>" + items.map(function (g) {
           var sub = [g.car, repLabel(g)].filter(Boolean).join(" · ");
           return "<li><a href='#' data-profile='" + esc(g.user_id) + "'><span class='mav sm'>" +
             (g.avatar ? "<img src='" + esc(thumb(g.avatar)) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(g.name)) + "</b>") +
-            "</span><span class='gname'>" + esc(g.name) + "</span></a>" +
+            "</span><span class='gname'>" + esc(g.name) + "</span></a>" + (MYFOLLOWS[g.user_id] ? "<span class='tag tag-type ftag'>Following</span>" : "") +
             (MEDIA_ON && g.media ? "<small class='media-sub'><span class='mi'>📷</span>" + esc(g.media_name || "Media") + "</small>" : "") +
             (sub ? "<small>" + esc(sub) + "</small>" : "") + "</li>";
         }).join("") + "</ul>" : "<span class='muted small'>No one yet.</span>";
@@ -2614,6 +2617,7 @@
     h += "<div class='prof-head'><span class='mav lg'>" + (p.avatar ? "<img src='" + esc(thumb(p.avatar)) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(p.name || "?")) + "</b>") + "</span>" +
       "<div><h2>" + esc(p.name || "Member") + "</h2><div class='muted small'>" + (isNaN(joined) ? "" : "Member since " + esc(fmtMon.format(joined)) + " " + joined.getFullYear() + " · ") + r.stats.attended + " meet" + (r.stats.attended === 1 ? "" : "s") + " attended</div>" +
       socialRow(p.links && p.links.length ? p.links : [link]) + "</div></div>";
+    h += "<div class='follow-box' data-follow-box='" + esc(p.id) + "'></div>";   // followers / following / Follow (update-45)
     var badges = badgesFor(r);
     if (badges.length) h += "<div class='badges'>" + badges.map(function (x) { return "<span class='badge-chip' title='" + esc(x[1]) + "'>" + x[0] + " " + esc(x[1]) + "</span>"; }).join("") + "</div>";
     if (MEDIA_ON && p.media) { var bb = bookBtn(p.links && p.links.length ? p.links : [p.link]); if (bb) h += "<div class='media-book'>" + bb + "</div>"; }
@@ -2663,9 +2667,118 @@
     }
     $("#profile-title").textContent = r.me ? "My profile" : "Profile";
     $("#profile-body").innerHTML = h;
+    loadFollowBox(p.id, r.me);
     $("#profile-body").dataset.json = JSON.stringify({ name: p.name, bio: p.bio, link: p.link, links: p.links && p.links.length ? p.links : (p.link ? [p.link] : []), avatar: p.avatar,
       media: !!p.media, media_area: p.media_area || "", media_kinds: p.media_kinds || [], media_name: p.media_name || "", media_request: !!p.media_request });
   }
+  /* ---------- followers / following + block (update-45) ---------- */
+  var MYFOLLOWS = {};   // user id -> true, people I follow (for "people you follow are pulling up")
+  function loadMyFollows() {
+    MYFOLLOWS = {};
+    if (!BE || !authValid()) return;
+    api({ action: "my_follows" }).then(function (r) {
+      if (!r || !r.ok) return;
+      r.ids.forEach(function (id) { MYFOLLOWS[id] = true; });
+      Object.keys(GOINGLIST).forEach(function (id) { document.querySelectorAll("[data-crews-for='" + id + "']").forEach(function (el) { el.innerHTML = crewsSummary(id); }); });
+    }).catch(function () {});
+  }
+  var FOLLOWST = {};   // profile id -> last loaded state
+  function loadFollowBox(id, me) {
+    var box = document.querySelector("[data-follow-box='" + id + "']"); if (!box || !BE) return;
+    api({ action: "follow_state", user_id: id }).then(function (r) {
+      if (!r || !r.ok) return;
+      r.me = me; FOLLOWST[id] = r; renderFollowBox(id);
+    }).catch(function () {});
+  }
+  function renderFollowBox(id) {
+    var box = document.querySelector("[data-follow-box='" + id + "']"), st = FOLLOWST[id]; if (!box || !st) return;
+    var n = function (x, one, many) { return "<b>" + x + "</b> " + (x === 1 ? one : many); };
+    var h = "<div class='follow-row'><button type='button' class='fcount' data-follow-list='followers' data-user='" + esc(id) + "'>" + n(st.followers, "follower", "followers") + "</button>" +
+      "<button type='button' class='fcount' data-follow-list='following' data-user='" + esc(id) + "'>" + n(st.following, "following", "following") + "</button>";
+    if (!st.me) {
+      h += st.iBlocked ? "<span class='tag tag-type'>Blocked</span>"
+        : "<button type='button' class='btn sm " + (st.iFollow ? "" : "btn-accent") + " follow-btn' data-follow-toggle='" + esc(id) + "'>" + (st.iFollow ? "✓ Following" : "+ Follow") + "</button>";
+      if (authValid()) h += "<button type='button' class='btn sm fmore' data-follow-more='" + esc(id) + "' aria-label='More'>⋯</button>";
+    }
+    h += "</div><div class='follow-extra' data-follow-extra='" + esc(id) + "'></div>";
+    box.innerHTML = h;
+  }
+  function followListHtml(id, which, items) {
+    var mine = FOLLOWST[id] && FOLLOWST[id].me && which === "followers";
+    if (!items.length) return "<p class='muted small'>" + (which === "followers" ? "No followers yet." : "Not following anyone yet.") + "</p>";
+    return "<ul class='going-list follow-list'>" + items.map(function (u) {
+      return "<li><a href='#' data-profile='" + esc(u.id) + "'><span class='mav sm'>" +
+        (u.avatar ? "<img src='" + esc(thumb(u.avatar)) + "' alt='' referrerpolicy='no-referrer' loading='lazy'>" : "<b>" + esc(initials(u.name)) + "</b>") +
+        "</span><span class='gname'>" + esc(u.name) + "</span></a>" +
+        (mine ? "<button type='button' class='btn sm fremove' data-follow-remove='" + esc(u.id) + "'>Remove</button>" : "") + "</li>";
+    }).join("") + "</ul>";
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-follow-list],[data-follow-toggle],[data-follow-more],[data-follow-remove],[data-follow-block],[data-follow-unblock]");
+    if (!t) return;
+    e.preventDefault(); e.stopPropagation();
+    var box = t.closest("[data-follow-box]"), id = box ? box.dataset.followBox : "", st = FOLLOWST[id] || {};
+    var extra = box && box.querySelector("[data-follow-extra]");
+    if (t.dataset.followList) {   // tap a count: show the list right under it (tap again to hide)
+      var which = t.dataset.followList;
+      if (extra.dataset.open === which) { extra.innerHTML = ""; extra.dataset.open = ""; return; }
+      extra.dataset.open = which; extra.innerHTML = "<span class='muted small'>Loading…</span>";
+      api({ action: "follow_list", user_id: id, which: which }).then(function (r) {
+        if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't load");
+        if (extra.dataset.open === which) extra.innerHTML = followListHtml(id, which, r.items);
+      }).catch(function (er) { extra.innerHTML = "<span class='muted small'>" + esc(er.message || "Couldn't load") + "</span>"; });
+      return;
+    }
+    if (!authValid()) { toast("Sign in first", "Tap the account button at the top right."); return; }
+    if (t.dataset.followToggle) {
+      var on = !st.iFollow; t.disabled = true;
+      api({ action: on ? "follow" : "unfollow", user_id: id }).then(function (r) {
+        if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't save");
+        st.iFollow = on; st.followers = Math.max(0, st.followers + (on ? 1 : -1));
+        if (on) MYFOLLOWS[id] = true; else delete MYFOLLOWS[id];
+        renderFollowBox(id);
+      }).catch(function (er) { t.disabled = false; toast("Couldn't save", er.message); });
+      return;
+    }
+    if (t.dataset.followMore) {   // small menu: block / unblock
+      if (extra.dataset.open === "more") { extra.innerHTML = ""; extra.dataset.open = ""; return; }
+      extra.dataset.open = "more";
+      extra.innerHTML = "<div class='follow-menu'>" + (st.iBlocked
+        ? "<button type='button' class='btn sm' data-follow-unblock='" + esc(id) + "'>Unblock</button><span class='muted small'>They can follow you again after you unblock.</span>"
+        : "<button type='button' class='btn sm btn-danger' data-follow-block='" + esc(id) + "'>Block</button><span class='muted small'>Removes follows both ways and stops them following you. They won't be told.</span>") + "</div>";
+      return;
+    }
+    if (t.dataset.followBlock || t.dataset.followUnblock) {
+      var blk = !!t.dataset.followBlock;
+      if (blk && !t.classList.contains("confirm")) {
+        t.classList.add("confirm"); t.textContent = "Tap again to block";
+        setTimeout(function () { if (t.isConnected) { t.classList.remove("confirm"); t.textContent = "Block"; } }, 4000);
+        return;
+      }
+      t.disabled = true;
+      api({ action: blk ? "block" : "unblock", user_id: id }).then(function (r) {
+        if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't save");
+        toast(blk ? "Blocked" : "Unblocked");
+        if (blk) delete MYFOLLOWS[id];
+        loadFollowBox(id, false);
+      }).catch(function (er) { t.disabled = false; toast("Couldn't save", er.message); });
+      return;
+    }
+    if (t.dataset.followRemove) {   // remove one of my followers
+      if (!t.classList.contains("confirm")) {
+        t.classList.add("confirm"); t.textContent = "Tap again";
+        setTimeout(function () { if (t.isConnected) { t.classList.remove("confirm"); t.textContent = "Remove"; } }, 4000);
+        return;
+      }
+      t.disabled = true;
+      api({ action: "remove_follower", user_id: t.dataset.followRemove }).then(function (r) {
+        if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't remove");
+        var li = t.closest("li"); if (li) li.remove();
+        st.followers = Math.max(0, st.followers - 1);
+        var c = box.querySelector("[data-follow-list='followers'] b"); if (c) c.textContent = st.followers;
+      }).catch(function (er) { t.disabled = false; toast("Couldn't remove", er.message); });
+    }
+  }, true);
   function closeProfile() { $("#profile-panel").hidden = true; profileId = null; }
   // jump to a meet / crew from a profile
   $("#profile-panel").addEventListener("click", function (e) {
@@ -3277,6 +3390,8 @@
     $("#alerts-radius").value = String(a.radius_km || 30);
     alertPoint = ALERTS ? { lat: a.lat, lng: a.lng, area: a.area } : null;
     refreshAlertsStatus();
+    var fp = $("#alerts-follow");
+    if (fp) api({ action: "follow_pings_get" }).then(function (r) { if (r && r.ok) fp.checked = r.on; }).catch(function () {});
     $("#alerts-panel").hidden = false;
   }
   function areaPoint(area) {   // centre of a city / province, from the same search the map uses
@@ -3287,6 +3402,14 @@
       });
     });
   }
+  document.addEventListener("change", function (e) {   // "Pings from people I follow" saves right away (update-45)
+    if (!e.target.matches || !e.target.matches("#alerts-follow")) return;
+    var on = e.target.checked;
+    api({ action: "follow_pings_set", on: on }).then(function (r) {
+      if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't save");
+      toast(on ? "Pings from people you follow: on" : "Pings from people you follow: off");
+    }).catch(function (er) { e.target.checked = !on; toast("Couldn't save", er.message); });
+  });
   document.addEventListener("click", function (e) {
     if (e.target.closest("#acct-alerts")) { openAlerts(); return; }
     if (e.target.closest("[data-alerts-close]") || e.target.id === "alerts-panel") { $("#alerts-panel").hidden = true; return; }
@@ -4294,6 +4417,8 @@
       (function goP() { if (auth && authValid()) { openProfile(); return; } if (++pt < 20) setTimeout(goP, 500); })();
       return;
     }
+    var u = location.hash.match(/^#user=([0-9a-f-]{36})$/i);   // from a "new follower" notification (update-45)
+    if (u) { openProfile(u[1]); return; }
     var m = location.hash.match(/^#(meet|crew|place)=(.+)$/);
     if (!m) return;
     var id = decodeURIComponent(m[2]);

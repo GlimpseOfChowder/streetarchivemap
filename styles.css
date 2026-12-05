@@ -1021,3 +1021,19 @@ a.mname { color: var(--text); text-decoration: none; }
 .pt-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pt-row i { font-style: normal; font-size: 12px; }
 .pt-row select { flex: 0 0 auto; max-width: 52%; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); background: #0b0d12; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; }
+
+/* Followers (update-45, Dec 5) */
+.follow-box { margin: 10px 0 2px; }
+.follow-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fcount { background: none; border: 0; color: var(--muted); font: inherit; font-size: 14px; padding: 4px 6px; cursor: pointer; border-radius: 8px; }
+.fcount b { color: var(--text); font-weight: 700; }
+.fcount:hover { background: rgba(255,255,255,.05); }
+.follow-btn { margin-left: auto; }
+.fmore { padding-left: 10px; padding-right: 10px; }
+.follow-extra:empty { display: none; }
+.follow-extra { margin-top: 8px; }
+.follow-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.follow-menu { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ftag { font-size: 11px; padding: 1px 6px; }
+.follow-coming { color: #7fd6ff; }
+.alerts-follow { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
