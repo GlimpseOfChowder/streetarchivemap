@@ -110,7 +110,9 @@
     return sb.storage.from(bucket).upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false }).then(function (r) {
       if (r.error) throw r.error;
       return shrink(blob, max, 0.74).then(function (t) {
-        return sb.storage.from(bucket).upload(path.replace(/\.jpg$/, "-t.jpg"), t, { contentType: "image/jpeg", cacheControl: "31536000", upsert: true });
+        // upsert:false on purpose (Dec 5): "overwrite" mode needs a storage SELECT permission normal users don't have,
+        // so every thumbnail upload failed silently. The path is always new, so plain insert is enough.
+        return sb.storage.from(bucket).upload(path.replace(/\.jpg$/, "-t.jpg"), t, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
       }).catch(function () {}).then(function () {
         return { ok: true, url: sb.storage.from(bucket).getPublicUrl(path).data.publicUrl };
       });
