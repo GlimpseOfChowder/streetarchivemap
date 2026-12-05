@@ -1032,8 +1032,10 @@ a.mname { color: var(--text); text-decoration: none; }
 .fmore { padding-left: 10px; padding-right: 10px; }
 .follow-extra:empty { display: none; }
 .follow-extra { margin-top: 8px; }
-.follow-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.follow-list li { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
+.follow-list li a { flex: 1; min-width: 0; justify-content: flex-start; }
+.follow-list { max-height: 260px; }
 .follow-menu { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.ftag { font-size: 11px; padding: 1px 6px; }
+.ftag { font-size: 11px; padding: 1px 6px; align-self: flex-start; margin-left: 30px; }
 .follow-coming { color: #7fd6ff; }
 .alerts-follow { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
