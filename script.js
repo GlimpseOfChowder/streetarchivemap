@@ -819,7 +819,8 @@
     ev.preventDefault(); ev.stopPropagation();
     var p = t.previousElementSibling; if (!p) return;
     var open = p.classList.toggle("open"); t.textContent = open ? "Show less" : "Show more";
-    if (map._popup && map._popup.isOpen()) { map._popup.update(); if (window.innerWidth <= 700 && map._popup._adjustPan) map._popup._adjustPan(); }
+    var pp = map._popup;   // re-measure only: popup.update() would rebuild the popup and undo "Show more"
+    if (pp && pp.isOpen() && pp._updateLayout) { pp._updateLayout(); pp._updatePosition(); if (window.innerWidth <= 700) pp._adjustPan(); }
   });
   map.on("popupclose", function () { setTimeout(function () { if (!map._popup || !map.hasLayer(map._popup)) document.body.classList.remove("pop-open"); }, 0); });
   $("#btn-more").onclick = function () {
