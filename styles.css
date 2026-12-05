@@ -1100,3 +1100,11 @@ a.mname { color: var(--text); text-decoration: none; }
   .leaflet-popup-content { scrollbar-width: none; }
   .leaflet-popup-content::-webkit-scrollbar { display: none; }
 }
+/* Admin -> Edited: what changed (update-48, Dec 6) */
+.ai-changes { list-style: none; margin: 6px 0; padding: 8px 10px; border-left: 3px solid #e0b000; background: rgba(255,214,10,.06); border-radius: 0 8px 8px 0; font-size: 13px; }
+.ai-changes li { margin: 2px 0; overflow-wrap: anywhere; }
+.ai-changes b { color: var(--text); margin-right: 4px; }
+.ai-from { color: var(--muted); text-decoration: line-through; }
+.ai-to { color: var(--text); }
+.ai-chg-img { width: 28px; height: 28px; border-radius: 6px; object-fit: cover; vertical-align: middle; }
+.ai-chg-sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }

@@ -1803,7 +1803,7 @@
         (i.edited ? "<span class='tag tag-edited' title='Changed by the poster'>Edited " + esc(i.edited) + "</span>" : "") + "<b>" + esc(i.label) + "</b>" +
         (i.reports && i.reports.length ? "<div class='ai-reports'>⚑ " + i.reports.length + " report" + (i.reports.length > 1 ? "s" : "") + ": " +
           esc(i.reports.join(" · ")) + "</div>" : "") +
-        "<div class='muted'>" + esc([when, i.where].filter(Boolean).join(" · ")) + "</div>" +
+        "<div class='muted'>" + esc([when, i.where].filter(Boolean).join(" · ")) + "</div>" + editChanges(i) +
         (i.links && i.links.length ? "<div class='ai-links'>" + (i.logo ? "<img class='ai-logo' src='" + esc(thumb(i.logo)) + "' alt=''>" : "") + i.links.map(function (u) {
           var s = safeUrl(u); if (!s) return "";
           var host = s.replace(/^https?:\/\/(www\.|m\.)?/i, "").split(/[\/?#]/)[0];
@@ -2930,6 +2930,31 @@
     };
     go();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { t.style.fontSize = ""; go(); });   // again once the look's font has loaded
+  }
+  // Admin -> Edited: what the owner changed since the last "Looks OK" (update-48)
+  var EDIT_FIELD = { name: "Name", title: "Title", area: "Area", place: "Venue", details: "Details", start_at: "Starts", end_at: "Ends",
+    link: "Link", links: "Links", logo_url: "Logo", photo_url: "Photo", tags: "Tags", color: "Turf colour", club_type: "Club type",
+    category: "Category", phone: "Phone", hours: "Hours", host_crew: "Host crew", visibility: "Who can see it", audience: "Who it's for",
+    type: "Type", route: "Convoy route", lat: "Location", lng: "Location" };
+  function editVal(k, v) {
+    if (v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length)) return "<i class='muted'>empty</i>";
+    if (k === "logo_url" || k === "photo_url") return "<img class='ai-chg-img' src='" + esc(thumb(String(v))) + "' alt=''>";
+    if (k === "color") return "<span class='ai-chg-sw' style='background:" + esc(String(v)) + "'></span>" + esc(String(v));
+    if (k === "start_at" || k === "end_at") { var d = new Date(v); return isNaN(d) ? esc(String(v)) : esc(fmtFull.format(d)); }
+    if (k === "host_crew") return esc((crewById[v] && crewById[v].name) || String(v));
+    if (k === "route") return Array.isArray(v) ? v.length + " stops" : "set";
+    var t = Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : String(v);
+    return esc(t.length > 90 ? t.slice(0, 90) + "…" : t);
+  }
+  function editChanges(i) {
+    if (!i.edited) return "";
+    var ch = i.changes;
+    if (!ch || !Object.keys(ch).length) return "<div class='ai-changes muted small'>No details for this edit (made before Dec 6, or changed back to how it was).</div>";
+    var seenLoc = false;
+    return "<ul class='ai-changes'>" + Object.keys(ch).map(function (k) {
+      if (k === "lat" || k === "lng") { if (seenLoc) return ""; seenLoc = true; return "<li><b>Location</b> moved on the map</li>"; }
+      return "<li><b>" + esc(EDIT_FIELD[k] || k) + "</b> <span class='ai-from'>" + editVal(k, ch[k].from) + "</span> → <span class='ai-to'>" + editVal(k, ch[k].to) + "</span></li>";
+    }).join("") + "</ul>";
   }
   function closeProfile() { $("#profile-panel").hidden = true; profileId = null; }
   // jump to a meet / crew from a profile
