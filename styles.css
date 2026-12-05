@@ -1039,3 +1039,31 @@ a.mname { color: var(--text); text-decoration: none; }
 .ftag { font-size: 11px; padding: 1px 6px; align-self: flex-start; margin-left: 30px; }
 .follow-coming { color: #7fd6ff; }
 .alerts-follow { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+
+/* Profile looks (update-46, Dec 5): avatar rings + name styles, same 5 looks as Crew Plus */
+.mav-wrap { position: relative; display: inline-grid; place-items: center; flex: none; }
+.mav-wrap .mav { position: relative; z-index: 1; }
+.pring { position: absolute; inset: -3px; border-radius: 50%; pointer-events: none; z-index: 2; }
+.mav-wrap.lg .pring { inset: -5px; }
+@keyframes pspin { to { transform: rotate(360deg); } }
+@keyframes ppulse { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(1.45); opacity: 0; } }
+.pring-neon .mav { box-shadow: 0 0 0 2px #000, 0 0 12px 2px var(--c); }
+.pring-neon .pring { border: 2px solid var(--c); box-shadow: 0 0 10px var(--c); animation: ppulse 2.2s ease-out infinite; }
+.pring-carbon .mav { box-shadow: 0 0 0 2px #000, 0 0 8px var(--c); }
+.pring-carbon .pring { border: 2px solid #d5dbe4;
+  background: conic-gradient(from 0deg, transparent 0 72%, rgba(255,255,255,.15) 80%, rgba(255,255,255,.95) 88%, rgba(255,255,255,.15) 94%, transparent 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  animation: pspin 3.2s linear infinite; }
+.pring-checker .pring { border: 2px dashed var(--c); filter: drop-shadow(0 0 3px var(--c)); animation: pspin 9s linear infinite; }
+.pring-twotone .pring { background: conic-gradient(var(--c), var(--c2), var(--c));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  animation: pspin 6s linear infinite; }
+.pring-burnout .mav { box-shadow: 0 0 0 2px #000, 0 0 12px 2px var(--c); }
+.pring-burnout .pring { border: 3px dotted var(--c); filter: drop-shadow(0 0 4px var(--c)); animation: pspin 4s linear infinite; }
+.pname-neon { color: var(--c); text-shadow: 0 0 8px var(--c); }
+.pname-carbon { color: #e8edf3; text-shadow: 0 1px 0 #9aa3b2, 0 0 6px var(--c); }
+.pname-checker { color: var(--c); }
+.pname-twotone { background: linear-gradient(90deg, var(--c), var(--c2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pname-burnout { color: #fff3c4; text-shadow: 0 0 6px var(--c), 0 0 12px var(--c); }
+#plook-box { margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .pring { animation: none !important; } }

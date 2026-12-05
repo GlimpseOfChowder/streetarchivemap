@@ -196,6 +196,16 @@
     c.plus = { style: style, color2: /^#[0-9a-f]{6}$/i.test(p.color2 || "") ? p.color2 : "#7c5cff", until: until,
                owned: owned, monthly: monthly, monthlyUntil: monthly ? (mu || until) : null };
   });
+  // Profile looks (update-46): a person's avatar with their ring + their name in the look's style
+  function mavHtml(cls, avatar, name, look) {
+    var m = "<span class='mav " + (cls || "") + "'>" + (avatar ? "<img src='" + esc(thumb(avatar)) + "' alt='' loading='lazy' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(name || "?")) + "</b>") + "</span>";
+    if (!look || !PLUS_STYLES[look.style]) return m;
+    return "<span class='mav-wrap pring-" + look.style + " " + (cls || "") + "' style='--c:" + esc(look.c) + ";--c2:" + esc(look.c2) + "'>" + m + "<i class='pring'></i></span>";
+  }
+  function pnameHtml(name, look) {
+    if (!look || !PLUS_STYLES[look.style]) return esc(name);
+    return "<span class='pname pname-" + look.style + "' style='--c:" + esc(look.c) + ";--c2:" + esc(look.c2) + "'>" + esc(name) + "</span>";
+  }
   function plusBadge(c) { return c && c.plus ? " <span class='plus-badge' title='Crew Plus supporter'>★ Plus</span>" : ""; }
   // which Plus look a crew is wearing, so curious visitors can see what it's called (Dec 4)
   function plusLook(c, st) { st = st || (c && c.plus && c.plus.style); return c && c.plus && PLUS_STYLES[st] ? " <span class='plus-look plus-look-" + st + "'>✦ " + esc(PLUS_STYLES[st]) + " turf</span>" : ""; }
@@ -1699,13 +1709,15 @@
     if (adminTab === "payments") {   // Crew Plus orders: match the GCash message code, then Confirm
       var pend = plusItems.filter(function (o) { return o.status === "pending"; }), done = plusItems.filter(function (o) { return o.status !== "pending"; }).slice(0, 20);
       var row = function (o) {
-        return "<li class='admin-item'><div class='ai-main'><span class='tag tag-type'>Crew Plus</span><b>" + esc(o.code) + "</b> · " + esc(o.crew) +
-          "<div class='muted'>₱" + esc(o.amount) + " · " + (o.plan === "look" ? "<b>♾ Own " + esc(PLUS_STYLES[o.style] || o.style) + "</b>" : o.plan === "bundle" ? "<b>♾ All 5 looks</b>" : esc(o.days) + " days") + " · " + esc(PLUS_STYLES[o.style] || o.style) + (o.gcash_name ? " · GCash name: <b>" + esc(o.gcash_name) + "</b>" : "") + "</div>" +
+        var what = o.plan === "p_look" ? "<b>♾ Own " + esc(PLUS_STYLES[o.style] || o.style) + " (profile)</b>" : o.plan === "p_bundle" ? "<b>♾ All 5 looks (profile)</b>" : o.plan === "p_crew" ? "<b>Crew's looks on their profile</b>"
+          : o.plan === "look" ? "<b>♾ Own " + esc(PLUS_STYLES[o.style] || o.style) + "</b>" : o.plan === "bundle" ? "<b>♾ All 5 looks</b>" : esc(o.days) + " days";
+        return "<li class='admin-item'><div class='ai-main'><span class='tag tag-type'>" + (o.profile ? "Profile look" : "Crew Plus") + "</span><b>" + esc(o.code) + "</b> · " + esc(o.crew) +
+          "<div class='muted'>₱" + esc(o.amount) + " · " + what + (o.plan === "p_crew" ? "" : " · " + esc(PLUS_STYLES[o.style] || o.style)) + (o.gcash_name ? " · GCash name: <b>" + esc(o.gcash_name) + "</b>" : "") + "</div>" +
           "<div class='muted small'>by " + esc(o.by || "—") + " · " + esc(o.at) + (o.status !== "pending" ? " · <b>" + esc(o.status) + "</b>" : "") + "</div></div>" +
           (o.status === "pending" ? "<div class='ai-btns'><button class='btn sm btn-accent' data-plus-decide='" + esc(o.id) + "' data-ok='1' data-code='" + esc(o.code) + "'>Confirm paid</button>" +
             "<button class='btn sm' data-plus-decide='" + esc(o.id) + "' data-ok='0' data-code='" + esc(o.code) + "'>Cancel</button></div>" : "") + "</li>";
       };
-      $("#admin-list").innerHTML = "<li class='muted small'>When a GCash payment comes in, find its code here (it's in the GCash message) and tap Confirm paid. The crew gets 30 more days.</li>" +
+      $("#admin-list").innerHTML = "<li class='muted small'>When a GCash payment comes in, find its code here (it's in the GCash message) and tap Confirm paid. It turns on by itself.</li>" +
         (pend.length ? pend.map(row).join("") : "<li class='muted'>No payments waiting.</li>") +
         (done.length ? "<li class='muted small'><b>Recent</b></li>" + done.map(row).join("") : "");
       return;
@@ -2123,6 +2135,108 @@
       toast("Turf looks saved ★", "Refreshing the map…"); setTimeout(function () { location.reload(); }, 900);
     }).catch(function (er) { b.disabled = false; toast("Couldn't save", (er && er.message) || ""); });
   });
+  /* ---------- ★ Profile looks box (own profile, update-46) ---------- */
+  var PLOOK = null;   // { r, owned, bought, unlocks, orders, pick: { style, c, c2 } }
+  function renderPlookBox(r) {
+    var box = $("#plook-box"); if (!box || !BE) return;
+    api({ action: "plook_mine" }).then(function (m) {
+      if (!m || !m.ok) throw new Error((m && m.error) || "");
+      var lk = r.profile.look;
+      PLOOK = { r: r, owned: m.owned, bought: m.bought, unlocks: m.unlocks, orders: m.orders,
+                pick: { style: lk ? lk.style : (m.owned[0] || "neon"), c: lk ? lk.c : "#ffd60a", c2: lk ? lk.c2 : "#7c5cff" } };
+      drawPlookBox();
+    }).catch(function () { box.innerHTML = ""; });
+  }
+  function plookOpen() { var d = $("#plook-box details"); return d ? d.open : null; }
+  function drawPlookBox(keepOpen) {
+    var box = $("#plook-box"); if (!box || !PLOOK) return;
+    var P = PLOOK, owned = P.owned, pk = P.pick, cur = P.r.profile.look, canBuy = TIP_SHOWN && !!CFG.gcashQr;
+    var pend = P.orders.filter(function (o) { return o.status === "pending"; });
+    var paid = P.orders.filter(function (o) { return o.status === "confirmed" && (o.plan === "p_look" || o.plan === "p_bundle"); }).reduce(function (t, o) { return t + (+o.amount_php || 0); }, 0);
+    var bundle = P.bought.length ? Math.max(1, PLUS_BUNDLE - (paid || P.bought.length * PLUS_LOOK)) : PLUS_BUNDLE;
+    var crews = (P.r.crews || []).filter(function (c) { return (c.role === "owner" || c.role === "admin") && (PLUS_OWNED[c.id] || []).length && P.unlocks.indexOf(c.id) < 0; });
+    var h = owned.length ? "<p class='small'>♾ You own <b>" + (owned.length >= 5 ? "all 5 looks" : owned.map(function (k) { return PLUS_STYLES[k]; }).join(", ")) + "</b>. Tap one to preview, then Save.</p>"
+      : "<p class='small'>Wear a look on your profile: a ring around your photo and a styled name, on your profile, the pulling-up lists, follower lists and the Media tab, plus a <b>★ Supporter</b> badge. Tap a look to preview it.</p>" +
+        "<ul class='plus-prices small'><li><b>₱" + PLUS_LOOK + "</b> · own one look forever</li><li><b>₱" + PLUS_BUNDLE + "</b> · own all 5 forever</li></ul>";
+    h += "<div class='plus-styles'>" + Object.keys(PLUS_STYLES).map(function (k) {
+      var own = owned.indexOf(k) > -1;
+      return "<button type='button' class='plus-sw plus-sw-" + k + (k === pk.style ? " on" : "") + (own ? "" : " locked") + "' data-plook-pick='" + k + "' style='--c:" + esc(pk.c) + ";--c2:" + esc(pk.c2) + "'><i></i><span>" + esc(PLUS_STYLES[k]) + (own ? " <b class='plus-own'>✓</b>" : "") + "</span></button>";
+    }).join("") + "</div>" +
+      "<label class='plus-c2'>Colour <input type='color' data-plook-c value='" + esc(pk.c) + "'></label>" +
+      "<label class='plus-c2'" + (pk.style === "twotone" ? "" : " hidden") + " data-plook-c2-row>Second colour <input type='color' data-plook-c2 value='" + esc(pk.c2) + "'></label>" +
+      "<p class='muted small'>👀 Tapping a look previews it on your profile above. Only you see it until you save.</p>";
+    if (owned.indexOf(pk.style) > -1) h += "<div class='crew-actions'><button class='btn sm btn-accent' data-plook-save>Save look</button>" + (cur ? "<button class='btn sm' data-plook-off>Take it off</button>" : "") + "</div>";
+    else if (cur) h += "<div class='crew-actions'><button class='btn sm' data-plook-off>Take off my look</button></div>";
+    var buys = "";
+    if (owned.length < 5) {
+      if (!P.bought.length && owned.indexOf(pk.style) < 0) buys += "<button class='btn sm btn-accent' data-plook-buy='p_look' data-price='" + PLUS_LOOK + "'>♾ Own " + esc(PLUS_STYLES[pk.style]) + " · ₱" + PLUS_LOOK + "</button>";
+      buys += "<button class='btn sm btn-accent' data-plook-buy='p_bundle' data-price='" + bundle + "'>♾ " + (P.bought.length ? "Unlock all 5" : "All 5 looks") + " · ₱" + bundle + "</button>";
+    }
+    crews.forEach(function (c) { buys += "<button class='btn sm' data-plook-buy='p_crew' data-crew='" + esc(c.id) + "' data-price='49'>Wear " + esc(c.name) + "'s looks · ₱49</button>"; });
+    if (buys && canBuy && !pend.length) h += "<label class='plus-gname'>Your GCash name (so we can match the payment)<input data-plook-gname maxlength='60' placeholder='e.g. Juan D.'></label><div class='crew-actions plus-buys'>" + buys + "</div>" +
+      (crews.length ? "<p class='muted small'>Crew add-on: as a crew leader you can wear your crew's owned looks on your own profile for ₱49, once.</p>" : "");
+    else if (buys && !canBuy) h += "<p class='muted small'>Get profile looks on the website: streetarchivemap.com</p>";
+    h += pend.map(function (o) {
+      return "<div class='plus-order'><div><b>Waiting for payment</b> · order <b class='plus-code'>" + esc(o.code) + "</b></div>" +
+        "<ol class='small'><li>Scan the QR with GCash (or any bank app via InstaPay).</li><li>Send <b>₱" + esc(o.amount_php) + "</b>.</li><li>Put <b>" + esc(o.code) + "</b> in the message.</li></ol>" +
+        (CFG.gcashQr && TIP_SHOWN ? "<img class='plus-qr' src='" + esc(CFG.gcashQr) + "' alt='GCash QR for Street Archive'><a class='btn sm' href='" + esc(CFG.gcashQr) + "' download='street-archive-gcash-qr.png'>⬇ Save QR</a>" : "") +
+        "<p class='muted small'>Your look turns on once we see your payment (usually within a day).</p>" +
+        "<div class='crew-actions'><button class='btn sm btn-danger' data-plook-cancel='" + esc(o.id) + "'>Cancel order</button></div><p class='muted small'>Only cancel if you haven't paid yet.</p></div>";
+    }).join("");
+    var tag = pend.length ? "<span class='plus-tag wait'>Waiting for payment</span>" : owned.length >= 5 ? "<span class='plus-tag on'>♾ All looks</span>"
+      : owned.length ? "<span class='plus-tag on'>♾ " + owned.length + " look" + (owned.length > 1 ? "s" : "") + "</span>" : "<span class='plus-tag'>from ₱" + PLUS_LOOK + "</span>";
+    var open = keepOpen != null ? keepOpen : pend.length > 0;
+    box.innerHTML = "<details class='plus-acc'" + (open ? " open" : "") + "><summary><span>★ Profile looks</span>" + tag + "<span class='chev'>›</span></summary><div class='plus-body'>" + h + "</div></details>";
+  }
+  function plookPreview() {   // swap the ring + name at the top of my profile (this device only)
+    if (!PLOOK) return;
+    var head = $("#profile-body .prof-head"); if (!head) return;
+    var p = PLOOK.r.profile, look = { style: PLOOK.pick.style, c: PLOOK.pick.c, c2: PLOOK.pick.c2 };
+    var av = head.querySelector(".mav-wrap, .mav"); if (av) av.outerHTML = mavHtml("lg", p.avatar, p.name, look);
+    var h2 = head.querySelector("h2"); if (h2) h2.innerHTML = pnameHtml(p.name || "Member", look);
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-plook-pick],[data-plook-save],[data-plook-off],[data-plook-buy],[data-plook-cancel]"); if (!t || !PLOOK) return;
+    e.preventDefault();
+    if (t.dataset.plookPick) { PLOOK.pick.style = t.dataset.plookPick; drawPlookBox(true); plookPreview(); return; }
+    if (t.hasAttribute("data-plook-save") || t.hasAttribute("data-plook-off")) {
+      var off = t.hasAttribute("data-plook-off"); t.disabled = true;
+      api({ action: "plook_set", style: off ? "" : PLOOK.pick.style, color: PLOOK.pick.c, color2: PLOOK.pick.c2 }).then(function (r) {
+        if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't save");
+        toast(off ? "Look taken off" : "Look saved ★"); GOINGLIST = {}; MEDIALIST = null; openProfile();
+      }).catch(function (er) { t.disabled = false; toast("Couldn't save", er.message); });
+      return;
+    }
+    if (t.dataset.plookBuy) {
+      var gn = $("[data-plook-gname]");
+      if (gn && !gn.value.trim()) { toast("Add your GCash name first", "So we can match your payment."); gn.focus(); return; }
+      if (!t.classList.contains("confirm")) {
+        var was = t.textContent; t.classList.add("confirm"); t.textContent = "Tap again to order · ₱" + t.dataset.price;
+        setTimeout(function () { if (t.isConnected) { t.classList.remove("confirm"); t.textContent = was; } }, 4000);
+        return;
+      }
+      t.disabled = true;
+      api({ action: "plook_order", plan: t.dataset.plookBuy, style: PLOOK.pick.style, crew_id: t.dataset.crew || "", gcash_name: gn ? gn.value : "" }).then(function (r) {
+        if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't create the order");
+        toast("Order " + r.order.code + " created", "Send ₱" + r.order.amount_php + " by GCash with the code in the message.", 9000);
+        renderPlookBox(PLOOK.r);
+      }).catch(function (er) { t.disabled = false; toast("Couldn't create the order", er.message); });
+      return;
+    }
+    if (t.dataset.plookCancel) {
+      if (!t.classList.contains("confirm")) { t.classList.add("confirm"); t.textContent = "Tap again to cancel"; setTimeout(function () { if (t.isConnected) { t.classList.remove("confirm"); t.textContent = "Cancel order"; } }, 4000); return; }
+      t.disabled = true;
+      api({ action: "plus_cancel", id: t.dataset.plookCancel }).then(function (r) {
+        if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't cancel");
+        toast("Order cancelled"); renderPlookBox(PLOOK.r);
+      }).catch(function (er) { t.disabled = false; toast("Couldn't cancel", er.message); });
+    }
+  });
+  document.addEventListener("input", function (e) {
+    if (!PLOOK || !e.target.matches) return;
+    if (e.target.matches("[data-plook-c]")) { PLOOK.pick.c = e.target.value; plookPreview(); }
+    else if (e.target.matches("[data-plook-c2]")) { PLOOK.pick.c2 = e.target.value; plookPreview(); }
+  });
   function plusOrderCard(o) {
     return "<div class='plus-order'><div><b>Waiting for payment</b> · order <b class='plus-code'>" + esc(o.code) + "</b>" + (o.plan === "look" ? " · ♾ " + esc(PLUS_STYLES[o.style] || "look") + " forever" : o.plan === "bundle" ? " · ♾ All 5 looks forever" : " · 30 days") + "</div>" +
       "<ol class='small'><li>Scan the QR with GCash (or any bank app via InstaPay).</li><li>Send <b>₱" + esc(o.amount_php) + "</b>.</li>" +
@@ -2191,7 +2305,7 @@
     b.disabled = true;
     api({ action: "plus_decide", id: b.dataset.plusDecide, confirm: ok }).then(function (r) {
       if (!r.ok) { b.disabled = false; toast("Couldn't save", r.error || ""); return; }
-      toast(ok ? "Crew Plus on ★" : "Order cancelled", ok && r.until ? (new Date(r.until).getFullYear() >= 2900 ? "♾ Look(s) owned — never expires" : "Active until " + fmtFull.format(new Date(r.until))) : "");
+      toast(ok ? "Confirmed ★" : "Order cancelled", ok && r.until ? (new Date(r.until).getFullYear() >= 2900 ? "♾ Look(s) owned — never expires" : "Active until " + fmtFull.format(new Date(r.until))) : "");
       adminDirty = true; loadAdmin();
     }).catch(function (er) { b.disabled = false; toast("Couldn't save", (er && er.message) || ""); });
   });
@@ -2522,9 +2636,8 @@
         items = items.slice().sort(function (a, b) { return (MYFOLLOWS[b.user_id] ? 1 : 0) - (MYFOLLOWS[a.user_id] ? 1 : 0); });   // people I follow first
         box.innerHTML = items.length ? "<ul class='going-list'>" + items.map(function (g) {
           var sub = [g.car, repLabel(g)].filter(Boolean).join(" · ");
-          return "<li><a href='#' data-profile='" + esc(g.user_id) + "'><span class='mav sm'>" +
-            (g.avatar ? "<img src='" + esc(thumb(g.avatar)) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(g.name)) + "</b>") +
-            "</span><span class='gname'>" + esc(g.name) + "</span></a>" + (MYFOLLOWS[g.user_id] ? "<span class='tag tag-type ftag'>Following</span>" : "") +
+          return "<li><a href='#' data-profile='" + esc(g.user_id) + "'>" + mavHtml("sm", g.avatar, g.name, g.look) +
+            "<span class='gname'>" + pnameHtml(g.name, g.look) + "</span></a>" + (MYFOLLOWS[g.user_id] ? "<span class='tag tag-type ftag'>Following</span>" : "") +
             (MEDIA_ON && g.media ? "<small class='media-sub'><span class='mi'>📷</span>" + esc(g.media_name || "Media") + "</small>" : "") +
             (sub ? "<small>" + esc(sub) + "</small>" : "") + "</li>";
         }).join("") + "</ul>" : "<span class='muted small'>No one yet.</span>";
@@ -2581,6 +2694,7 @@
   function badgesFor(r) {
     var b = [], st = r.stats;
     if (r.profile.admin) b.push(["⭐", "Street Archive admin"]);
+    if (r.profile.supporter) b.push(["★", "Supporter"]);
     if (MEDIA_ON && r.profile.media) b.push(["📷", r.profile.media_name || "Media"]);
     if (new Date(r.profile.joined) < FOUNDING_BEFORE) b.push(["🏁", "Founding member"]);
     if (r.crews.some(function (c) { return c.role === "owner"; })) b.push(["👑", "Crew owner"]);
@@ -2614,8 +2728,8 @@
   function renderProfile(r) {
     var p = r.profile, h = "";
     var joined = new Date(p.joined), link = safeUrl(p.link);
-    h += "<div class='prof-head'><span class='mav lg'>" + (p.avatar ? "<img src='" + esc(thumb(p.avatar)) + "' alt='' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(p.name || "?")) + "</b>") + "</span>" +
-      "<div><h2>" + esc(p.name || "Member") + "</h2><div class='muted small'>" + (isNaN(joined) ? "" : "Member since " + esc(fmtMon.format(joined)) + " " + joined.getFullYear() + " · ") + r.stats.attended + " meet" + (r.stats.attended === 1 ? "" : "s") + " attended</div>" +
+    h += "<div class='prof-head'>" + mavHtml("lg", p.avatar, p.name, p.look) +
+      "<div><h2>" + pnameHtml(p.name || "Member", p.look) + "</h2><div class='muted small'>" + (isNaN(joined) ? "" : "Member since " + esc(fmtMon.format(joined)) + " " + joined.getFullYear() + " · ") + r.stats.attended + " meet" + (r.stats.attended === 1 ? "" : "s") + " attended</div>" +
       socialRow(p.links && p.links.length ? p.links : [link]) + "</div></div>";
     h += "<div class='follow-box' data-follow-box='" + esc(p.id) + "'></div>";   // followers / following / Follow (update-45)
     var badges = badgesFor(r);
@@ -2624,7 +2738,8 @@
     if (MEDIA_ON && p.media && (p.media_area || (p.media_kinds || []).length))
       h += "<p class='media-line'><span class='mi'>📷</span><span>" + esc(mediaKindsLabel(p.media_kinds) || "Media") + (p.media_area ? " · " + esc(p.media_area) : "") + "</span></p>";
     if (p.bio) h += "<p class='prof-bio'>" + esc(p.bio).replace(/\n/g, "<br>") + "</p>";
-    if (r.me) h += "<div class='crew-actions'><button class='btn sm' data-prof-edit>Edit profile</button><button class='btn sm btn-accent' data-car-new>+ Add a ride</button></div>";
+    if (r.me) h += "<div class='crew-actions'><button class='btn sm' data-prof-edit>Edit profile</button><button class='btn sm btn-accent' data-car-new>+ Add a ride</button></div>" +
+      "<div id='plook-box' class='plus-box'></div>";
     // crews
     h += "<h5>Crews <b>" + r.crews.length + "</b></h5>";
     h += r.crews.length ? "<div class='prof-crews'>" + r.crews.map(function (c) {
@@ -2668,6 +2783,7 @@
     $("#profile-title").textContent = r.me ? "My profile" : "Profile";
     $("#profile-body").innerHTML = h;
     loadFollowBox(p.id, r.me);
+    if (r.me) renderPlookBox(r);
     $("#profile-body").dataset.json = JSON.stringify({ name: p.name, bio: p.bio, link: p.link, links: p.links && p.links.length ? p.links : (p.link ? [p.link] : []), avatar: p.avatar,
       media: !!p.media, media_area: p.media_area || "", media_kinds: p.media_kinds || [], media_name: p.media_name || "", media_request: !!p.media_request });
   }
@@ -2707,9 +2823,8 @@
     var mine = FOLLOWST[id] && FOLLOWST[id].me && which === "followers";
     if (!items.length) return "<p class='muted small'>" + (which === "followers" ? "No followers yet." : "Not following anyone yet.") + "</p>";
     return "<ul class='going-list follow-list'>" + items.map(function (u) {
-      return "<li><a href='#' data-profile='" + esc(u.id) + "'><span class='mav sm'>" +
-        (u.avatar ? "<img src='" + esc(thumb(u.avatar)) + "' alt='' referrerpolicy='no-referrer' loading='lazy'>" : "<b>" + esc(initials(u.name)) + "</b>") +
-        "</span><span class='gname'>" + esc(u.name) + "</span></a>" +
+      return "<li><a href='#' data-profile='" + esc(u.id) + "'>" + mavHtml("sm", u.avatar, u.name, u.look) +
+        "<span class='gname'>" + pnameHtml(u.name, u.look) + "</span></a>" +
         (mine ? "<button type='button' class='btn sm fremove' data-follow-remove='" + esc(u.id) + "'>Remove</button>" : "") + "</li>";
     }).join("") + "</ul>";
   }
@@ -2847,9 +2962,8 @@
     });
     $("#media-count").textContent = MEDIALIST && MEDIALIST.length ? MEDIALIST.length : "";
     $("#media-list").innerHTML = list.length ? list.map(function (m) {
-      return "<li class='media-row'><a href='#' data-profile='" + esc(m.id) + "'><span class='mav'>" +
-        (m.avatar ? "<img src='" + esc(thumb(m.avatar)) + "' alt='' loading='lazy' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(m.name || "?")) + "</b>") + "</span>" +
-        "<span class='media-who'><b>" + esc(m.media_name || m.name || "Media") + "</b><small>" + esc([m.media_name ? m.name : "", mediaKindsLabel(m.kinds), m.area].filter(Boolean).join(" · ")) + "</small></span></a>" +
+      return "<li class='media-row'><a href='#' data-profile='" + esc(m.id) + "'>" + mavHtml("", m.avatar, m.name, m.look) +
+        "<span class='media-who'><b>" + pnameHtml(m.media_name || m.name || "Media", m.look) + "</b><small>" + esc([m.media_name ? m.name : "", mediaKindsLabel(m.kinds), m.area].filter(Boolean).join(" · ")) + "</small></span></a>" +
         "<div class='media-side'>" + bookBtn(m.links) + socialRow(m.links, m.media_name || m.name) + "</div></li>";
     }).join("") : "<li class='muted small'>" + (MEDIALIST && MEDIALIST.length ? "No one matches." :
       "No featured media yet.") + "</li>";
