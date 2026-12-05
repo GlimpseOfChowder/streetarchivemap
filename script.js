@@ -808,9 +808,10 @@
     // phones: keep the whole popup between the top bar and the bottom sheet (Dec 6)
     if (window.innerWidth <= 700 && ev.popup && ev.popup._adjustPan) {
       var sheet = $("#panel"), below = sheet ? Math.max(0, window.innerHeight - sheet.getBoundingClientRect().top) : 90;
-      ev.popup.options.autoPanPaddingTopLeft = [12, 96];
+      ev.popup.options.autoPanPaddingTopLeft = [12, 72];
       ev.popup.options.autoPanPaddingBottomRight = [12, Math.min(below, window.innerHeight * 0.5) + 16];
-      setTimeout(function () { if (ev.popup.isOpen && ev.popup.isOpen()) ev.popup._adjustPan(); }, 0);
+      var fit = function () { if (ev.popup.isOpen && ev.popup.isOpen()) ev.popup._adjustPan(); };
+      setTimeout(fit, 60); setTimeout(fit, 700);   // again once the map has stopped moving and the pulling-up list has loaded
     }
   });
   document.addEventListener("click", function (ev) {   // "Show more" / "Show less" on a long meet description
@@ -818,7 +819,7 @@
     ev.preventDefault(); ev.stopPropagation();
     var p = t.previousElementSibling; if (!p) return;
     var open = p.classList.toggle("open"); t.textContent = open ? "Show less" : "Show more";
-    if (map._popup && map._popup.isOpen()) { map._popup.update(); }
+    if (map._popup && map._popup.isOpen()) { map._popup.update(); if (window.innerWidth <= 700 && map._popup._adjustPan) map._popup._adjustPan(); }
   });
   map.on("popupclose", function () { setTimeout(function () { if (!map._popup || !map.hasLayer(map._popup)) document.body.classList.remove("pop-open"); }, 0); });
   $("#btn-more").onclick = function () {
