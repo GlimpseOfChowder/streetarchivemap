@@ -200,7 +200,7 @@
   function mavHtml(cls, avatar, name, look) {
     var m = "<span class='mav " + (cls || "") + "'>" + (avatar ? "<img src='" + esc(thumb(avatar)) + "' alt='' loading='lazy' referrerpolicy='no-referrer'>" : "<b>" + esc(initials(name || "?")) + "</b>") + "</span>";
     if (!look || !PLUS_STYLES[look.style]) return m;
-    return "<span class='mav-wrap pring-" + look.style + " " + (cls || "") + "' style='--c:" + esc(look.c) + ";--c2:" + esc(look.c2) + "'>" + m + "<i class='pring'></i></span>";
+    return "<span class='mav-wrap pring-" + look.style + (cls ? " pw-" + cls : "") + "' style='--c:" + esc(look.c) + ";--c2:" + esc(look.c2) + "'>" + m + "<i class='pring'></i></span>";
   }
   function pnameHtml(name, look) {
     if (!look || !PLUS_STYLES[look.style]) return esc(name);

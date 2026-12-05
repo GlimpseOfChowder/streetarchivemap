@@ -1044,7 +1044,7 @@ a.mname { color: var(--text); text-decoration: none; }
 .mav-wrap { position: relative; display: inline-grid; place-items: center; flex: none; }
 .mav-wrap .mav { position: relative; z-index: 1; }
 .pring { position: absolute; inset: -3px; border-radius: 50%; pointer-events: none; z-index: 2; }
-.mav-wrap.lg .pring { inset: -5px; }
+.mav-wrap.pw-lg .pring { inset: -5px; }
 @keyframes pspin { to { transform: rotate(360deg); } }
 @keyframes ppulse { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(1.45); opacity: 0; } }
 .pring-neon .mav { box-shadow: 0 0 0 2px #000, 0 0 12px 2px var(--c); }
