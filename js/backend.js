@@ -325,7 +325,7 @@
   function profile(d) {
     var id = d.user_id || uid(), me = id === uid();
     var qs = [
-      sb.from("profiles").select("id,display_name,avatar_url,bio,link,links,created_at,is_admin,look_style,look_color,look_color2,supporter" + (mediaOn() ? MEDIA_COLS : "")).eq("id", id).maybeSingle(),
+      sb.from("profiles").select("id,display_name,avatar_url,bio,link,links,created_at,is_admin,look_style,look_color,look_color2,look_plain,supporter" + (mediaOn() ? MEDIA_COLS : "")).eq("id", id).maybeSingle(),
       sb.rpc("profile_stats", { uid: id }),
       sb.from("crew_members").select("crew_id,role,status,crew:crew_id(name,logo_url,color,verified,status)").eq("user_id", id).eq("status", "active"),
       sb.from("cars").select("*").eq("owner", id).order("created_at"),
@@ -357,7 +357,7 @@
   function multiline(s, max) { return String(s == null ? "" : s).replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, max); }
   // up to 3 social links (old rows only have the single "link")
   // equipped profile look (update-46): { style, c, c2 } or null
-  function lk(p) { return p && p.look_style ? { style: p.look_style, c: p.look_color || "#ffd60a", c2: p.look_color2 || "#7c5cff" } : null; }
+  function lk(p) { return p && p.look_style ? { style: p.look_style, c: p.look_color || "#ffd60a", c2: p.look_color2 || "#7c5cff", plain: !!p.look_plain } : null; }
   function linksOf(x) { return x && x.links && x.links.length ? x.links : (x && x.link ? [x.link] : []); }
   function cleanLinks(list, fix) {
     var out = [];
@@ -488,7 +488,7 @@
   }
   function followList(d) {   // who follows them / who they follow (newest first)
     var fol = d.which === "following";
-    return sb.from("follows").select(fol ? "id:followee,p:followee(display_name,avatar_url,look_style,look_color,look_color2)" : "id:follower,p:follower(display_name,avatar_url,look_style,look_color,look_color2)")
+    return sb.from("follows").select(fol ? "id:followee,p:followee(display_name,avatar_url,look_style,look_color,look_color2,look_plain)" : "id:follower,p:follower(display_name,avatar_url,look_style,look_color,look_color2,look_plain)")
       .eq(fol ? "follower" : "followee", d.user_id).order("created_at", { ascending: false }).limit(300).then(function (r) {
         if (r.error) throw r.error;
         return { ok: true, items: (r.data || []).map(function (x) { return { id: x.id, name: (x.p || {}).display_name || "Member", avatar: (x.p || {}).avatar_url || "", look: lk(x.p) }; }) };
@@ -526,7 +526,7 @@
   function unrsvp(d) { return sb.from("rsvps").delete().eq("meet_id", d.meet_id).eq("user_id", uid()).select("meet_id").then(expectOne); }
   function going(d) {
     return ready.then(function () {
-      return sb.from("rsvps").select("user_id,created_at,profile:user_id(display_name,avatar_url,look_style,look_color,look_color2" + (mediaOn() ? ",is_media,media_name" : "") + "),car:car_id(year,make,model,nickname,crew_ids)")
+      return sb.from("rsvps").select("user_id,created_at,profile:user_id(display_name,avatar_url,look_style,look_color,look_color2,look_plain" + (mediaOn() ? ",is_media,media_name" : "") + "),car:car_id(year,make,model,nickname,crew_ids)")
         .eq("meet_id", d.meet_id).order("created_at").limit(100);
     }).then(function (r) {
       if (r.error) throw r.error;
@@ -553,7 +553,7 @@
   var ALBUM_HOST = /^https:\/\/([a-z0-9-]+\.)*(facebook\.com|fb\.com|fb\.watch|instagram\.com|drive\.google\.com|photos\.google\.com|photos\.app\.goo\.gl|youtube\.com|youtu\.be|tiktok\.com)(\/[^\s"'<>]*)?$/i;
   function mediaList() {   // the Media tab: everyone with the tag (small rows, tiny avatars)
     return ready.then(function () {
-      return sb.from("profiles").select("id,display_name,avatar_url,links,link,media_area,media_kinds,media_name,look_style,look_color,look_color2").eq("is_media", true).order("display_name").limit(300);
+      return sb.from("profiles").select("id,display_name,avatar_url,links,link,media_area,media_kinds,media_name,look_style,look_color,look_color2,look_plain").eq("is_media", true).order("display_name").limit(300);
     }).then(function (r) {
       if (r.error) throw r.error;
       return { ok: true, items: r.data.map(function (p) {
@@ -696,7 +696,7 @@
     });
   }
   function profileLookSet(d) {
-    return sb.rpc("set_profile_look", { p_style: d.style || "", p_color: d.color || "", p_color2: d.color2 || "" }).then(function (r) {
+    return sb.rpc("set_profile_look", { p_style: d.style || "", p_color: d.color || "", p_color2: d.color2 || "", p_plain: !!d.plain }).then(function (r) {
       return r.error ? { ok: false, error: r.error.message || "Couldn't save." } : { ok: true };
     });
   }
