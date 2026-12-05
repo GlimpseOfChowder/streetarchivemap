@@ -325,7 +325,7 @@
   function profile(d) {
     var id = d.user_id || uid(), me = id === uid();
     var qs = [
-      sb.from("profiles").select("id,display_name,avatar_url,bio,link,links,created_at,is_admin" + (mediaOn() ? MEDIA_COLS : "")).eq("id", id).maybeSingle(),
+      sb.from("profiles").select("id,display_name,avatar_url,bio,link,links,created_at,is_admin,look_style,look_color,look_color2,supporter" + (mediaOn() ? MEDIA_COLS : "")).eq("id", id).maybeSingle(),
       sb.rpc("profile_stats", { uid: id }),
       sb.from("crew_members").select("crew_id,role,status,crew:crew_id(name,logo_url,color,verified,status)").eq("user_id", id).eq("status", "active"),
       sb.from("cars").select("*").eq("owner", id).order("created_at"),
@@ -339,7 +339,7 @@
       if (!p) return { ok: false, error: "This profile doesn't exist anymore." };
       var st = (res[1].data && res[1].data[0]) || {};
       return { ok: true, me: me, profile: {
-          id: p.id, name: p.display_name, avatar: p.avatar_url, bio: p.bio, link: p.link, links: linksOf(p), joined: p.created_at, admin: !!p.is_admin,
+          id: p.id, name: p.display_name, avatar: p.avatar_url, bio: p.bio, link: p.link, links: linksOf(p), joined: p.created_at, admin: !!p.is_admin, look: lk(p), supporter: !!p.supporter,
           media: !!p.is_media, media_area: p.media_area || "", media_kinds: p.media_kinds || [], media_name: p.media_name || "", media_request: !!p.media_request },
         covered: res[6] ? (res[6].data || []).map(function (c) {
           return { meet_id: c.meet_id, title: c.title, start: toLocal(c.start_at), url: c.album_url || "" }; }) : [],
@@ -356,6 +356,8 @@
   }
   function multiline(s, max) { return String(s == null ? "" : s).replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, max); }
   // up to 3 social links (old rows only have the single "link")
+  // equipped profile look (update-46): { style, c, c2 } or null
+  function lk(p) { return p && p.look_style ? { style: p.look_style, c: p.look_color || "#ffd60a", c2: p.look_color2 || "#7c5cff" } : null; }
   function linksOf(x) { return x && x.links && x.links.length ? x.links : (x && x.link ? [x.link] : []); }
   function cleanLinks(list, fix) {
     var out = [];
@@ -486,10 +488,10 @@
   }
   function followList(d) {   // who follows them / who they follow (newest first)
     var fol = d.which === "following";
-    return sb.from("follows").select(fol ? "id:followee,p:followee(display_name,avatar_url)" : "id:follower,p:follower(display_name,avatar_url)")
+    return sb.from("follows").select(fol ? "id:followee,p:followee(display_name,avatar_url,look_style,look_color,look_color2)" : "id:follower,p:follower(display_name,avatar_url,look_style,look_color,look_color2)")
       .eq(fol ? "follower" : "followee", d.user_id).order("created_at", { ascending: false }).limit(300).then(function (r) {
         if (r.error) throw r.error;
-        return { ok: true, items: (r.data || []).map(function (x) { return { id: x.id, name: (x.p || {}).display_name || "Member", avatar: (x.p || {}).avatar_url || "" }; }) };
+        return { ok: true, items: (r.data || []).map(function (x) { return { id: x.id, name: (x.p || {}).display_name || "Member", avatar: (x.p || {}).avatar_url || "", look: lk(x.p) }; }) };
       });
   }
   function myFollows() {
@@ -524,7 +526,7 @@
   function unrsvp(d) { return sb.from("rsvps").delete().eq("meet_id", d.meet_id).eq("user_id", uid()).select("meet_id").then(expectOne); }
   function going(d) {
     return ready.then(function () {
-      return sb.from("rsvps").select("user_id,created_at,profile:user_id(display_name,avatar_url" + (mediaOn() ? ",is_media,media_name" : "") + "),car:car_id(year,make,model,nickname,crew_ids)")
+      return sb.from("rsvps").select("user_id,created_at,profile:user_id(display_name,avatar_url,look_style,look_color,look_color2" + (mediaOn() ? ",is_media,media_name" : "") + "),car:car_id(year,make,model,nickname,crew_ids)")
         .eq("meet_id", d.meet_id).order("created_at").limit(100);
     }).then(function (r) {
       if (r.error) throw r.error;
@@ -536,7 +538,7 @@
         ((m && m.data) || []).forEach(function (x) { (crewsOf[x.user_id] = crewsOf[x.user_id] || []).push(x.crew_id); });
         return { ok: true, items: rows.map(function (x) {
           var c = x.car;
-          return { user_id: x.user_id, name: (x.profile || {}).display_name || "Someone", avatar: (x.profile || {}).avatar_url || "", media: !!(x.profile || {}).is_media,
+          return { user_id: x.user_id, name: (x.profile || {}).display_name || "Someone", avatar: (x.profile || {}).avatar_url || "", look: lk(x.profile), media: !!(x.profile || {}).is_media,
                    media_name: (x.profile || {}).is_media ? (x.profile || {}).media_name || "" : "",
                    car: c ? (nick(c.nickname) ? nick(c.nickname) + " · " : "") + [c.year, c.make, c.model].filter(Boolean).join(" ") : "",
                    crews: crewsOf[x.user_id] || [], car_crews: c && Array.isArray(c.crew_ids) ? c.crew_ids : null };
@@ -551,11 +553,11 @@
   var ALBUM_HOST = /^https:\/\/([a-z0-9-]+\.)*(facebook\.com|fb\.com|fb\.watch|instagram\.com|drive\.google\.com|photos\.google\.com|photos\.app\.goo\.gl|youtube\.com|youtu\.be|tiktok\.com)(\/[^\s"'<>]*)?$/i;
   function mediaList() {   // the Media tab: everyone with the tag (small rows, tiny avatars)
     return ready.then(function () {
-      return sb.from("profiles").select("id,display_name,avatar_url,links,link,media_area,media_kinds,media_name").eq("is_media", true).order("display_name").limit(300);
+      return sb.from("profiles").select("id,display_name,avatar_url,links,link,media_area,media_kinds,media_name,look_style,look_color,look_color2").eq("is_media", true).order("display_name").limit(300);
     }).then(function (r) {
       if (r.error) throw r.error;
       return { ok: true, items: r.data.map(function (p) {
-        return { id: p.id, name: p.display_name, avatar: p.avatar_url, links: linksOf(p), area: p.media_area || "", kinds: p.media_kinds || [], media_name: p.media_name || "" }; }) };
+        return { id: p.id, name: p.display_name, avatar: p.avatar_url, links: linksOf(p), area: p.media_area || "", kinds: p.media_kinds || [], media_name: p.media_name || "", look: lk(p) }; }) };
     });
   }
   function albums(d) {     // album links of one meet
@@ -658,7 +660,7 @@
     });
   }
   function plusOrders(d) {   // a crew's recent orders (crew owner/admins + site admins can read them)
-    return sb.from("plus_orders").select("id,code,style,color2,amount_php,days,plan,gcash_name,status,created_at").eq("crew_id", d.crew_id)
+    return sb.from("plus_orders").select("id,code,style,color2,amount_php,days,plan,gcash_name,status,created_at").eq("crew_id", d.crew_id).in("plan", ["monthly", "look", "bundle"])
       .order("created_at", { ascending: false }).limit(20).then(function (r) {
         if (r.error) throw r.error; return { ok: true, items: r.data || [] };
       });
@@ -673,12 +675,38 @@
       return r.error ? { ok: false, error: r.error.message || "Couldn't save." } : { ok: true };
     });
   }
+  /* ---------- Profile looks (update-46) ---------- */
+  function profileLooksMine() {   // what I own, crews I unlocked, my profile orders
+    return Promise.all([
+      sb.rpc("profile_owned_looks", { p_user: uid() }),
+      sb.from("profile_looks").select("style").eq("user_id", uid()),
+      sb.from("profile_crew_unlocks").select("crew_id").eq("user_id", uid()),
+      sb.from("plus_orders").select("id,code,style,amount_php,plan,crew_id,gcash_name,status,created_at").eq("created_by", uid()).in("plan", ["p_look", "p_bundle", "p_crew"])
+        .order("created_at", { ascending: false }).limit(20)
+    ]).then(function (r) {
+      r.forEach(function (x) { if (x.error) throw x.error; });
+      return { ok: true, owned: (r[0].data || []).map(function (x) { return typeof x === "string" ? x : x.profile_owned_looks; }),
+               bought: (r[1].data || []).map(function (x) { return x.style; }), unlocks: (r[2].data || []).map(function (x) { return x.crew_id; }), orders: r[3].data || [] };
+    });
+  }
+  function profileOrderCreate(d) {
+    return sb.rpc("create_profile_order", { p_plan: d.plan, p_style: d.style || "", p_crew: d.crew_id || null, p_gcash_name: clean(d.gcash_name, 60) }).then(function (r) {
+      if (r.error) return { ok: false, error: r.error.message || "Couldn't create the order." };
+      return { ok: true, order: (r.data || [])[0] || {} };
+    });
+  }
+  function profileLookSet(d) {
+    return sb.rpc("set_profile_look", { p_style: d.style || "", p_color: d.color || "", p_color2: d.color2 || "" }).then(function (r) {
+      return r.error ? { ok: false, error: r.error.message || "Couldn't save." } : { ok: true };
+    });
+  }
   function plusAdminList() {   // site admin: Payments tab
-    return sb.from("plus_orders").select("id,code,crew_id,style,amount_php,days,plan,gcash_name,status,created_at,decided_at,crew:crew_id(name),author:created_by(display_name)")
+    return sb.from("plus_orders").select("id,code,crew_id,for_user,style,amount_php,days,plan,gcash_name,status,created_at,decided_at,crew:crew_id(name),author:created_by(display_name),buyer:for_user(display_name)")
       .order("created_at", { ascending: false }).limit(60).then(function (r) {
         if (r.error) throw r.error;
         return { ok: true, items: (r.data || []).map(function (o) {
-          return { id: o.id, code: o.code, crew_id: o.crew_id, crew: o.crew && o.crew.name ? o.crew.name : o.crew_id, style: o.style, amount: o.amount_php, days: o.days, plan: o.plan || "monthly",
+          var prof = /^p_/.test(o.plan || "");
+          return { id: o.id, code: o.code, crew_id: o.crew_id, profile: prof, crew: prof ? "👤 " + ((o.buyer && o.buyer.display_name) || "Member") + (o.crew && o.crew.name ? " · " + o.crew.name : "") : o.crew && o.crew.name ? o.crew.name : o.crew_id, style: o.style, amount: o.amount_php, days: o.days, plan: o.plan || "monthly",
                    gcash_name: o.gcash_name, status: o.status, at: toLocal(o.created_at).replace("T", " "), by: o.author && o.author.display_name ? o.author.display_name : "" };
         }) };
       });
@@ -937,6 +965,9 @@
       if (d.action === "plus_order") return plusOrderCreate(d);
       if (d.action === "plus_orders") return plusOrders(d);
       if (d.action === "plus_style") return plusSetStyle(d);
+      if (d.action === "plook_mine") return profileLooksMine();
+      if (d.action === "plook_order") return profileOrderCreate(d);
+      if (d.action === "plook_set") return profileLookSet(d);
       if (d.action === "turf_look") return turfSetLook(d);
       if (d.action === "plus_admin") return plusAdminList();
       if (d.action === "plus_decide") return plusDecide(d);
