@@ -1082,3 +1082,7 @@ a.mname { color: var(--text); text-decoration: none; }
 .pname.pname-plain { font-family: inherit; font-size: inherit; font-weight: inherit; }   /* "Use the look's font" off */
 .plook-font { margin: 6px 0; }
 .prof-head h2 .pname.pname-plain { font-size: inherit; }
+/* names on one line (Dec 5): the profile name shrinks to fit (fitProfileName), list names don't wrap */
+.prof-head > div { min-width: 0; flex: 1; }
+.prof-head h2 { white-space: nowrap; }
+.pname { white-space: nowrap; }

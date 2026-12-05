@@ -2195,6 +2195,7 @@
     var p = PLOOK.r.profile, look = { style: PLOOK.pick.style, c: PLOOK.pick.c, c2: PLOOK.pick.c2, plain: PLOOK.pick.plain };
     var av = head.querySelector(".mav-wrap, .mav"); if (av) av.outerHTML = mavHtml("lg", p.avatar, p.name, look);
     var h2 = head.querySelector("h2"); if (h2) h2.innerHTML = pnameHtml(p.name || "Member", look);
+    fitProfileName();
   }
   document.addEventListener("click", function (e) {
     var t = e.target.closest("[data-plook-pick],[data-plook-save],[data-plook-off],[data-plook-buy],[data-plook-cancel]"); if (!t || !PLOOK) return;
@@ -2402,7 +2403,7 @@
         if (m.role === "member" || iOwn || site) b += btn("remove", m.user_id, "Remove", "btn-danger");
       }
       if (site && m.role !== "owner") b += btn("make_owner", m.user_id, "Make owner", "");
-      return "<li><span class='mav'>" + av(m) + "</span><a href='#' class='mname' data-profile='" + esc(m.user_id) + "'>" + esc(m.name) + (m.user_id === me ? " <small>(you)</small>" : "") + "</a>" +
+      return "<li>" + (m.look ? mavHtml("", m.avatar, m.name, m.look) : "<span class='mav'>" + av(m) + "</span>") + "<a href='#' class='mname' data-profile='" + esc(m.user_id) + "'>" + pnameHtml(m.name, m.look) + (m.user_id === me ? " <small>(you)</small>" : "") + "</a>" +
         "<span class='tag " + (m.role === "member" ? "tag-sample" : "tag-type") + "'>" + esc(ROLE_LABEL[m.role]) + "</span><span class='mbtns'>" + b + "</span></li>";
     }).join("") + (active.length ? "" : "<li class='muted small'>No members yet.</li>") + "</ul></details>";
     // crew garage: everyone's cars
@@ -2785,6 +2786,7 @@
     $("#profile-title").textContent = r.me ? "My profile" : "Profile";
     $("#profile-body").innerHTML = h;
     loadFollowBox(p.id, r.me);
+    fitProfileName();
     if (r.me) renderPlookBox(r);
     $("#profile-body").dataset.json = JSON.stringify({ name: p.name, bio: p.bio, link: p.link, links: p.links && p.links.length ? p.links : (p.link ? [p.link] : []), avatar: p.avatar,
       media: !!p.media, media_area: p.media_area || "", media_kinds: p.media_kinds || [], media_name: p.media_name || "", media_request: !!p.media_request });
@@ -2896,6 +2898,18 @@
       }).catch(function (er) { t.disabled = false; toast("Couldn't remove", er.message); });
     }
   }, true);
+  // keep the name at the top of a profile on ONE line: shrink the text until it fits (Dec 5)
+  function fitProfileName() {
+    var h2 = $("#profile-body .prof-head h2"); if (!h2) return;
+    var t = h2.querySelector(".pname") || h2;
+    t.style.fontSize = "";
+    var go = function () {
+      var size = parseFloat(getComputedStyle(t).fontSize) || 25, n = 0;
+      while (h2.scrollWidth > h2.clientWidth + 1 && size > 14 && n++ < 30) { size -= 1; t.style.fontSize = size + "px"; }
+    };
+    go();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { t.style.fontSize = ""; go(); });   // again once the look's font has loaded
+  }
   function closeProfile() { $("#profile-panel").hidden = true; profileId = null; }
   // jump to a meet / crew from a profile
   $("#profile-panel").addEventListener("click", function (e) {
