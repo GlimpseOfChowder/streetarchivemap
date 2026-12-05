@@ -1042,7 +1042,7 @@ a.mname { color: var(--text); text-decoration: none; }
 
 /* Profile looks (update-46, Dec 5): avatar rings + name styles, same 5 looks as Crew Plus */
 .mav-wrap { position: relative; display: inline-grid; place-items: center; flex: none; }
-.mav-wrap .mav { position: relative; z-index: 1; }
+.mav-wrap .mav { position: relative; z-index: 1; margin: 0; }   /* margin: 0 beats the legend's .lg margin, so the ring stays round */
 .pring { position: absolute; inset: -3px; border-radius: 50%; pointer-events: none; z-index: 2; }
 .mav-wrap.pw-lg .pring { inset: -5px; }
 @keyframes pspin { to { transform: rotate(360deg); } }
