@@ -454,7 +454,7 @@
       html: "<div class='blip-stack'>" + stack + "</div><div class='blip-name" + (all.length > 1 ? " many" : "") + (solo && solo.plus ? " plus-name-" + lookOf(t, solo) : "") + "' style='--c:" + esc(colors[0]) + "'>" + esc(label) + "</div>"
     });
     var m = L.marker(pos, { icon: icon, title: names, riseOnHover: true })
-      .bindPopup(function () { return turfPopup(t); }, turfPopOpts);
+      .bindPopup(function () { var ps = nearPlaces(pos); return ps.length ? spotPopup(nearTurfs(pos), ps) : turfPopup(t); }, turfPopOpts);
     blipLayer.addLayer(m);
     t._shape = shape; t._marker = m;
     // "Show on map" / share links go to a crew's main turf
@@ -509,6 +509,48 @@
     var box = d.closest(".pop"); if (box) box.querySelectorAll("[data-crew-acc][open]").forEach(function (x) { if (x !== d) x.open = false; });
     var pop = d.closest(".leaflet-popup-content"); if (pop) setTimeout(function () { d.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 30);
   }, true);
+
+  // A crew pin and a shop pin on the same spot (Dec 6): tapping either one lists both, like a shared turf
+  var SPOT_M = 60;   // metres
+  function nearTurfs(ll) {
+    return turfs.filter(function (t) { return t._marker && blipLayer.hasLayer(t._marker) && map.distance(ll, t._marker.getLatLng()) < SPOT_M; });
+  }
+  function nearPlaces(ll, any) {
+    if (!any && !map.hasLayer(placeLayer)) return [];
+    var out = [];
+    PLACES.forEach(function (p) { if (map.distance(ll, p.coords) < SPOT_M) out.push({ p: p, br: null }); });
+    BRANCHES.forEach(function (b) { if (map.distance(ll, b.coords) < SPOT_M) out.push({ p: placeById[b.place_id], br: b }); });
+    return out;
+  }
+  function spotPopup(ts, ps) {
+    var crews = [];
+    ts.forEach(function (t) { t.crews.forEach(function (c) { if (crews.indexOf(c) < 0) crews.push(c); }); });
+    var title = (crews.length ? crews.length + (crews.length === 1 ? " crew" : " crews") : "") + (crews.length && ps.length ? " & " : "") +
+      (ps.length ? ps.length + (ps.length === 1 ? " place" : " places") : "") + " here";
+    var html = "<div class='pop pop-many pop-spot'><h3>" + esc(title) + "</h3><div class='sub'>Tap one to see more</div>";
+    crews.forEach(function (c) {
+      var link = safeUrl(c.link);
+      html += "<details class='crew-acc' data-crew-acc><summary><div class='crew-row' style='--c:" + esc(c.color) + "'>" +
+        (c.logo ? "<img src='" + esc(thumb(c.logo)) + "' alt=''>" : "") + "<div><b>" + esc(c.name) + "</b>" +
+        (c.verified ? " <span class='verified' title='Verified crew'>✔</span>" : "") + plusBadge(c) + "<br>" + clubTag(c) +
+        (MEMBERS_N[c.id] ? " <span class='muted small'>· " + turfKm(MEMBERS_N[c.id]) + " km turf</span>" : "") + "</div></div></summary><div class='crew-acc-body'>" +
+        (link ? "<a class='crew-acc-link' href='" + esc(link) + "' target='_blank' rel='noopener'>Open " + esc(c.name) + "'s page ↗</a>" : "") +
+        (c.tags && c.tags.length ? "<div>" + c.tags.map(function (x) { return "<span class='tag tag-type'>" + esc(x) + "</span>"; }).join("") + "</div>" : "") +
+        crewButtons(c) + adminButtons("crew", c) + reportLink("crew", c, "") + "</div></details>";
+    });
+    ps.forEach(function (x) {
+      var k = catOf(x.p), area = x.br ? x.br.area : x.p.area;
+      html += "<details class='crew-acc place-acc' data-crew-acc><summary><div class='crew-row'>" +
+        "<span class='spot-ico' style='--c:" + k.color + "'>" + placeSvg(x.p, 18) + "</span><div><b>" + esc(x.p.name) + "</b><br>" +
+        "<span class='muted small'>" + esc(k.label) + (area ? " · " + esc(area) : "") + "</span></div></div></summary>" +
+        "<div class='crew-acc-body'>" + placePopup(x.p, x.br) + "</div></details>";
+    });
+    var ids = crews.map(function (c) { return c.id; });
+    var ups = EVENTS.filter(function (e) { return ids.indexOf(e.host) > -1; }).slice(0, 3);
+    if (ups.length) html += "<div class='upcoming'><b>Upcoming</b>" + ups.map(function (e) {
+      return "<div><a data-goto-meet='" + esc(e.id) + "'>" + esc(e.title) + "</a> <span class='muted'>· " + esc(countdown(e)) + "</span></div>"; }).join("") + "</div>";
+    return html + "</div>";
+  }
 
   // Car club / motor club filters (car & motor clubs show while either one is on)
   var showClub = { car: true, motor: true };
@@ -578,18 +620,19 @@
   function branchesOf(pid) { return BRANCHES.filter(function (b) { return b.place_id === pid; }); }
   function placeSpots(p) { return [p.coords].concat(branchesOf(p.id).map(function (b) { return b.coords; })); }
   function nearestKm(spots) { return Math.min.apply(null, spots.map(function (s) { return km(myPos, s); })); }
-  function placeIcon(p) {
-    return L.divIcon({ className: "blip-wrap", iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -14],
+  function placeIcon(p, ll) {
+    var nudge = ll && turfs.some(function (t) { return t._marker && map.distance(ll, t._marker.getLatLng()) < SPOT_M; }) ? 22 : 0;   // sits on a crew pin: move to its top-right corner
+    return L.divIcon({ className: "blip-wrap", iconSize: [30, 30], iconAnchor: [15 - nudge, 15 + nudge], popupAnchor: [nudge, -14 - nudge],
       html: "<div class='place-blip' style='--c:" + catOf(p).color + "'>" + placeSvg(p, 15) + "</div>" });
   }
   var POPUP_OPTS = { maxWidth: Math.min(320, window.innerWidth - 50), autoPanPaddingTopLeft: [12, 80], autoPanPaddingBottomRight: [12, 90] };
   PLACES.forEach(function (p) {
-    var m = L.marker(p.coords, { icon: placeIcon(p), title: p.name, zIndexOffset: 200 }).bindPopup(function () { return placePopup(p); }, POPUP_OPTS);
+    var m = L.marker(p.coords, { icon: placeIcon(p, p.coords), title: p.name, zIndexOffset: 200 }).bindPopup(function () { var ts = nearTurfs(p.coords); return ts.length ? spotPopup(ts, nearPlaces(p.coords, true)) : placePopup(p); }, POPUP_OPTS);
     placeLayer.addLayer(m); placeMarker[p.id] = m;
   });
   BRANCHES.forEach(function (b) {
     var p = placeById[b.place_id];
-    var m = L.marker(b.coords, { icon: placeIcon(p), title: p.name + " · " + b.area, zIndexOffset: 200 }).bindPopup(function () { return placePopup(p, b); }, POPUP_OPTS);
+    var m = L.marker(b.coords, { icon: placeIcon(p, b.coords), title: p.name + " · " + b.area, zIndexOffset: 200 }).bindPopup(function () { var ts = nearTurfs(b.coords); return ts.length ? spotPopup(ts, nearPlaces(b.coords, true)) : placePopup(p, b); }, POPUP_OPTS);
     placeLayer.addLayer(m); branchMarker[b.id] = m;
   });
   var MYPLACES = {};   // shops you added (you can manage their branches)

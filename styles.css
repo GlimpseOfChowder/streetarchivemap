@@ -1153,3 +1153,9 @@ a.mname { color: var(--text); text-decoration: none; }
 /* crew counts on the All / Car / Motor chips (Dec 6) */
 .chip .chip-n { margin-left: 2px; font-size: .85em; font-weight: 700; opacity: .6; }
 .chip.active .chip-n { opacity: .75; }
+
+/* crew + shop on the same spot: one combined popup (Dec 6) */
+.pop .spot-ico { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--c); background: #0b0d12; }
+.pop .spot-ico svg { fill: var(--c); }
+.place-acc .crew-acc-body > .pop { padding: 0; }
+.place-acc .crew-acc-body > .pop > h3, .place-acc .crew-acc-body > .pop > span.tag { display: none; }
