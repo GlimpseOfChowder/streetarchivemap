@@ -536,6 +536,13 @@
       if (r.error) throw r.error; return { ok: true, at: r.data && r.data[0] ? r.data[0].at : null };
     });
   }
+  // update-50: anonymous daily visit count + daily active accounts (once per device / account per day)
+  function trackVisit(visit, phone) {
+    return sb.rpc("track_visit", { p_visit: !!visit, p_phone: !!phone }).then(function (r) { if (r.error) throw r.error; return { ok: true }; });
+  }
+  function adminStats(days) {
+    return sb.rpc("admin_stats", { p_days: days || 14 }).then(function (r) { if (r.error) throw r.error; return { ok: true, data: r.data }; });
+  }
   function suggestions() {
     return sb.rpc("follow_suggestions").then(function (r) {
       if (r.error) throw r.error;
@@ -973,6 +980,8 @@
       if (d.action === "feed") return feed();
       if (d.action === "feed_newest") return feedNewest();
       if (d.action === "suggestions") return suggestions();
+      if (d.action === "track_visit") return trackVisit(d.visit, d.phone);
+      if (d.action === "admin_stats") return adminStats(d.days);
       if (d.action === "follow_list") return followList(d);
       if (d.action === "my_follows") return myFollows();
       if (d.action === "follow") return follow(d);
