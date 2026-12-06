@@ -1104,7 +1104,7 @@
           var atTop = body.scrollTop <= 0;
           if (Math.abs(dx) > Math.abs(dy)) {
             // sideways: chip rows / dropdowns keep their own scrolling; anywhere else flips tabs
-            tmode = (tTarget && tTarget.closest && tTarget.closest(".chips, select, input, textarea")) ? "scroll" : "tab";
+            tmode = (tTarget && tTarget.closest && tTarget.closest(".chips, .sug-row, select, input, textarea")) ? "scroll" : "tab";
             if (tmode === "tab") body.classList.add("tab-dragging");
           }
           else if (sheet !== "full" || (dy > 0 && atTop)) tmode = e.cancelable ? "sheet" : "scroll";
@@ -3027,6 +3027,32 @@
       var dot = $("#feed-dot"); if (dot) dot.hidden = true;
     }).catch(function (e) { box.innerHTML = "<p class='muted small'>" + esc(e.message || "Couldn't load the feed") + "</p>"; });
   }
+  // "People you may know" row on desktop: mouse wheel scrolls it sideways, and you can drag it with the mouse (Dec 6)
+  (function () {
+    var drag = null;
+    document.addEventListener("wheel", function (e) {
+      var row = e.target.closest && e.target.closest(".sug-row"); if (!row || row.scrollWidth <= row.clientWidth) return;
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      var max = row.scrollWidth - row.clientWidth;
+      if ((e.deltaY < 0 && row.scrollLeft <= 0) || (e.deltaY > 0 && row.scrollLeft >= max - 1)) return;   // at the end: let the page scroll
+      row.scrollLeft += e.deltaY; e.preventDefault();
+    }, { passive: false });
+    document.addEventListener("mousedown", function (e) {
+      var row = e.button === 0 && e.target.closest && e.target.closest(".sug-row"); if (!row || e.target.closest("button")) return;
+      drag = { row: row, x: e.clientX, left: row.scrollLeft, moved: false };
+    });
+    window.addEventListener("mousemove", function (e) {
+      if (!drag) return;
+      var dx = e.clientX - drag.x;
+      if (Math.abs(dx) > 4) { drag.moved = true; drag.row.classList.add("dragging"); }
+      if (drag.moved) { drag.row.scrollLeft = drag.left - dx; e.preventDefault(); }
+    });
+    window.addEventListener("mouseup", function () {
+      if (!drag) return;
+      var d = drag; drag = null; d.row.classList.remove("dragging");
+      if (d.moved) document.addEventListener("click", function stop(ev) { ev.stopPropagation(); ev.preventDefault(); document.removeEventListener("click", stop, true); }, true);
+    });
+  })();
   document.addEventListener("click", function (e) {   // one-tap Follow on a suggestion
     var b = e.target.closest("[data-sug-follow]"); if (!b) return;
     e.preventDefault(); b.disabled = true;
