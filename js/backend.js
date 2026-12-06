@@ -512,6 +512,39 @@
     });
   }
   function followPingsSet(d) { return sb.from("profiles").update({ follow_pings: !!d.on }).eq("id", uid()).select("id").then(expectOne); }
+  /* ---------- Feed (update-49) ---------- */
+  function peopleById(ids) {   // name, photo and look for a set of people
+    ids = ids.filter(function (x, i) { return x && ids.indexOf(x) === i; });
+    if (!ids.length) return Promise.resolve({});
+    return sb.from("profiles").select("id,display_name,avatar_url,look_style,look_color,look_color2,look_plain").in("id", ids.slice(0, 200)).then(function (r) {
+      if (r.error) throw r.error;
+      var m = {}; (r.data || []).forEach(function (p) { m[p.id] = { id: p.id, name: p.display_name || "Member", avatar: p.avatar_url || "", look: lk(p) }; }); return m;
+    });
+  }
+  function feed() {
+    return sb.rpc("following_feed", { p_limit: 60 }).then(function (r) {
+      if (r.error) throw r.error;
+      var rows = r.data || [];
+      return peopleById(rows.map(function (x) { return x.user_id; })).then(function (pp) {
+        return { ok: true, items: rows.filter(function (x) { return x.kind === "newcrew" || pp[x.user_id]; }).map(function (x) {
+          return { kind: x.kind, user: pp[x.user_id] || null, at: x.at, ref: x.ref, title: x.title || "", extra: x.extra || {} }; }) };
+      });
+    });
+  }
+  function feedNewest() {
+    return sb.rpc("following_feed", { p_limit: 1 }).then(function (r) {
+      if (r.error) throw r.error; return { ok: true, at: r.data && r.data[0] ? r.data[0].at : null };
+    });
+  }
+  function suggestions() {
+    return sb.rpc("follow_suggestions").then(function (r) {
+      if (r.error) throw r.error;
+      var rows = r.data || [];
+      return peopleById(rows.map(function (x) { return x.user_id; })).then(function (pp) {
+        return { ok: true, items: rows.filter(function (x) { return pp[x.user_id]; }).map(function (x) { return { user: pp[x.user_id], reason: x.reason }; }) };
+      });
+    });
+  }
   function myRsvps() {
     return sb.from("rsvps").select("meet_id,car_id").eq("user_id", uid()).then(function (r) {
       if (r.error) throw r.error;
@@ -937,6 +970,9 @@
       if (d.action === "my_rsvps") return myRsvps();
       if (d.action === "alerts_get") return alertsGet();
       if (d.action === "follow_state") return followState(d);
+      if (d.action === "feed") return feed();
+      if (d.action === "feed_newest") return feedNewest();
+      if (d.action === "suggestions") return suggestions();
       if (d.action === "follow_list") return followList(d);
       if (d.action === "my_follows") return myFollows();
       if (d.action === "follow") return follow(d);
