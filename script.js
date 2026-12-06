@@ -2595,6 +2595,7 @@
     }).catch(function (err) { el.disabled = false; el.classList.remove("confirm"); if (el.dataset.txt) el.textContent = el.dataset.txt; toast("Couldn't do that", err.message); });
   });
   $("#crew-panel").addEventListener("click", function (e) {
+    if (e.target.closest("[data-profile]") && panelCrew) NAV_PENDING = { kind: "crew", id: panelCrew, label: $("#crew-panel-title").textContent || "crew" };   // "‹ Back to <crew>" on the profile
     if (e.target.closest("[data-goto-meet],[data-goto-crew],[data-profile]")) { $("#crew-panel").hidden = true; panelCrew = null; }
   }, true);
   $$("[data-crew-close]").forEach(function (b) { b.onclick = closeCrewPanel; });
@@ -2745,7 +2746,11 @@
     var t = ev.target.closest("[data-rsvp],[data-unrsvp],[data-rsvp-car],[data-going],[data-profile]");
     if (!t) return;
     ev.preventDefault(); ev.stopPropagation();
-    if (t.dataset.profile) { openProfile(t.dataset.profile); return; }
+    if (t.dataset.profile) {
+      var rb = t.closest(".leaflet-popup") && t.closest("[data-rsvp-box]"), ev0 = rb && eventById[rb.dataset.rsvpBox];
+      if (ev0) NAV_PENDING = { kind: "meet", id: ev0.id, label: ev0.title || "meet" };
+      openProfile(t.dataset.profile); return;
+    }
     if (t.dataset.going) {
       var box = t.closest("[data-rsvp-box]").querySelector(".rsvp-extra");
       if (box.dataset.open === "going") { box.innerHTML = ""; box.dataset.open = ""; return; }
@@ -2796,9 +2801,39 @@
 
   // ---- profile panel ----
   var profileId = null;
-  function openProfile(id) {
-    profileId = id || (auth && auth.id);
+  // Back button across panels (Dec 7): crew members list / another profile / admin / a meet's "pulling up" list -> profile -> "‹ Back to ..."
+  var NAV = [], NAV_PENDING = null;
+  function navFrom(newId) {
+    if (NAV_PENDING) { var x = NAV_PENDING; NAV_PENDING = null; return x; }
+    if (!$("#profile-panel").hidden && profileId && profileId !== newId) {
+      var nm = $("#profile-body .prof-head h2"); return { kind: "profile", id: profileId, label: nm ? nm.textContent.trim() : "profile" };
+    }
+    if (!$("#admin-panel").hidden) return { kind: "admin", label: "Admin" };
+    return null;
+  }
+  function renderNavBack() {
+    var b = $("#profile-back"), top = NAV[NAV.length - 1];
+    b.hidden = !top; if (top) b.textContent = "‹ Back to " + (top.label.length > 28 ? top.label.slice(0, 27) + "…" : top.label);
+  }
+  function navBack() {
+    var top = NAV.pop(); if (!top) return;
+    if (top.kind === "profile") { openProfile(top.id, { back: true }); return; }
+    $("#profile-panel").hidden = true; profileId = null;
+    if (top.kind === "crew") openCrewPanel(top.id);
+    else if (top.kind === "admin") openAdmin();
+    else if (top.kind === "meet") { var mm = meetMarker[top.id]; if (mm && map.hasLayer(mm)) mm.openPopup(); else focusMeet(top.id); }
+    if (top.kind !== "profile") NAV = [];
+  }
+  function openProfile(id, opt) {
+    var newId = id || (auth && auth.id);
+    if (!opt || !opt.back) {
+      var from = navFrom(newId);
+      if (from) { NAV.push(from); if (NAV.length > 10) NAV.shift(); }
+      else if ($("#profile-panel").hidden) NAV = [];   // fresh open (not a refresh of the profile on screen): no history
+    }
+    profileId = newId;
     if (!profileId) return;
+    renderNavBack();
     $("#acct-menu").hidden = true; map.closePopup();
     ["#crew-panel", "#admin-panel"].forEach(function (s) { if (!$(s).hidden) $(s).hidden = true; });
     $("#profile-panel").hidden = false;
@@ -3167,7 +3202,7 @@
       MYFOLLOWS[id] = true; b.textContent = "✓ Following"; b.classList.remove("btn-accent");
     }).catch(function (er) { b.disabled = false; toast("Couldn't follow", er.message); });
   });
-  function closeProfile() { $("#profile-panel").hidden = true; profileId = null; }
+  function closeProfile() { $("#profile-panel").hidden = true; profileId = null; NAV = []; NAV_PENDING = null; }
   // jump to a meet / crew from a profile
   $("#profile-panel").addEventListener("click", function (e) {
     if (e.target.id === "profile-panel") { closeProfile(); return; }
@@ -3592,6 +3627,7 @@
   });
   if (AUTH_ON) {
     $$("[data-profile-close]").forEach(function (b) { b.onclick = closeProfile; });
+    $("#profile-back").onclick = navBack;
     $("#car-panel").addEventListener("click", function (e) { if (e.target.id === "car-panel") closeCarForm(); });
     $("#acct-profile").onclick = function () { openProfile(auth && auth.id); };
     BE.ready.then(loadMyRsvps);

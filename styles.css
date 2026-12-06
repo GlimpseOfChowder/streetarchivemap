@@ -1182,3 +1182,8 @@ a.mname { color: var(--text); text-decoration: none; }
 .st-table .st-v i { position: absolute; left: 4px; top: 6px; bottom: 6px; background: rgba(255,214,10,.18); border-radius: 3px; }
 .st-table .st-v span { position: relative; font-weight: 700; }
 @media (max-width: 480px) { .st-cards { grid-template-columns: repeat(2, 1fr); } }
+
+/* "‹ Back to ..." on a profile opened from a crew / another profile / admin / a meet (Dec 7) */
+.nav-back { display: inline-flex; align-items: center; max-width: calc(100% - 40px); margin: 0 0 10px; padding: 5px 12px 5px 8px; border: 1px solid var(--line); border-radius: 999px;
+  background: rgba(255,255,255,.04); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-back:hover { border-color: var(--acc); }
