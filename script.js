@@ -469,8 +469,11 @@
   }
   raisePlusTurfs();
 
-  function turfPopup(t) {
-    var many = t.crews.length > 1, area = t.area || t.crews[0].area || "";
+  function turfPopup(t, only) {   // only = one crew from a shared turf (opened from the list, with "‹ Back")
+    var area = t.area || t.crews[0].area || "";
+    if (!only && t.crews.length > 1) return spotPopup([t], [], area);   // shared turf: list of crews, tap one to open it (Dec 6)
+    if (only) t = Object.assign({}, t, { crews: [only] });
+    var many = false;
     var html = "<div class='pop" + (many ? " pop-many" : "") + "'>";
     // several crews share this spot: short title, then one collapsible row per crew (one open at a time)
     html += "<h3>" + esc(many ? t.crews.length + " crews" + (area ? " in " + area : " here") : t.crews[0].name) + "</h3>";
@@ -522,12 +525,12 @@
     BRANCHES.forEach(function (b) { if (map.distance(ll, b.coords) < SPOT_M) out.push({ p: placeById[b.place_id], br: b }); });
     return out;
   }
-  function spotPopup(ts, ps) {
+  function spotPopup(ts, ps, area) {
     var crews = [];
     ts.forEach(function (t) { t.crews.forEach(function (c) { if (crews.indexOf(c) < 0) crews.push(c); }); });
     var title = (crews.length ? crews.length + (crews.length === 1 ? " crew" : " crews") : "") + (crews.length && ps.length ? " & " : "") +
-      (ps.length ? ps.length + (ps.length === 1 ? " place" : " places") : "") + " here";
-    var html = "<div class='pop pop-many pop-spot'><h3>" + esc(title) + "</h3><div class='sub'>Tap one to see more</div>";
+      (ps.length ? ps.length + (ps.length === 1 ? " place" : " places") : "") + (!ps.length && area ? " in " + area : " here");
+    var html = "<div class='pop pop-many pop-spot'><h3>" + esc(title) + "</h3><div class='sub'>" + (ps.length ? "Tap one to see more" : "Tap a crew to see more") + "</div>";
     crews.forEach(function (c) {   // each row opens that crew's normal card in this popup ("‹ Back" returns here)
       html += "<button type='button' class='spot-row' data-spot-crew='" + esc(c.id) + "'><div class='crew-row' style='--c:" + esc(c.color) + "'>" +
         (c.logo ? "<img src='" + esc(thumb(c.logo)) + "' alt=''>" : "") + "<div><b>" + esc(c.name) + "</b>" +
@@ -558,7 +561,7 @@
     if (row.dataset.spotCrew) {
       var c = crewById[row.dataset.spotCrew], ll = map._popup && map._popup.getLatLng();
       var t = c && (turfs.filter(function (x) { return x.crews.indexOf(c) > -1 && x._marker && ll && map.distance(ll, x._marker.getLatLng()) < SPOT_M; })[0] || c._turf);
-      if (t) html = turfPopup(t);
+      if (t) html = turfPopup(t, c);
     } else {
       var p = placeById[row.dataset.spotPlace], br = row.dataset.spotBr ? BRANCHES.filter(function (b) { return b.id === row.dataset.spotBr; })[0] : null;
       if (p) html = placePopup(p, br);
