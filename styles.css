@@ -1187,3 +1187,7 @@ a.mname { color: var(--text); text-decoration: none; }
 .nav-back { display: inline-flex; align-items: center; max-width: calc(100% - 40px); margin: 0 0 10px; padding: 5px 12px 5px 8px; border: 1px solid var(--line); border-radius: 999px;
   background: rgba(255,255,255,.04); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav-back:hover { border-color: var(--acc); }
+
+/* "📷 Add a photo" on your own rides without one (Dec 7) */
+.car-ph:has(.car-ph-add) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.car-ph .car-ph-add { font-size: 13px; }

@@ -2903,7 +2903,8 @@
     // garage
     h += "<h5>Garage <b>" + r.cars.length + "</b></h5>";
     h += r.cars.length ? "<div class='garage'>" + r.cars.map(function (c) {
-      return "<div class='car-card'>" + (c.photo_url ? "<img src='" + esc(thumb(c.photo_url)) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (c.vehicle === "motorcycle" ? "🏍" : "🚗") + "</div>") +
+      return "<div class='car-card'>" + (c.photo_url ? "<img src='" + esc(thumb(c.photo_url)) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (c.vehicle === "motorcycle" ? "🏍" : "🚗") +
+          (r.me ? "<button type='button' class='btn sm car-ph-add' data-car-edit='" + esc(c.id) + "' data-car-photo='1'>📷 Add a photo</button>" : "") + "</div>") +   // owner only (Dec 7)
         "<div class='car-meta'><b>" + esc(nickOf(c) || carName(c)) + "</b>" + (nickOf(c) ? "<small>" + esc(carName(c)) + "</small>" : "") +
         "<span class='tag tag-type'>" + esc(KIND_LABEL[c.kind] || c.kind) + "</span>" +
         (c.mods ? "<p>" + esc(c.mods).replace(/\n/g, "<br>") + "</p>" : "") +
@@ -3613,7 +3614,7 @@
     if (nw) { openCarForm(null); return; }
     var id = (ed || dl).dataset.carEdit || (ed || dl).dataset.carDel;
     var car = (MYCARS || []).filter(function (c) { return c.id === id; })[0];
-    if (ed) { if (car) openCarForm(car); return; }
+    if (ed) { if (car) { openCarForm(car); if (ed.dataset.carPhoto) $("#car-photo").click(); } return; }   // "Add a photo": straight to the photo picker
     if (!dl.classList.contains("confirm")) {
       dl.classList.add("confirm"); dl.textContent = "Tap again";
       setTimeout(function () { if (dl.isConnected) { dl.classList.remove("confirm"); dl.textContent = "Remove"; } }, 4000);
