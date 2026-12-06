@@ -679,7 +679,6 @@
     });
   }
   function renderPlaces() {
-    $("#place-count").textContent = PLACES.length;
     var list = PLACES.filter(function (p) { return !placeTag || p.tags.indexOf(placeTag) > -1; });
     var dist = function (p) { return myPos ? nearestKm(placeSpots(p)) : 0; };
     list.sort(function (a, b) { return myPos ? dist(a) - dist(b) : a.name.localeCompare(b.name); });
@@ -1264,11 +1263,12 @@
   }
   var crewClub = "all";   // all / car / motor (mixed clubs show in both)
   function renderCrews() {
-    $("#crew-count").textContent = CREWS.length;
+    var nClub = { all: CREWS.length, car: 0, motor: 0 };   // counts sit on the filter chips now, not the tab (Dec 6)
+    CREWS.forEach(function (c) { if (c.club !== "motor") nClub.car++; if (c.club === "motor" || c.club === "mixed") nClub.motor++; });
     var hasMotor = CREWS.some(function (c) { return c.club === "motor" || c.club === "mixed"; });
     $("#crew-filters").hidden = !hasMotor;
     $("#crew-filters").innerHTML = [["all", "All"], ["car", "🚗 Car clubs"], ["motor", "🏍 Motor clubs"]].map(function (x) {
-      return "<button class='chip" + (crewClub === x[0] ? " active" : "") + "' data-club='" + x[0] + "'>" + x[1] + "</button>"; }).join("");
+      return "<button class='chip" + (crewClub === x[0] ? " active" : "") + "' data-club='" + x[0] + "'>" + x[1] + " <span class='chip-n'>" + nClub[x[0]] + "</span></button>"; }).join("");
     $$("#crew-filters .chip").forEach(function (b) { b.onclick = function () { crewClub = b.dataset.club; renderCrews(); }; });
     var groups = {};   // key -> { name, items: { crewId: { crew, areas: [], spots: [] } } }
     function add(c, area, spot) {
