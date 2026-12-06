@@ -3467,6 +3467,7 @@
     BE.ready.then(loadMyBasics);
     BE.ready.then(checkPush);
     BE.ready.then(loadMyPlaces);
+    BE.ready.then(loadMyFollows);   // returning signed-in users: follow list + Feed dot (Dec 6 fix)
   }
 
   /* ---------------- profile photo: crop to a square on the phone, upload ---------------- */
