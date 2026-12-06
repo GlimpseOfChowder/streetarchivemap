@@ -1165,3 +1165,20 @@ a.mname { color: var(--text); text-decoration: none; }
 .spot-back { display: inline-block; margin: 0 0 8px; padding: 4px 10px 4px 6px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .spot-back:hover { color: var(--text); }
 .spot-back + .pop .pop-photo { width: 100%; margin: 0 0 10px; border-radius: 10px; }   /* no edge-to-edge photo under the Back button */
+
+/* admin 📊 Stats (update-50) */
+.stats-box { list-style: none; }
+.st-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.st-card { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: rgba(255,255,255,.03); display: flex; flex-direction: column; gap: 2px; }
+.st-card b { font-size: 22px; color: var(--acc); line-height: 1.1; }
+.st-card span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.st-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+.st-table { width: 100%; border-collapse: collapse; font-size: 13px; white-space: nowrap; }
+.st-table th, .st-table td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--line); }
+.st-table th:first-child, .st-table td:first-child { text-align: left; }
+.st-table th { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.st-table tr:last-child td { border-bottom: 0; }
+.st-table .st-v { position: relative; min-width: 70px; }
+.st-table .st-v i { position: absolute; left: 4px; top: 6px; bottom: 6px; background: rgba(255,214,10,.18); border-radius: 3px; }
+.st-table .st-v span { position: relative; font-weight: 700; }
+@media (max-width: 480px) { .st-cards { grid-template-columns: repeat(2, 1fr); } }

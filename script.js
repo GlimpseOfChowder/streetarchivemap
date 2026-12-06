@@ -1752,6 +1752,33 @@
       toast(ok ? "Approved 📷" : "Done"); MEDIALIST = null; loadAdmin();
     }).catch(function (err) { b.disabled = false; toast("Couldn't save", err.message); });
   });
+  // 📊 Stats (update-50): visits + active users per day, plus sign-ups / joins / rides / pull-ups / follows
+  var adminStats = null;
+  function renderStats() {
+    var list = $("#admin-list");
+    if (!adminStats) {
+      list.innerHTML = "<li class='muted'>Loading…</li>";
+      api({ action: "admin_stats", days: 14 }).then(function (r) {
+        if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't load");
+        adminStats = r.data; if (adminTab === "stats") renderStats();
+      }).catch(function (e) { list.innerHTML = "<li class='muted'>Couldn't load: " + esc(e.message || "") + "</li>"; });
+      return;
+    }
+    var s = adminStats, t = s.totals || {}, days = s.days || [], d0 = days[0] || {};
+    var card = function (n, label) { return "<div class='st-card'><b>" + esc(String(n)) + "</b><span>" + esc(label) + "</span></div>"; };
+    var max = Math.max.apply(null, days.map(function (x) { return x.visits; }).concat([1]));
+    var fmt = function (iso) { var d = new Date(iso + "T00:00:00"); return d.toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric" }); };
+    list.innerHTML = "<li class='stats-box'><div class='st-cards'>" +
+      card(d0.visits || 0, "Visits today") + card(d0.active || 0, "Active today") + card(t.active_7d || 0, "Active · 7 days") +
+      card(t.active_30d || 0, "Active · 30 days") + card(t.accounts || 0, "Accounts") + card(t.crews || 0, "Crews") + "</div>" +
+      "<div class='st-scroll'><table class='st-table'><thead><tr><th>Day</th><th>Visits</th><th>Active</th><th>Sign-ups</th><th>Joins</th><th>Rides</th><th>Pull-ups</th><th>Follows</th></tr></thead><tbody>" +
+      days.map(function (x) {
+        return "<tr><td>" + esc(fmt(x.day)) + "</td><td class='st-v'><i style='width:" + Math.round(x.visits / max * 100) + "%'></i><span>" + x.visits + "</span></td><td>" + x.active +
+          "</td><td>" + x.signups + "</td><td>" + x.joins + "</td><td>" + x.cars + "</td><td>" + x.rsvps + "</td><td>" + x.follows + "</td></tr>";
+      }).join("") + "</tbody></table></div>" +
+      "<p class='muted small'>Visits = phones/computers that opened the app (each counted once a day, signed in or not; " + (d0.visits ? Math.round((d0.visits_phone || 0) / d0.visits * 100) + "% on phones today" : "phones vs desktop shown once there are visits") +
+      "). Active = signed-in accounts that opened it. Visit counting started the night of Dec 6, 2026, so earlier days show 0. Manila time.</p></li>";
+  }
   function loadAdmin() {
     var list = $("#admin-list");
     if (!adminItems.length) list.innerHTML = "<li class='muted'>Loading…</li>";
@@ -1776,9 +1803,10 @@
     counts.media = mediaAdmin.waiting.length;
     $$("#admin-tabs .chip").forEach(function (c) {
       c.classList.toggle("active", c.dataset.t === adminTab);
-      c.querySelector("b").textContent = counts[c.dataset.t] || 0;
+      var cb = c.querySelector("b"); if (cb) cb.textContent = counts[c.dataset.t] || 0;
     });
-    $("#admin-kinds").hidden = adminTab === "requests" || adminTab === "feedback" || adminTab === "payments" || adminTab === "media";
+    $("#admin-kinds").hidden = adminTab === "requests" || adminTab === "feedback" || adminTab === "payments" || adminTab === "media" || adminTab === "stats";
+    if (adminTab === "stats") { renderStats(); return; }
     if (adminTab === "media") {   // media applications: check their work (socials), then Approve
       var mrow = function (m, waiting) {
         return "<li class='admin-item'><div class='ai-main'><span class='tag tag-type'>📷 Media</span><a href='#' data-profile='" + esc(m.id) + "'><b>" + esc(m.media_name || m.name) + "</b></a>" +
@@ -1924,7 +1952,7 @@
     $("#acct-admin").onclick = openAdmin;
     $$("[data-admin-close]").forEach(function (b) { b.onclick = closeAdmin; });
     $("#admin-panel").addEventListener("click", function (e) { if (e.target.id === "admin-panel") closeAdmin(); });
-    $$("#admin-tabs .chip").forEach(function (c) { c.onclick = function () { adminTab = c.dataset.t; renderAdmin(); }; });
+    $$("#admin-tabs .chip").forEach(function (c) { c.onclick = function () { adminTab = c.dataset.t; if (adminTab === "stats") adminStats = null; renderAdmin(); }; });
     $$("#admin-kinds .chip").forEach(function (c) { c.onclick = function () { adminKind = c.dataset.k; renderAdmin(); }; });
     document.addEventListener("click", function (e) {
       var b = e.target.closest("[data-admin-act]"); if (!b) return;
@@ -2880,8 +2908,22 @@
   }
   /* ---------- followers / following + block (update-45) ---------- */
   var MYFOLLOWS = {};   // user id -> true, people I follow (for "people you follow are pulling up")
+  // update-50: count this device once a day, and this account once a day (for the admin Stats view; no personal data)
+  var trackBusy = false;
+  function trackVisit() {
+    if (!BE || trackBusy) return;
+    var d = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);   // Manila date
+    var uid = authValid() && auth && auth.id ? auth.id : "";
+    var dev = store.get("visitDay", "") !== d, acct = !!uid && store.get("seenDay", "") !== uid + ":" + d;
+    if (!dev && !acct) return;
+    trackBusy = true;
+    api({ action: "track_visit", visit: dev, phone: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) }).then(function (r) {
+      if (r && r.ok) { if (dev) store.set("visitDay", d); if (acct) store.set("seenDay", uid + ":" + d); }
+    }).catch(function () {}).then(function () { trackBusy = false; });
+  }
   function loadMyFollows() {
     MYFOLLOWS = {};
+    setTimeout(trackVisit, 1200);
     if (!BE || !authValid()) return;
     api({ action: "my_follows" }).then(function (r) {
       if (!r || !r.ok) return;
