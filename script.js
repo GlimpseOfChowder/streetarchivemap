@@ -528,22 +528,17 @@
     var title = (crews.length ? crews.length + (crews.length === 1 ? " crew" : " crews") : "") + (crews.length && ps.length ? " & " : "") +
       (ps.length ? ps.length + (ps.length === 1 ? " place" : " places") : "") + " here";
     var html = "<div class='pop pop-many pop-spot'><h3>" + esc(title) + "</h3><div class='sub'>Tap one to see more</div>";
-    crews.forEach(function (c) {
-      var link = safeUrl(c.link);
-      html += "<details class='crew-acc' data-crew-acc><summary><div class='crew-row' style='--c:" + esc(c.color) + "'>" +
+    crews.forEach(function (c) {   // each row opens that crew's normal card in this popup ("‹ Back" returns here)
+      html += "<button type='button' class='spot-row' data-spot-crew='" + esc(c.id) + "'><div class='crew-row' style='--c:" + esc(c.color) + "'>" +
         (c.logo ? "<img src='" + esc(thumb(c.logo)) + "' alt=''>" : "") + "<div><b>" + esc(c.name) + "</b>" +
         (c.verified ? " <span class='verified' title='Verified crew'>✔</span>" : "") + plusBadge(c) + "<br>" + clubTag(c) +
-        (MEMBERS_N[c.id] ? " <span class='muted small'>· " + turfKm(MEMBERS_N[c.id]) + " km turf</span>" : "") + "</div></div></summary><div class='crew-acc-body'>" +
-        (link ? "<a class='crew-acc-link' href='" + esc(link) + "' target='_blank' rel='noopener'>Open " + esc(c.name) + "'s page ↗</a>" : "") +
-        (c.tags && c.tags.length ? "<div>" + c.tags.map(function (x) { return "<span class='tag tag-type'>" + esc(x) + "</span>"; }).join("") + "</div>" : "") +
-        crewButtons(c) + adminButtons("crew", c) + reportLink("crew", c, "") + "</div></details>";
+        (MEMBERS_N[c.id] ? " <span class='muted small'>· " + turfKm(MEMBERS_N[c.id]) + " km turf</span>" : "") + "</div></div><span class='spot-chev'>›</span></button>";
     });
     ps.forEach(function (x) {
       var k = catOf(x.p), area = x.br ? x.br.area : x.p.area;
-      html += "<details class='crew-acc place-acc' data-crew-acc><summary><div class='crew-row'>" +
+      html += "<button type='button' class='spot-row' data-spot-place='" + esc(x.p.id) + "'" + (x.br ? " data-spot-br='" + esc(x.br.id) + "'" : "") + "><div class='crew-row'>" +
         "<span class='spot-ico' style='--c:" + k.color + "'>" + placeSvg(x.p, 18) + "</span><div><b>" + esc(x.p.name) + "</b><br>" +
-        "<span class='muted small'>" + esc(k.label) + (area ? " · " + esc(area) : "") + "</span></div></div></summary>" +
-        "<div class='crew-acc-body'>" + placePopup(x.p, x.br) + "</div></details>";
+        "<span class='muted small'>" + esc(k.label) + (area ? " · " + esc(area) : "") + "</span></div></div><span class='spot-chev'>›</span></button>";
     });
     var ids = crews.map(function (c) { return c.id; });
     var ups = EVENTS.filter(function (e) { return ids.indexOf(e.host) > -1; }).slice(0, 3);
@@ -551,6 +546,28 @@
       return "<div><a data-goto-meet='" + esc(e.id) + "'>" + esc(e.title) + "</a> <span class='muted'>· " + esc(countdown(e)) + "</span></div>"; }).join("") + "</div>";
     return html + "</div>";
   }
+
+  function spotRemeasure() { var pp = map._popup; if (pp && pp.isOpen() && pp._updateLayout) { pp._updateLayout(); pp._updatePosition(); pp._adjustPan(); } }
+  document.addEventListener("click", function (e) {   // combined crew + shop popup: open one, or go back to the list
+    var back = e.target.closest("[data-spot-back]"), row = !back && e.target.closest("[data-spot-crew], [data-spot-place]");
+    if (!back && !row) return;
+    var box = e.target.closest(".leaflet-popup-content"); if (!box) return;
+    e.preventDefault(); e.stopPropagation();
+    if (back) { if (box._spotList) box.innerHTML = box._spotList; box._spotList = null; spotRemeasure(); return; }
+    var html = "";
+    if (row.dataset.spotCrew) {
+      var c = crewById[row.dataset.spotCrew], ll = map._popup && map._popup.getLatLng();
+      var t = c && (turfs.filter(function (x) { return x.crews.indexOf(c) > -1 && x._marker && ll && map.distance(ll, x._marker.getLatLng()) < SPOT_M; })[0] || c._turf);
+      if (t) html = turfPopup(t);
+    } else {
+      var p = placeById[row.dataset.spotPlace], br = row.dataset.spotBr ? BRANCHES.filter(function (b) { return b.id === row.dataset.spotBr; })[0] : null;
+      if (p) html = placePopup(p, br);
+    }
+    if (!html) return;
+    box._spotList = box.innerHTML;
+    box.innerHTML = "<button type='button' class='spot-back' data-spot-back>‹ Back</button>" + html;
+    box.scrollTop = 0; spotRemeasure();
+  });
 
   // Car club / motor club filters (car & motor clubs show while either one is on)
   var showClub = { car: true, motor: true };

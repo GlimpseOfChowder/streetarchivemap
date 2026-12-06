@@ -1157,5 +1157,11 @@ a.mname { color: var(--text); text-decoration: none; }
 /* crew + shop on the same spot: one combined popup (Dec 6) */
 .pop .spot-ico { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--c); background: #0b0d12; }
 .pop .spot-ico svg { fill: var(--c); }
-.place-acc .crew-acc-body > .pop { padding: 0; }
-.place-acc .crew-acc-body > .pop > h3, .place-acc .crew-acc-body > .pop > span.tag { display: none; }
+.spot-row { display: flex; align-items: center; width: 100%; gap: 6px; margin: 6px 0; padding: 6px 10px 6px 8px; border: 1px solid var(--line); border-radius: 10px;
+  background: rgba(255,255,255,.02); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.spot-row:hover { background: rgba(255,255,255,.05); }
+.spot-row .crew-row { margin: 0; flex: 1; min-width: 0; }
+.spot-chev { color: var(--acc); font-size: 20px; font-weight: 700; line-height: 1; }
+.spot-back { display: inline-block; margin: 0 0 8px; padding: 4px 10px 4px 6px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.spot-back:hover { color: var(--text); }
+.spot-back + .pop .pop-photo { width: 100%; margin: 0 0 10px; border-radius: 10px; }   /* no edge-to-edge photo under the Back button */
