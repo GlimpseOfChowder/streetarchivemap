@@ -2747,7 +2747,7 @@
     if (!t) return;
     ev.preventDefault(); ev.stopPropagation();
     if (t.dataset.profile) {
-      var rb = t.closest(".leaflet-popup") && t.closest("[data-rsvp-box]"), ev0 = rb && eventById[rb.dataset.rsvpBox];
+      var pop0 = t.closest(".leaflet-popup"), rb = pop0 && pop0.querySelector("[data-rsvp-box]"), ev0 = rb && eventById[rb.dataset.rsvpBox];   // any profile link in a meet popup
       if (ev0) NAV_PENDING = { kind: "meet", id: ev0.id, label: ev0.title || "meet" };
       openProfile(t.dataset.profile); return;
     }
