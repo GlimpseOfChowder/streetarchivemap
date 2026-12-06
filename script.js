@@ -1147,8 +1147,9 @@
     });
   })();
 
-  var TAB_ORDER = MEDIA_ON ? ["meets", "crews", "places", "media"] : ["meets", "crews", "places"];
+  var TAB_ORDER = MEDIA_ON ? ["meets", "crews", "feed", "places", "media"] : ["meets", "crews", "feed", "places"];
   if (MEDIA_ON && $(".tab[data-tab='media']")) { $(".tab[data-tab='media']").hidden = false; $(".tabs").classList.add("four"); }
+  $(".tabs").classList.add(MEDIA_ON ? "five" : "fourf");   // Feed button sits in the middle (Dec 6)
   if (MEDIA_ON && $("#admin-tabs [data-t='media']")) $("#admin-tabs [data-t='media']").hidden = false;
   function tabIndex() { var a = $(".tab.active"); return Math.max(0, TAB_ORDER.indexOf(a ? a.dataset.tab : "meets")); }
   // from = "left" means the new tab slides in from the right (you swiped left)
@@ -1168,7 +1169,9 @@
       $("#tab-crews").hidden = b.dataset.tab !== "crews";
       $("#tab-places").hidden = b.dataset.tab !== "places";
       if ($("#tab-media")) $("#tab-media").hidden = b.dataset.tab !== "media";
+      if ($("#tab-feed")) $("#tab-feed").hidden = b.dataset.tab !== "feed";
       if (b.dataset.tab === "media") loadMedia();
+      if (b.dataset.tab === "feed") loadFeed();
       if (b.dataset.tab === "meets") markSeen();
       if (mq.matches && sheet === "peek") setSheet("full");
     };
@@ -2820,6 +2823,7 @@
     api({ action: "my_follows" }).then(function (r) {
       if (!r || !r.ok) return;
       r.ids.forEach(function (id) { MYFOLLOWS[id] = true; });
+      setTimeout(checkFeedDot, 3000);
       Object.keys(GOINGLIST).forEach(function (id) { document.querySelectorAll("[data-crews-for='" + id + "']").forEach(function (el) { el.innerHTML = crewsSummary(id); }); });
     }).catch(function () {});
   }
@@ -2956,6 +2960,82 @@
       return "<li><b>" + esc(EDIT_FIELD[k] || k) + "</b> <span class='ai-from'>" + editVal(k, ch[k].from) + "</span> → <span class='ai-to'>" + editVal(k, ch[k].to) + "</span></li>";
     }).join("") + "</ul>";
   }
+  /* ---------- Feed tab (update-49): what people you follow did + "People you may know" ---------- */
+  var FEED_NEWEST = null;
+  function checkFeedDot() {   // tiny check: is there anything newer than the last time I opened the Feed?
+    var dot = $("#feed-dot"); if (!dot || !authValid()) { if (dot) dot.hidden = true; return; }
+    api({ action: "feed_newest" }).then(function (r) {
+      if (!r || !r.ok || !r.at) return;
+      FEED_NEWEST = r.at;
+      var seenAt = store.get("feedSeen", "");
+      dot.hidden = !!seenAt && new Date(r.at) <= new Date(seenAt) || ($(".tab.active") || {}).dataset && $(".tab.active").dataset.tab === "feed";
+    }).catch(function () {});
+  }
+  function agoText(at) {
+    var s = (Date.now() - new Date(at).getTime()) / 1000;
+    if (s < 3600) return Math.max(1, Math.round(s / 60)) + "m";
+    if (s < 86400) return Math.round(s / 3600) + "h";
+    if (s < 172800) return "yesterday";
+    return Math.round(s / 86400) + "d";
+  }
+  function feedLine(it) {
+    if (it.kind === "newcrew") {   // a new crew on the map (everyone sees these)
+      var x0 = it.extra || {}, lg = goodLogo(x0.logo || "");
+      return "<li class='feed-item feed-new'><a href='#' data-goto-crew='" + esc(it.ref) + "' class='feed-crewlogo' style='--c:" + esc(x0.color || "#ffd60a") + "'>" +
+        (lg ? "<img src='" + esc(thumb(lg)) + "' alt='' loading='lazy'>" : "<b>" + esc(initials(it.title || "?")) + "</b>") + "</a>" +
+        "<div class='feed-txt'>🗺️ New crew on the map: <a href='#' data-goto-crew='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a>" +
+        "<small>" + esc([x0.club === "motor" ? "Motor club" : x0.club === "mixed" ? "Car & motor club" : "Car club", x0.area, agoText(it.at)].filter(Boolean).join(" · ")) + "</small></div></li>";
+    }
+    if (!it.user) return "";
+    var who = "<a href='#' data-profile='" + esc(it.user.id) + "'><b>" + pnameHtml(it.user.name, it.user.look) + "</b></a>", x = it.extra || {}, h = "", pic = "";
+    if (it.kind === "car") {
+      var car = (nickOf({ nickname: x.nickname }) || [x.year, x.make, x.model].filter(Boolean).join(" ")) || "a new ride";
+      h = (x.vehicle === "motorcycle" ? "🏍 " : "🚗 ") + who + " added a ride: <b>" + esc(car) + "</b>";
+      if (x.photo) pic = "<a href='#' data-profile='" + esc(it.user.id) + "' class='feed-pic'><img src='" + esc(thumb(x.photo)) + "' alt='' loading='lazy'></a>";
+    } else if (it.kind === "rsvp") h = "🏁 " + who + " is pulling up to <a href='#' data-goto-meet='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a>";
+    else if (it.kind === "meet") h = "📣 " + who + " posted a meet: <a href='#' data-goto-meet='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a>";
+    else if (it.kind === "crew") h = "👥 " + who + " joined <a href='#' data-goto-crew='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a>";
+    else return "";
+    return "<li class='feed-item'><a href='#' data-profile='" + esc(it.user.id) + "'>" + mavHtml("", it.user.avatar, it.user.name, it.user.look) + "</a>" +
+      "<div class='feed-txt'>" + h + "<small>" + esc(agoText(it.at)) + "</small></div>" + pic + "</li>";
+  }
+  function loadFeed() {
+    var box = $("#feed-body"); if (!box) return;
+    if (!BE || !authValid()) {
+      box.innerHTML = "<div class='feed-empty'><p><b>Follow your people.</b></p><p class='muted small'>Sign in to follow friends and see when they add a ride, post a meet or pull up to one.</p></div>";
+      return;
+    }
+    box.innerHTML = "<p class='muted small'>Loading…</p>";
+    Promise.all([api({ action: "feed" }), api({ action: "suggestions" }).catch(function () { return { ok: true, items: [] }; })]).then(function (res) {
+      var f = res[0], sg = res[1], h = "";
+      if (!f || !f.ok) throw new Error((f && f.error) || "Couldn't load");
+      var sug = (sg && sg.ok ? sg.items : []).filter(function (x) { return !MYFOLLOWS[x.user.id]; });
+      if (sug.length) h += "<div class='feed-h'>People you may know</div><div class='sug-row'>" + sug.map(function (x) {
+        return "<div class='sug-card'><a href='#' data-profile='" + esc(x.user.id) + "'>" + mavHtml("", x.user.avatar, x.user.name, x.user.look) +
+          "<b class='sug-name'>" + pnameHtml(x.user.name, x.user.look) + "</b></a><small>" + esc(x.reason) + "</small>" +
+          "<button type='button' class='btn sm btn-accent' data-sug-follow='" + esc(x.user.id) + "'>+ Follow</button></div>";
+      }).join("") + "</div>";
+      h += "<div class='feed-h'>What's new</div>";
+      var lines = f.items.map(feedLine).filter(Boolean);
+      h += lines.length ? "<ul class='feed-list'>" + lines.join("") + "</ul>"
+        : "<div class='feed-empty'><p class='muted small'>" + (Object.keys(MYFOLLOWS).length ? "Nothing new from people you follow in the last 30 days." :
+          "You're not following anyone yet. Follow people from their profile, or from the suggestions above.") + "</p></div>";
+      if (lines.length && !Object.keys(MYFOLLOWS).length) h += "<p class='muted small feed-tip'>Follow people to see their rides, meets and crews here too.</p>";
+      box.innerHTML = h;
+      var newest = f.items[0] ? f.items[0].at : FEED_NEWEST;
+      if (newest) store.set("feedSeen", newest);
+      var dot = $("#feed-dot"); if (dot) dot.hidden = true;
+    }).catch(function (e) { box.innerHTML = "<p class='muted small'>" + esc(e.message || "Couldn't load the feed") + "</p>"; });
+  }
+  document.addEventListener("click", function (e) {   // one-tap Follow on a suggestion
+    var b = e.target.closest("[data-sug-follow]"); if (!b) return;
+    e.preventDefault(); b.disabled = true;
+    var id = b.dataset.sugFollow;
+    api({ action: "follow", user_id: id }).then(function (r) {
+      if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't follow");
+      MYFOLLOWS[id] = true; b.textContent = "✓ Following"; b.classList.remove("btn-accent");
+    }).catch(function (er) { b.disabled = false; toast("Couldn't follow", er.message); });
+  });
   function closeProfile() { $("#profile-panel").hidden = true; profileId = null; }
   // jump to a meet / crew from a profile
   $("#profile-panel").addEventListener("click", function (e) {
