@@ -1893,7 +1893,7 @@
       if (i.edited && i.status === "live") btns.unshift(["admin_reviewed", "Looks OK", ""]);
       var when = i.kind === "meet" && i.start ? (function () { var d = parseDate(i.start); return d ? fmtFull.format(d) : i.start; })() : "";
       return "<li class='admin-item'>" +
-        "<div class='ai-main'><span class='tag tag-type'>" + esc(KIND_NAME[i.kind] || i.kind) + "</span>" +
+        "<div class='ai-main'><span class='tag tag-type'>" + esc(KIND_NAME[i.kind] || i.kind) + "</span>" + (i.crewOnly ? "<span class='tag tag-crewonly'>🔒 Crew only</span>" : "") +
         (i.edited ? "<span class='tag tag-edited' title='Changed by the poster'>Edited " + esc(i.edited) + "</span>" : "") + "<b>" + esc(i.label) + "</b>" +
         (i.reports && i.reports.length ? "<div class='ai-reports'>⚑ " + i.reports.length + " report" + (i.reports.length > 1 ? "s" : "") + ": " +
           esc(i.reports.join(" · ")) + "</div>" : "") +

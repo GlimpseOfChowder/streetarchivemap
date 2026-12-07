@@ -1191,3 +1191,6 @@ a.mname { color: var(--text); text-decoration: none; }
 /* "📷 Add a photo" on your own rides without one (Dec 7) */
 .car-ph:has(.car-ph-add) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
 .car-ph .car-ph-add { font-size: 13px; }
+
+/* admin list: members-only crew meets (Dec 7) */
+.tag-crewonly { background: rgba(168,85,247,.16); color: #c4a5ff; }
