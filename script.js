@@ -1920,6 +1920,37 @@
     if (adminDirty) { toast("Refreshing the map…"); setTimeout(function () { location.reload(); }, 600); }
   }
   // Admin "Goal" box: the month's total and the goal for the "Keep Street Archive alive" bar
+  // 📣 Post an update (update-52): shows in everyone's Feed from the Street Archive account
+  function loadUpdatesAdmin() {
+    var ul = $("#upd-list"); if (!ul) return;
+    api({ action: "updates_list" }).then(function (r) {
+      if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't load");
+      $("#upd-n").textContent = r.items.length ? r.items.length : "";
+      ul.innerHTML = r.items.length ? r.items.map(function (u) {
+        return "<li class='admin-item'><div class='ai-main'><b>" + esc(u.title) + "</b><div class='muted small'>" + esc(new Date(u.created_at).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })) +
+          (u.link ? " · " + esc(u.link) : "") + "</div></div><div class='ai-btns'><button type='button' class='btn sm btn-danger' data-upd-del='" + esc(u.id) + "'>Delete</button></div></li>";
+      }).join("") : "<li class='muted small'>No updates posted yet.</li>";
+    }).catch(function (e) { ul.innerHTML = "<li class='muted small'>" + esc(e.message || "Couldn't load") + "</li>"; });
+  }
+  if ($("#upd-post")) {
+    $("#upd-admin").addEventListener("toggle", function () { if (this.open) loadUpdatesAdmin(); });
+    $("#upd-post").onclick = function () {
+      var btn = this, t = $("#upd-title").value.trim(); if (!t) { toast("Add a title first"); return; }
+      btn.disabled = true;
+      api({ action: "update_post", title: t, body: $("#upd-body").value, link: $("#upd-link").value.trim() }).then(function (r) {
+        if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't post");
+        $("#upd-title").value = ""; $("#upd-body").value = ""; $("#upd-link").value = "";
+        toast("Update posted 📢", "It's in everyone's Feed now."); loadUpdatesAdmin(); checkFeedDot();
+      }).catch(function (e) { toast("Couldn't post", (e && e.message) || ""); }).then(function () { btn.disabled = false; });
+    };
+    $("#upd-list").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-upd-del]"); if (!b) return;
+      if (!b.classList.contains("confirm")) { b.classList.add("confirm"); b.textContent = "Tap again to delete"; return; }
+      b.disabled = true;
+      api({ action: "update_delete", id: b.dataset.updDel }).then(function (r) { if (!r || !r.ok) throw new Error((r && r.error) || ""); toast("Update deleted"); loadUpdatesAdmin(); })
+        .catch(function (err) { b.disabled = false; toast("Couldn't delete", (err && err.message) || ""); });
+    });
+  }
   function loadGoalAdmin() {
     if (!$("#goal-admin")) return;
     api({ action: "goal_get" }).then(function (r) {
@@ -3128,6 +3159,14 @@
         "<small>" + esc([x0.club === "motor" ? "Motor club" : x0.club === "mixed" ? "Car & motor club" : "Car club", x0.area, agoText(it.at)].filter(Boolean).join(" · ")) + "</small></div></li>";
     }
     if (!it.user) return "";
+    if (it.kind === "news") {   // official update from Street Archive (update-52): shown to everyone
+      var xn = it.extra || {}, ln = safeUrl(xn.link || ""), body = esc(xn.body || "").replace(/\n/g, "<br>");
+      return "<li class='feed-item feed-news'><a href='#' data-profile='" + esc(it.user.id) + "'>" + mavHtml("", it.user.avatar, it.user.name, it.user.look) + "</a>" +
+        "<div class='feed-txt'><span class='news-kicker'>📢 <a href='#' data-profile='" + esc(it.user.id) + "'><b>" + esc(it.user.name) + "</b></a> · Update</span>" +
+        "<b class='news-title'>" + esc(it.title) + "</b>" + (body ? "<p class='news-body'>" + body + "</p>" : "") +
+        (ln ? "<a class='btn sm news-link' href='" + esc(ln) + "' target='_blank' rel='noopener'>Open ↗</a>" : "") +
+        "<small>" + esc(agoText(it.at)) + "</small></div></li>";
+    }
     var who = "<a href='#' data-profile='" + esc(it.user.id) + "'><b>" + pnameHtml(it.user.name, it.user.look) + "</b></a>", x = it.extra || {}, h = "", pic = "";
     if (it.kind === "car") {
       var car = (nickOf({ nickname: x.nickname }) || [x.year, x.make, x.model].filter(Boolean).join(" ")) || "a new ride";

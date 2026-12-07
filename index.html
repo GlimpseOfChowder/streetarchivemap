@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&family=Audiowide&family=Orbitron:wght@700&family=Racing+Sans+One&family=Bungee&family=Rubik+Burned&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=20261208a">
+  <link rel="stylesheet" href="styles.css?v=20261208b">
 </head>
 <body>
 
@@ -496,6 +496,17 @@
     <div class="modal-card admin-card" role="dialog" aria-modal="true" aria-labelledby="admin-title">
       <button class="modal-x" data-admin-close aria-label="Close">×</button>
       <h2 id="admin-title">Admin</h2>
+      <details id="upd-admin" class="goal-admin">
+        <summary>📣 Post an update <b id="upd-n" class="muted"></b></summary>
+        <p class="muted small" style="margin:8px 0 0">Shows at the top of everyone's Feed for 45 days, posted as the Street Archive account. Use it for new features, fixes and big meets.</p>
+        <div class="upd-form">
+          <label>Title<input id="upd-title" maxlength="120" placeholder="New: follow people + the Feed tab"></label>
+          <label>Message <span class="muted">(optional)</span><textarea id="upd-body" rows="3" maxlength="1500" placeholder="What's new and how to use it"></textarea></label>
+          <label>Link <span class="muted">(optional)</span><input id="upd-link" type="url" maxlength="300" placeholder="https://…"></label>
+          <button id="upd-post" type="button" class="btn sm btn-accent">Post update</button>
+        </div>
+        <ul id="upd-list" class="admin-list upd-list"></ul>
+      </details>
       <details id="goal-admin" class="goal-admin">
         <summary>☕ Goal bar · <span id="goal-sum">loading…</span></summary>
         <div class="goal-admin-row">
@@ -546,10 +557,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261208a"></script>
-  <script src="js/backend.js?v=20261208a"></script>
-  <script src="data/crews.js?v=20261208a"></script>
-  <script src="data/events.js?v=20261208a"></script>
+  <script src="js/config.js?v=20261208b"></script>
+  <script src="js/backend.js?v=20261208b"></script>
+  <script src="data/crews.js?v=20261208b"></script>
+  <script src="data/events.js?v=20261208b"></script>
   <div id="tip-panel" class="modal" hidden>
     <div class="modal-card tip-card" role="dialog" aria-modal="true" aria-labelledby="tip-title">
       <button class="modal-x" data-tip-close aria-label="Close">×</button>
@@ -597,7 +608,7 @@
     </div>
   </div>
   <datalist id="ph-areas"></datalist>
-  <script src="data/ph-places.js?v=20261208a"></script>
-  <script src="script.js?v=20261208a"></script>
+  <script src="data/ph-places.js?v=20261208b"></script>
+  <script src="script.js?v=20261208b"></script>
 </body>
 </html>
