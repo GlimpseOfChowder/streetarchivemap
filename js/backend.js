@@ -543,6 +543,18 @@
   function adminStats(days) {
     return sb.rpc("admin_stats", { p_days: days || 14 }).then(function (r) { if (r.error) throw r.error; return { ok: true, data: r.data }; });
   }
+  // update-52: official updates in everyone's Feed (admins post them)
+  function updatesList() {
+    return sb.from("announcements").select("id,title,body,link,created_at").order("created_at", { ascending: false }).limit(20)
+      .then(function (r) { if (r.error) throw r.error; return { ok: true, items: r.data || [] }; });
+  }
+  function updatePost(d) {
+    return sb.rpc("post_announcement", { p_title: d.title || "", p_body: d.body || "", p_link: d.link || "" })
+      .then(function (r) { if (r.error) throw r.error; return { ok: true, id: r.data }; });
+  }
+  function updateDelete(id) {
+    return sb.rpc("delete_announcement", { p_id: Number(id) }).then(function (r) { if (r.error) throw r.error; return { ok: true }; });
+  }
   function suggestions() {
     return sb.rpc("follow_suggestions").then(function (r) {
       if (r.error) throw r.error;
@@ -980,6 +992,9 @@
       if (d.action === "feed") return feed();
       if (d.action === "feed_newest") return feedNewest();
       if (d.action === "suggestions") return suggestions();
+      if (d.action === "updates_list") return updatesList();
+      if (d.action === "update_post") return updatePost(d);
+      if (d.action === "update_delete") return updateDelete(d.id);
       if (d.action === "track_visit") return trackVisit(d.visit, d.phone);
       if (d.action === "admin_stats") return adminStats(d.days);
       if (d.action === "follow_list") return followList(d);
