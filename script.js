@@ -3151,7 +3151,9 @@
       var f = res[0], sg = res[1], h = "";
       if (!f || !f.ok) throw new Error((f && f.error) || "Couldn't load");
       var sug = (sg && sg.ok ? sg.items : []).filter(function (x) { return !MYFOLLOWS[x.user.id]; });
-      if (sug.length) h += "<div class='feed-h'>People you may know</div><div class='sug-row'>" + sug.map(function (x) {
+      if (sug.length) h += "<div class='feed-h'>People you may know</div>" +
+        (Object.keys(MYFOLLOWS).length ? "" : "<p class='sug-intro'>👥 <b>New:</b> follow people to see their rides, meets and crews right here in your Feed.</p>") +   // nobody followed yet (Dec 8)
+        "<div class='sug-row'>" + sug.map(function (x) {
         return "<div class='sug-card'><a href='#' data-profile='" + esc(x.user.id) + "'>" + mavHtml("", x.user.avatar, x.user.name, x.user.look) +
           "<b class='sug-name'>" + pnameHtml(x.user.name, x.user.look) + "</b></a><small>" + esc(x.reason) + "</small>" +
           "<button type='button' class='btn sm btn-accent' data-sug-follow='" + esc(x.user.id) + "'>+ Follow</button></div>";
