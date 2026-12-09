@@ -226,7 +226,7 @@
       row.club_type = ["car", "motor", "mixed"].indexOf(d.club) > -1 ? d.club : "car";
       base = slug(d.name);
     } else if (d.kind === "place") {
-      if (!clean(d.name)) return { error: "Shop name is required." };
+      if (!clean(d.name)) return { error: "Name is required." };
       row = { name: clean(d.name, 60), category: d.category || "mechanic", tags: tagList(d.tags), area: clean(d.area, 80),
               lat: lat, lng: lng, phone: clean(d.phone, 40).replace(/[^\d+\-() ]/g, ""), hours: clean(d.hours, 80),
               link: url(d.link), details: clean(d.details, 500), photo_url: ownPhoto(d.photo) };
@@ -936,7 +936,7 @@
             type: m.type, host: m.host_crew || "", details: m.details, link: m.link, links: m.link ? [m.link] : [], by_id: m.created_by || "", by: by(m), submitted_at: at(m), lat: m.lat, lng: m.lng, status: m.status, edited: ed(m), changes: m.edit_changes || null, crewOnly: m.visibility === "crew" }; }))
           .concat(res[1].data.map(function (c) { return { kind: "crew", id: c.id, label: c.name, where: c.area, start: "", tags: (c.tags || []).join(", "),
             links: (c.links && c.links.length ? c.links : (c.link ? [c.link] : [])), logo: c.logo_url || "", by_id: c.created_by || "", by: by(c), submitted_at: at(c), lat: c.lat, lng: c.lng, status: c.status, edited: ed(c), changes: c.edit_changes || null }; }))
-          .concat(res[2].data.map(function (p) { return { kind: "place", id: p.id, label: p.name, where: p.area, start: "", type: p.category, tags: (p.tags || []).join(", "),
+          .concat(res[2].data.map(function (p) { return { kind: "place", id: p.id, label: p.name, where: p.area, start: "", type: p.category, tags: (p.tags || []).map(function (t) { return t.replace(/^spot:/, "✓ "); }).join(", "),
             links: p.link ? [p.link] : [], by_id: p.created_by || "", by: by(p), submitted_at: at(p), lat: p.lat, lng: p.lng, status: p.status, edited: ed(p), changes: p.edit_changes || null }; }));
         items.forEach(function (i) { i.reports = reps[i.kind + ":" + i.id] || []; });
         items.sort(function (a, b) { return a.submitted_at < b.submitted_at ? 1 : -1; });
