@@ -102,11 +102,13 @@
       turf: { center: [lat, lng], radius: Math.round(Math.min(MAX_TURF_KM, num(r.radius_km) || 3) * 1000) }, verified: !!r.verified,
       club: ["car", "motor", "mixed"].indexOf(str(r.club)) > -1 ? str(r.club) : "car", _src: "sheet" };
   }
+  function splitTags(v) { return str(v) ? str(v).split(",").map(str).filter(Boolean) : []; }
   function remotePlace(r) {
     var lat = num(r.lat), lng = num(r.lng);
     if (!str(r.id) || !str(r.name) || lat === null || lng === null) return null;
     return { id: str(r.id), name: str(r.name), category: str(r.category) || "mechanic",
-      tags: str(r.tags) ? str(r.tags).split(",").map(str).filter(Boolean) : [],
+      tags: splitTags(r.tags).filter(function (t) { return t.indexOf("spot:") !== 0; }),
+      feats: splitTags(r.tags).filter(function (t) { return t.indexOf("spot:") === 0; }).map(function (t) { return t.slice(5); }),   // meet-spot features (Dec 9)
       area: str(r.area), phone: str(r.phone), hours: str(r.hours), link: str(r.link), details: str(r.details),
       photo: /^https:\/\//i.test(str(r.photo)) ? str(r.photo) : "", coords: [lat, lng], _src: "sheet" };
   }
@@ -612,6 +614,7 @@
     tint:      { label: "Tint & Wrap",  color: "#94a3b8", icon: "M3 5h18v4H3V5Zm0 6h18v8H3v-8Zm2 2v4h14v-4H5Z" },
     tires:     { label: "Tires & Mags", color: "#f97316", icon: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12Zm0 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z" },
     parts:     { label: "Parts",        color: "#facc15", icon: "M21 7.5 12 2 3 7.5v9L12 22l9-5.5v-9ZM12 4.3l6.4 3.9L12 12 5.6 8.2 12 4.3Z" },
+    meetspot:  { label: "Meet spot",    color: "#a3e635", icon: "M4 8h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Zm13 1.5h1.5a2.5 2.5 0 0 1 0 5H16.6c.2-.5.3-1 .4-1.6h1.5a.9.9 0 0 0 0-1.8H17V9.5ZM3 20h15v2H3v-2ZM7.5 2h2v4h-2V2Zm4 0h2v4h-2V2Z" },
     motoshop:  { label: "Motor shop",   color: "#f43f5e", icon: "M5 18a3 3 0 1 1 0-6 3 3 0 0 1 0 6Zm14 0a3 3 0 1 1 0-6 3 3 0 0 1 0 6ZM5 16a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm14 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2ZM14 5h3l2.5 6.2A4.5 4.5 0 0 0 15 14h-4l-2-4H5.5L7 8h4l1 2h2.2L13.4 7H14V5Z" }
   };
   var PLACE_TAGS = ["JDM", "Euro", "American", "Korean", "Diesel", "Tuning / ECU", "Engine", "Transmission", "Suspension",
@@ -626,8 +629,14 @@
     tint:      ["PPF", "Ceramic coating", "Motorcycle"],
     tires:     ["Wheels / Alignment", "Brakes", "Suspension", "Motorcycle", "24/7"],
     parts:     ["JDM", "Euro", "American", "Korean", "Diesel", "Engine", "Suspension", "Exhaust", "Brakes", "Electrical", "Motorcycle"],
-    motoshop:  ["Tuning / ECU", "Engine", "Suspension", "Brakes", "Electrical", "Exhaust", "Wheels / Alignment", "Bodywork / Paint", "24/7"]
+    motoshop:  ["Tuning / ECU", "Engine", "Suspension", "Brakes", "Electrical", "Exhaust", "Wheels / Alignment", "Bodywork / Paint", "24/7"],
+    meetspot:  []
   };
+  // Spot features (Dec 9): a separate group from specialties — is this a good place for a meet? Stored in tags as "spot:<key>".
+  var SPOT_FEATS = [["welcome", "✅", "Meets welcome"], ["lowered", "🛞", "Lowered-friendly"], ["bigpark", "🅿️", "Big parking"], ["motor", "🏍", "Motor parking"],
+    ["late", "🌙", "Open late"], ["guarded", "🛡️", "Guarded"], ["cr", "🚻", "Restrooms"], ["photo", "📸", "Photo spot"]];
+  var FEAT = {}; SPOT_FEATS.forEach(function (f) { FEAT[f[0]] = { icon: f[1], label: f[2] }; });
+  function featsOf(p) { return (p.feats || []).filter(function (k) { return FEAT[k]; }); }
   function catOf(p) { return PLACE_CATS[p.category] || PLACE_CATS.mechanic; }
   function placeSvg(p, size) { return "<svg viewBox='0 0 24 24' width='" + size + "' height='" + size + "'><path d='" + catOf(p).icon + "'/></svg>"; }
   var placeById = {};
@@ -670,6 +679,8 @@
         (extra > 1 ? "<button type='button' class='tag ptags-toggle' data-ptags-more>+" + extra + " more</button>" : "") + "</div>";
       if (extra === 1) html = html.replace(" ptag-more'", "'");   // just one more: show it instead of a button
     }
+    var fs = featsOf(p);
+    if (fs.length) html += "<div class='pfeats'><span class='pfeats-h'>Good for meets</span>" + fs.map(function (k) { return "<span class='tag tag-feat'>" + FEAT[k].icon + " " + esc(FEAT[k].label) + "</span>"; }).join("") + "</div>";
     if (hours) html += "<p>🕒 " + esc(hours) + "</p>";
     if (p.details) html += "<p>" + esc(p.details) + "</p>";
     html += "<div class='actions'>";
@@ -712,7 +723,7 @@
     if (on) map.removeLayer(placeLayer); else map.addLayer(placeLayer);
     this.classList.toggle("active", !on);
   };
-  var placeCat = "all", placeTag = "";
+  var placeCat = "all", placeTag = "", placeFeat = "";
   function renderPlaceFilters() {
     var cats = Object.keys(PLACE_CATS).filter(function (k) { return PLACES.some(function (p) { return p.category === k; }); });
     $("#place-filters").innerHTML = "<button class='chip" + (placeCat === "all" ? " active" : "") + "' data-pc='all'>All</button>" +
@@ -722,8 +733,13 @@
     $("#place-tag").innerHTML = "<option value=''>All specialties</option>" + Object.keys(used).sort().map(function (t) {
       return "<option" + (t === placeTag ? " selected" : "") + ">" + esc(t) + "</option>"; }).join("");
     $("#place-tag").hidden = !Object.keys(used).length;
+    var fu = {}; PLACES.forEach(function (p) { featsOf(p).forEach(function (k) { fu[k] = 1; }); });
+    $("#place-feat").innerHTML = "<option value=''>Any spot feature</option>" + SPOT_FEATS.filter(function (f) { return fu[f[0]]; }).map(function (f) {
+      return "<option value='" + f[0] + "'" + (f[0] === placeFeat ? " selected" : "") + ">" + f[1] + " " + esc(f[2]) + "</option>"; }).join("");
+    $("#place-feat").hidden = !Object.keys(fu).length;
   }
   $("#place-tag").onchange = function () { placeTag = this.value; renderPlaces(); };
+  $("#place-feat").onchange = function () { placeFeat = this.value; renderPlaces(); };
   /* grouped lists: open / closed state of each group (kept while the page is open) */
   var OPEN_GRP = { crews: {}, places: {} };
   function grpHtml(kind, key, head, items, open) {
@@ -742,14 +758,14 @@
     });
   }
   function renderPlaces() {
-    var list = PLACES.filter(function (p) { return !placeTag || p.tags.indexOf(placeTag) > -1; });
+    var list = PLACES.filter(function (p) { return (!placeTag || p.tags.indexOf(placeTag) > -1) && (!placeFeat || featsOf(p).indexOf(placeFeat) > -1); });
     var dist = function (p) { return myPos ? nearestKm(placeSpots(p)) : 0; };
     list.sort(function (a, b) { return myPos ? dist(a) - dist(b) : a.name.localeCompare(b.name); });
     var cats = Object.keys(PLACE_CATS).filter(function (k) { return list.some(function (p) { return p.category === k; }); });
     $("#place-hint").hidden = !list.length || cats.length < 2;
     $("#place-list").innerHTML = list.length ? cats.map(function (k) {
       var c = PLACE_CATS[k], inCat = list.filter(function (p) { return p.category === k; });
-      var open = OPEN_GRP.places[k] !== undefined ? OPEN_GRP.places[k] : (cats.length === 1 || !!placeTag);
+      var open = OPEN_GRP.places[k] !== undefined ? OPEN_GRP.places[k] : (cats.length === 1 || !!placeTag || !!placeFeat);
       var head = "<span class='grp-ico' style='--c:" + c.color + "'><svg viewBox='0 0 24 24' width='15' height='15'><path d='" + c.icon + "'/></svg></span>" +
         "<span>" + esc(c.label) + (myPos ? " <span class='grp-sub'>· nearest " + dist(inCat[0]).toFixed(0) + " km</span>" : "") + "</span>";
       return grpHtml("places", k, head, inCat.map(function (p) {
@@ -759,9 +775,10 @@
                    : "<div class='place-ico' style='--c:" + c.color + "'>" + placeSvg(p, 20) + "</div>") +
           "<div class='meta'><h4>" + esc(p.name) + "</h4><p>" + esc(p.area || c.label) + (nb ? " · +" + nb + " branch" + (nb > 1 ? "es" : "") : "") +
           (myPos ? " · " + dist(p).toFixed(0) + " km" : "") + "</p>" +
-          (p.tags.length ? "<p>" + esc(p.tags.slice(0, 3).join(" · ")) + (p.tags.length > 3 ? " · +" + (p.tags.length - 3) + " more" : "") + "</p>" : "") + "</div></li>";
+          (p.tags.length ? "<p>" + esc(p.tags.slice(0, 3).join(" · ")) + (p.tags.length > 3 ? " · +" + (p.tags.length - 3) + " more" : "") + "</p>" : "") +
+          (featsOf(p).length ? "<p class='card-feats' title='" + esc(featsOf(p).map(function (k) { return FEAT[k].label; }).join(", ")) + "'>" + featsOf(p).map(function (k) { return FEAT[k].icon; }).join(" ") + "</p>" : "") + "</div></li>";
       }), open);
-    }).join("") : "<li class='empty'>" + (PLACES.length ? "Nothing matches that filter." : "No shops yet.<br>Know a good mechanic or car wash? Tap <b>+</b> → <b>Add a shop</b>.") + "</li>";
+    }).join("") : "<li class='empty'>" + (PLACES.length ? "Nothing matches that filter." : "No places yet.<br>Know a good mechanic, car wash or meet spot? Tap <b>+</b> → <b>Add a place</b>.") + "</li>";
     bindGroups($("#place-list"));
   }
 
@@ -1380,7 +1397,7 @@
       if (x.area && (c.name + " " + x.area).toLowerCase().indexOf(q) > -1 && (c.area || "").toLowerCase().indexOf(q) < 0)
         out.push({ kind: "Crew", label: c.name, sub: x.area, go: function () { map.flyTo([num(x.lat), num(x.lng)], 13); } });
     });
-    PLACES.forEach(function (p) { if ((p.name + " " + (p.area || "") + " " + p.tags.join(" ") + " " + catOf(p).label).toLowerCase().indexOf(q) > -1) out.push({ kind: catOf(p).label, label: p.name, sub: p.area, go: function () { focusPlace(p.id); } }); });
+    PLACES.forEach(function (p) { if ((p.name + " " + (p.area || "") + " " + p.tags.join(" ") + " " + featsOf(p).map(function (k) { return FEAT[k].label; }).join(" ") + " " + catOf(p).label).toLowerCase().indexOf(q) > -1) out.push({ kind: catOf(p).label, label: p.name, sub: p.area, go: function () { focusPlace(p.id); } }); });
     BRANCHES.forEach(function (b) {
       var p = placeById[b.place_id];
       if ((p.name + " " + b.area).toLowerCase().indexOf(q) > -1 && (p.area || "").toLowerCase().indexOf(q) < 0)
@@ -4354,7 +4371,9 @@
       logoChoice = null; renderLogoPreview(); $("#logo-note").textContent = "Crew logo — square images look best, we'll crop it for you.";
     } else {
       set("pname", m.name); set("pcategory", m.category || "mechanic"); renderTagChips();
-      $$("#ptag-chips input").forEach(function (i) { i.checked = (m.tags || []).indexOf(i.value) > -1; });
+      var mt = Array.isArray(m.tags) ? m.tags : String(m.tags || "").split(",").map(function (t) { return t.trim(); });
+      $$("#ptag-chips input").forEach(function (i) { i.checked = mt.indexOf(i.value) > -1; });
+      $$("#pfeat-chips input").forEach(function (i) { i.checked = mt.indexOf("spot:" + i.value) > -1 || (m.feats || []).indexOf(i.value) > -1; });
       set("parea", m.area); set("hours", m.hours); set("phone", m.phone); set("plink", m.link); set("pdetails", m.details);
       set("pphoto", m.photo || ""); shopChoice = null; renderShopPhoto(); $("#pphoto-note").textContent = SHOP_NOTE;
     }
@@ -4582,7 +4601,11 @@
     var tags = TAGS_BY_CAT[cat] || PLACE_TAGS;
     $("#ptag-chips").innerHTML = tags.map(function (t) {
       return "<label class='chip chip-check'><input type='checkbox' name='ptag' value='" + esc(t) + "'" + (keep[t] ? " checked" : "") + "><span>" + esc(t) + "</span></label>"; }).join("");
+    $("#ptag-box").hidden = !tags.length;   // meet spots have no specialties
+    $("#pfeat-hint").textContent = cat === "meetspot" ? "Tap what applies — this is what hosts look for." : "Optional — only if it's a good place for a meet.";
   }
+  $("#pfeat-chips").innerHTML = SPOT_FEATS.map(function (f) {
+    return "<label class='chip chip-check'><input type='checkbox' name='pfeat' value='" + f[0] + "'><span>" + f[1] + " " + esc(f[2]) + "</span></label>"; }).join("");
   $("#pcategory").addEventListener("change", renderTagChips);
   renderTagChips();
 
@@ -4700,7 +4723,7 @@
       var pl = k === "meet"
         ? { kind: "meet", title: f.title, type: f.type, audience: f.audience || "all", host: f.host, visibility: f.visibility || "public", start: f.start, end: f.end, place: f.place, details: f.details, link: f.link, route: route.length ? route.slice() : null }
         : k === "place"
-        ? { kind: "place", name: f.pname, category: f.pcategory, area: f.parea, tags: new FormData(form).getAll("ptag").join(", "),
+        ? { kind: "place", name: f.pname, category: f.pcategory, area: f.parea, tags: new FormData(form).getAll("ptag").concat(new FormData(form).getAll("pfeat").map(function (k) { return "spot:" + k; })).join(", "),
             hours: f.hours, phone: f.phone, link: f.plink, details: f.pdetails, photo: f.pphoto || "" }
         : { kind: "crew", name: f.name, club: f.club || "car", area: f.area, color: f.color, radius: f.radius, logo: logoPath, link: f.pagelink,
             links: [f.pagelink, f.pagelink2, f.pagelink3].filter(function (x) { return x && x.trim(); }), tags: f.tags };

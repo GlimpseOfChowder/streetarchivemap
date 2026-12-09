@@ -1210,3 +1210,12 @@ a.mname { color: var(--text); text-decoration: none; }
 .upd-form input, .upd-form textarea { font: inherit; font-size: 14px; color: var(--text); background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
 .upd-form .btn { justify-self: start; }
 .upd-list { margin-top: 10px; display: grid; gap: 6px; padding: 0; list-style: none; }
+
+/* Meet spots + "Good for meets" features (Dec 9) — kept apart from specialties */
+.pfeats { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; align-items: center; }
+.pfeats-h { width: 100%; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #a3e635; }
+.tag.tag-feat { background: rgba(163,230,53,.12); color: #d9f99d; border: 1px solid rgba(163,230,53,.3); }
+.card-feats { letter-spacing: 2px; }
+.feat-pick { border-top: 1px dashed var(--line); padding-top: 8px; }
+.feat-pick b { color: #a3e635; }
+#place-feat { margin-top: 6px; }
