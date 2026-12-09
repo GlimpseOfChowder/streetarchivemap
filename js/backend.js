@@ -526,7 +526,7 @@
       if (r.error) throw r.error;
       var rows = r.data || [];
       return peopleById(rows.map(function (x) { return x.user_id; })).then(function (pp) {
-        return { ok: true, items: rows.filter(function (x) { return x.kind === "newcrew" || pp[x.user_id]; }).map(function (x) {
+        return { ok: true, items: rows.filter(function (x) { return x.kind === "newcrew" || x.kind === "newplace" || pp[x.user_id]; }).map(function (x) {
           return { kind: x.kind, user: pp[x.user_id] || null, at: x.at, ref: x.ref, title: x.title || "", extra: x.extra || {} }; }) };
       });
     });
