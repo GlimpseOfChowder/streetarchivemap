@@ -3175,6 +3175,15 @@
         "<div class='feed-txt'>🗺️ New crew on the map: <a href='#' data-goto-crew='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a>" +
         "<small>" + esc([x0.club === "motor" ? "Motor club" : x0.club === "mixed" ? "Car & motor club" : "Car club", x0.area, agoText(it.at)].filter(Boolean).join(" · ")) + "</small></div></li>";
     }
+    if (it.kind === "newplace") {   // a new place on the map, e.g. a meet spot (Dec 9, update-54)
+      var xp = it.extra || {}, pc = PLACE_CATS[xp.category] || PLACE_CATS.mechanic, ph = xp.photo && /^https:\/\//i.test(xp.photo) ? xp.photo : "";
+      var ft = (xp.tags || []).filter(function (t) { return String(t).indexOf("spot:") === 0 && FEAT[String(t).slice(5)]; }).map(function (t) { return FEAT[String(t).slice(5)]; });
+      return "<li class='feed-item feed-new'><a href='#' data-goto-place='" + esc(it.ref) + "' class='feed-placeico' style='--c:" + pc.color + "'>" +
+        (ph ? "<img src='" + esc(thumb(ph)) + "' alt='' loading='lazy'>" : "<svg viewBox='0 0 24 24' width='20' height='20'><path d='" + pc.icon + "'/></svg>") + "</a>" +
+        "<div class='feed-txt'>" + (xp.category === "meetspot" ? "☕ New meet spot" : "📍 New " + esc(pc.label.toLowerCase())) + " on the map: <a href='#' data-goto-place='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a>" +
+        (ft.length ? "<span class='feed-feats'>" + ft.map(function (f) { return f.icon + " " + esc(f.label); }).join(" · ") + "</span>" : "") +
+        "<small>" + esc([xp.area, agoText(it.at)].filter(Boolean).join(" · ")) + "</small></div></li>";
+    }
     if (!it.user) return "";
     if (it.kind === "news") {   // official update from Street Archive (update-52): shown to everyone
       var xn = it.extra || {}, ln = safeUrl(xn.link || ""), body = esc(xn.body || "").replace(/\n/g, "<br>");
