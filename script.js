@@ -3046,7 +3046,7 @@
       return "<div class='car-card'>" + (c.photo_url ? "<img src='" + esc(thumb(c.photo_url)) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (c.vehicle === "motorcycle" ? "🏍" : "🚗") +
           (r.me ? "<button type='button' class='btn sm car-ph-add' data-car-edit='" + esc(c.id) + "' data-car-photo='1'>📷 Add a photo</button>" : "") + "</div>") +   // owner only (Dec 7)
         "<div class='car-meta'><b>" + esc(nickOf(c) || carName(c)) + "</b>" + (nickOf(c) ? "<small>" + esc(carName(c)) + "</small>" : "") +
-        "<span class='tag tag-type'>" + esc(KIND_LABEL[c.kind] || c.kind) + "</span>" + respectBtn(c.id, r.me) +
+        "<div class='car-tags'><span class='tag tag-type'>" + esc(KIND_LABEL[c.kind] || c.kind) + "</span>" + respectBtn(c.id, r.me) + "</div>" +
         (c.mods ? "<p>" + esc(c.mods).replace(/\n/g, "<br>") + "</p>" : "") +
         (r.me ? "<div class='mbtns'><button class='btn sm' data-car-edit='" + esc(c.id) + "'>Edit</button><button class='btn sm btn-danger' data-car-del='" + esc(c.id) + "'>Remove</button></div>" : "") +
         "</div></div>";

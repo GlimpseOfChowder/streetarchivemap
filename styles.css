@@ -1261,3 +1261,8 @@ body.lb-open { overflow: hidden; }
 .rotw-txt b { font-size: 16px; }
 .rotw-txt a { color: var(--text); text-decoration: none; font-size: 13px; }
 .rotw-txt small { color: var(--muted); font-size: 12px; }
+
+/* profile garage: type tag + 🔥 on one row, button only as wide as it needs (Dec 14) */
+.car-meta .car-tags { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.car-meta .car-tags .tag { margin: 0; }
+.car-meta .car-tags .respect { margin: 0; width: auto; flex: none; }
