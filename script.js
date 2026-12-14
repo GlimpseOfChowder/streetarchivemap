@@ -1437,14 +1437,21 @@
   /* ---------------- 🏆 crew rankings (update-56, Dec 15) ---------------- */
   var RANKS = null, rankBoard = "active";
   var RANK_INFO = {
-    active: { label: "Most active", unit: "pts", note: "10 pts per public meet hosted this month, 2 pts for every person who pulls up to it, and 1 pt for each member who pulls up to another crew's meet." },
-    growing: { label: "Fastest growing", unit: "new", note: "Members who joined this month and are still in the crew." },
-    respected: { label: "Most respected", unit: "🔥", note: "🔥 given this month to rides of the crew's members." }
+    active: { label: "Active", unit: "pts", note: "10 pts per public meet hosted this month, 2 pts for every person who pulls up to it, and 1 pt for each member who pulls up to another crew's meet." },
+    growing: { label: "Growing", unit: "new", note: "Members who joined this month and are still in the crew." },
+    respected: { label: "Respected 🔥", unit: "🔥", note: "🔥 given this month to rides of the crew's members." }
   };
   function monthName(iso) { var d = new Date(String(iso).slice(0, 10) + "T00:00:00Z"); return isNaN(d) ? "" : d.toLocaleString("en-US", { month: "long", timeZone: "UTC" }); }
   function loadRanks(cb) {
     if (!BE) return;
     api({ action: "crew_rankings" }).then(function (r) { if (r && r.ok) { RANKS = r.data; if (cb) cb(); } }).catch(function () {});
+  }
+  function rankSub(e) {   // short line under a crew: only the parts that aren't zero
+    var p = [];
+    if (e.meets) p.push(e.meets + (e.meets === 1 ? " meet hosted" : " meets hosted"));
+    if (e.came != null) { if (e.came) p.push(e.came + " came"); if (e.out) p.push(e.out + " at other meets"); }
+    else if (e.pullups) p.push(e.pullups + " pull-ups");
+    return p.join(" · ");
   }
   function renderRanks() {
     var box = $("#crew-rank"); if (!box) return;
@@ -1460,7 +1467,7 @@
         var lg = goodLogo(x.logo || "");
         return "<li class='rank-row" + (mine[x.crew_id] ? " mine" : "") + "' data-goto-crew='" + esc(x.crew_id) + "' style='--c:" + esc(x.color || "#ffd60a") + "'>" +
           "<span class='rank-n'>" + x.rank + "</span>" + (lg ? "<img src='" + esc(thumb(lg)) + "' alt=''>" : "<b class='rank-ini'>" + esc(initials(x.name)) + "</b>") +
-          "<span class='rank-name'>" + esc(x.name) + (rankBoard === "active" && x.extra ? "<small>" + x.extra.meets + " meet" + (x.extra.meets === 1 ? "" : "s") + " hosted · " + (x.extra.came != null ? x.extra.came + " came · " + x.extra.out + " pulled up elsewhere" : x.extra.pullups + " pull-ups") + "</small>" : "") + "</span>" +
+          "<span class='rank-name'>" + esc(x.name) + (rankBoard === "active" && x.extra ? "<small>" + rankSub(x.extra) + "</small>" : "") + "</span>" +
           "<span class='rank-v'>" + x.value + " <small>" + esc(info.unit) + "</small></span></li>";
       }).join("") + "</ol>" : "<p class='muted small'>No crew has points here yet this month. Host a meet, pull up, or 🔥 some rides to get on the board.</p>") +
       "<p class='rank-note muted small'>" + esc(info.note) + " Resets on the 1st. The #1 most active crew becomes Crew of the Month." +

@@ -1305,3 +1305,13 @@ body.lb-open { overflow: hidden; }
 .cm-fold[open] > summary .chev { transform: rotate(90deg); }
 .cm-fold .member-list { margin: 0 8px 8px; }
 .cm-fold .cm-all { margin: 0 8px 8px; }
+
+/* crew rankings: keep rows inside the box (points were pushed off the right edge), chips wrap instead of scrolling (Dec 15) */
+.rank-box { min-width: 0; overflow: hidden; }
+.rank-chips { flex-wrap: wrap; overflow: visible; gap: 6px; }
+.rank-chips .chip { padding: 5px 11px; font-size: 12px; }
+.rank-list { grid-template-columns: minmax(0, 1fr); }
+.rank-row { min-width: 0; }
+.rank-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-v { flex: none; text-align: right; min-width: 46px; }
+@media (max-width: 380px) { .rank-row img, .rank-ini { width: 28px; height: 28px; } .rank-row { gap: 8px; } }
