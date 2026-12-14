@@ -352,6 +352,10 @@
         going: me ? res[5].data.filter(function (x) { return x.meet && x.meet.status === "live" && new Date(x.meet.start_at) > Date.now() - 12 * 36e5; })
           .map(function (x) { return { id: x.meet_id, title: x.meet.title, start: toLocal(x.meet.start_at) }; })
           .sort(function (a, b) { return a.start < b.start ? -1 : 1; }) : [] };
+    }).then(function (out) {   // update-55: Ride of the Week wins (badge)
+      if (!out || !out.ok) return out;
+      return sb.from("ride_of_week").select("week_start", { count: "exact", head: true }).eq("owner", id)
+        .then(function (r) { out.stats.rotw = r.count || 0; return out; }, function () { return out; });
     });
   }
   function multiline(s, max) { return String(s == null ? "" : s).replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, max); }
@@ -555,6 +559,27 @@
   function updateDelete(id) {
     return sb.rpc("delete_announcement", { p_id: Number(id) }).then(function (r) { if (r.error) throw r.error; return { ok: true }; });
   }
+  // update-55: 🔥 Respect on rides, 🏆 Ride of the Week, weekend digest switch
+  function respectCounts(ids) {
+    return sb.rpc("respect_counts", { p_cars: ids.slice(0, 200) }).then(function (r) {
+      if (r.error) throw r.error; var m = {}; (r.data || []).forEach(function (x) { m[x.car_id] = { n: x.n, mine: !!x.mine }; }); return { ok: true, counts: m };
+    });
+  }
+  function respectGive(id) { return sb.from("car_respects").insert({ car_id: id, user_id: uid() }).then(function (r) { return r.error && r.error.code === "23505" ? { ok: true } : done(r); }); }
+  function respectTake(id) { return sb.from("car_respects").delete().eq("car_id", id).eq("user_id", uid()).then(done); }
+  function rotwLatest() {
+    return sb.from("ride_of_week").select("week_start,car_id,owner,respects,car").order("week_start", { ascending: false }).limit(1).then(function (r) {
+      if (r.error) throw r.error; var w = r.data && r.data[0];
+      if (!w || Date.now() - new Date(w.week_start + "T00:00:00+08:00").getTime() > 15 * 864e5) return { ok: true, item: null };   // only the latest week
+      return peopleById([w.owner]).then(function (pp) { return { ok: true, item: pp[w.owner] ? Object.assign({}, w, { user: pp[w.owner] }) : null }; });
+    });
+  }
+  function digestPingsGet() {
+    return sb.from("profiles").select("digest_pings").eq("id", uid()).maybeSingle().then(function (r) {
+      if (r.error) throw r.error; return { ok: true, on: !(r.data && r.data.digest_pings === false) };
+    });
+  }
+  function digestPingsSet(d) { return sb.from("profiles").update({ digest_pings: !!d.on }).eq("id", uid()).select("id").then(expectOne); }
   function suggestions() {
     return sb.rpc("follow_suggestions").then(function (r) {
       if (r.error) throw r.error;
@@ -992,6 +1017,12 @@
       if (d.action === "feed") return feed();
       if (d.action === "feed_newest") return feedNewest();
       if (d.action === "suggestions") return suggestions();
+      if (d.action === "respect_counts") return respectCounts(d.ids || []);
+      if (d.action === "respect_give") return respectGive(d.id);
+      if (d.action === "respect_take") return respectTake(d.id);
+      if (d.action === "rotw") return rotwLatest();
+      if (d.action === "digest_pings_get") return digestPingsGet();
+      if (d.action === "digest_pings_set") return digestPingsSet(d);
       if (d.action === "updates_list") return updatesList();
       if (d.action === "update_post") return updatePost(d);
       if (d.action === "update_delete") return updateDelete(d.id);
