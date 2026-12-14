@@ -1466,6 +1466,10 @@
       "<p class='rank-note muted small'>" + esc(info.note) + " Resets on the 1st. The #1 most active crew becomes Crew of the Month." +
       (RANKS.last && RANKS.last.name ? " Last winner: <b>" + esc(RANKS.last.name) + "</b> (" + esc(monthName(RANKS.last.month)) + ")." : "") + "</p></details>";
   }
+  document.addEventListener("click", function (e) {   // crew meets: "Show all" past meets
+    var b = e.target.closest("[data-cm-all]"); if (!b) return;
+    e.preventDefault(); $$(".cm-more", b.parentNode).forEach(function (li) { li.hidden = false; }); b.remove();
+  });
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-rank-board]"); if (!b) return;
     e.preventDefault(); rankBoard = b.dataset.rankBoard; renderRanks();
@@ -2727,9 +2731,9 @@
     }
     if (canMembers) {
       h += "<h5>Crew meets</h5>";
-      h += r.meets.length ? "<ul class='member-list'>" + r.meets.map(function (m) {
+      // Dec 15: grouped so the list doesn't pile up — upcoming/pending on top, past + archived folded away (nothing gets archived)
+      var cmRow = function (m) {
         var d = parseDate(m.start), st = { pending: "Pending", live: "Live", archived: "Archived", flagged: "Reported" }[m.status] || m.status;
-        // Dec 15: "Live" only meant "published" — show where the meet is in time instead
         var de = parseDate(m.end) || (d && new Date(d.getTime() + 4 * 36e5)), now = Date.now(), cls = "tag-sample";
         var ended = m.status === "live" && de && de.getTime() < now;
         if (m.status === "live") { if (ended) st = "Ended"; else if (d && d.getTime() <= now) { st = "Live now"; cls = "tag-live"; } else { st = "Upcoming"; cls = "tag-up"; } }
@@ -2738,10 +2742,22 @@
         if (m.status !== "flagged") b += "<button class='btn sm' data-edit='" + esc(m.id) + "' data-kind='meet'>Edit</button>";
         if ((m.status === "live" && !ended) || m.status === "pending") b += "<button class='btn sm' data-cmeet='admin_archive' data-id='" + esc(m.id) + "'>Archive</button>";   // ended meets stay: they count for attendance + rankings
         b += "<button class='btn sm btn-danger' data-cmeet='admin_delete' data-id='" + esc(m.id) + "'>Delete</button>";
-        return "<li><span class='mname'>" + esc(m.title) + "<small>" + esc(d ? fmtFull.format(d) : "") + (m.by ? " · by " + esc(m.by) : "") + "</small></span>" +
+        return { ended: ended, html: "<li><span class='mname'>" + esc(m.title) + "<small>" + esc(d ? fmtFull.format(d) : "") + (m.by ? " · by " + esc(m.by) : "") + "</small></span>" +
           "<span class='tag " + cls + "'>" + st + "</span>" +
-          (m.visibility === "crew" ? "<span class='tag tag-type'>Crew only</span>" : "") + "<span class='mbtns'>" + b + "</span></li>";
-      }).join("") + "</ul>" : "<p class='muted small'>No meets yet.</p>";
+          (m.visibility === "crew" ? "<span class='tag tag-type'>Crew only</span>" : "") + "<span class='mbtns'>" + b + "</span></li>" };
+      };
+      var cmNow = [], cmPast = [], cmOff = [];
+      r.meets.forEach(function (m) {
+        var x = cmRow(m);
+        if (m.status === "archived" || m.status === "flagged") cmOff.push(x.html);
+        else if (x.ended) cmPast.push(x.html); else cmNow.unshift(x.html);   // upcoming: soonest first
+      });
+      var PAST_SHOW = 5;
+      h += (cmNow.length ? "<ul class='member-list'>" + cmNow.join("") + "</ul>" : (r.meets.length ? "<p class='muted small'>No upcoming meets. Tap <b>+ Crew meet</b> to post one.</p>" : "<p class='muted small'>No meets yet.</p>")) +
+        (cmPast.length ? "<details class='cm-fold'><summary>Past meets <b>" + cmPast.length + "</b><span class='chev'>›</span></summary><ul class='member-list'>" +
+          cmPast.map(function (x, k) { return k >= PAST_SHOW ? x.replace("<li>", "<li class='cm-more' hidden>") : x; }).join("") + "</ul>" +
+          (cmPast.length > PAST_SHOW ? "<button type='button' class='btn sm cm-all' data-cm-all>Show all " + cmPast.length + "</button>" : "") + "</details>" : "") +
+        (cmOff.length ? "<details class='cm-fold'><summary>Archived <b>" + cmOff.length + "</b><span class='chev'>›</span></summary><ul class='member-list'>" + cmOff.join("") + "</ul></details>" : "");
     }
 
     $("#crew-panel-body").innerHTML = h;

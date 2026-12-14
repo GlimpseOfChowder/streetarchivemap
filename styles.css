@@ -1296,3 +1296,12 @@ body.lb-open { overflow: hidden; }
 
 /* crew meets list: upcoming (Dec 15) */
 .tag.tag-up { background: rgba(255,214,10,.14); color: #ffd60a; }
+
+/* crew meets list: past + archived folds (Dec 15) */
+.cm-fold { margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; }
+.cm-fold > summary { list-style: none; display: flex; align-items: center; gap: 6px; padding: 8px 10px; cursor: pointer; font-size: 13px; font-weight: 700; color: var(--muted); }
+.cm-fold > summary::-webkit-details-marker { display: none; }
+.cm-fold > summary .chev { margin-left: auto; transition: transform .15s; }
+.cm-fold[open] > summary .chev { transform: rotate(90deg); }
+.cm-fold .member-list { margin: 0 8px 8px; }
+.cm-fold .cm-all { margin: 0 8px 8px; }
