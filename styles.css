@@ -1315,3 +1315,9 @@ body.lb-open { overflow: hidden; }
 .rank-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank-v { flex: none; text-align: right; min-width: 46px; }
 @media (max-width: 380px) { .rank-row img, .rank-ini { width: 28px; height: 28px; } .rank-row { gap: 8px; } }
+
+/* crew garage cards: same height rows, 🔥 always at the bottom, long names cut with … (Dec 15) */
+.crew-garage .car-card { display: flex; flex-direction: column; }
+.crew-garage .car-meta { flex: 1; min-width: 0; }
+.crew-garage .car-meta b, .crew-garage .car-meta small, .crew-garage .car-meta .car-owner { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crew-garage .car-meta .respect { margin-top: auto; align-self: stretch; justify-content: flex-start; }
