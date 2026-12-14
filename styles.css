@@ -1293,3 +1293,6 @@ body.lb-open { overflow: hidden; }
 .tag.tag-cotm { background: rgba(255,214,10,.16); color: #ffd60a; border: 1px solid rgba(255,214,10,.4); }
 .cotm-card { cursor: pointer; }
 .cotm-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid var(--c); flex: none; }
+
+/* crew meets list: upcoming (Dec 15) */
+.tag.tag-up { background: rgba(255,214,10,.14); color: #ffd60a; }

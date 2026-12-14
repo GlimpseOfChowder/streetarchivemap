@@ -1033,7 +1033,8 @@
 
   function closePanelOnMobile() { if (mq.matches) setSheet("peek"); }
   function focusMeet(id) {
-    var e = eventById[id], m = meetMarker[id]; if (!e) return;
+    var e = eventById[id], m = meetMarker[id];
+    if (!e) { toast("That meet has ended", "Past meets show in the Meets tab for 2 weeks after they end."); return; }
     if (m && !meetLayer.hasLayer(m)) { if (e.audience === "motor") showClub.motor = true; else showClub.car = true; applyClubFilter(); }
     closePanelOnMobile();
     map.flyTo(e.coords, Math.max(map.getZoom(), 14), { duration: 0.8 });
@@ -1436,7 +1437,7 @@
   /* ---------------- 🏆 crew rankings (update-56, Dec 15) ---------------- */
   var RANKS = null, rankBoard = "active";
   var RANK_INFO = {
-    active: { label: "Most active", unit: "pts", note: "10 pts per public meet hosted this month + 2 pts per member pulling up to a meet this month." },
+    active: { label: "Most active", unit: "pts", note: "10 pts per public meet hosted this month, 2 pts for every person who pulls up to it, and 1 pt for each member who pulls up to another crew's meet." },
     growing: { label: "Fastest growing", unit: "new", note: "Members who joined this month and are still in the crew." },
     respected: { label: "Most respected", unit: "🔥", note: "🔥 given this month to rides of the crew's members." }
   };
@@ -1459,7 +1460,7 @@
         var lg = goodLogo(x.logo || "");
         return "<li class='rank-row" + (mine[x.crew_id] ? " mine" : "") + "' data-goto-crew='" + esc(x.crew_id) + "' style='--c:" + esc(x.color || "#ffd60a") + "'>" +
           "<span class='rank-n'>" + x.rank + "</span>" + (lg ? "<img src='" + esc(thumb(lg)) + "' alt=''>" : "<b class='rank-ini'>" + esc(initials(x.name)) + "</b>") +
-          "<span class='rank-name'>" + esc(x.name) + (rankBoard === "active" && x.extra ? "<small>" + x.extra.meets + " meet" + (x.extra.meets === 1 ? "" : "s") + " hosted · " + x.extra.pullups + " pull-ups</small>" : "") + "</span>" +
+          "<span class='rank-name'>" + esc(x.name) + (rankBoard === "active" && x.extra ? "<small>" + x.extra.meets + " meet" + (x.extra.meets === 1 ? "" : "s") + " hosted · " + (x.extra.came != null ? x.extra.came + " came · " + x.extra.out + " pulled up elsewhere" : x.extra.pullups + " pull-ups") + "</small>" : "") + "</span>" +
           "<span class='rank-v'>" + x.value + " <small>" + esc(info.unit) + "</small></span></li>";
       }).join("") + "</ol>" : "<p class='muted small'>No crew has points here yet this month. Host a meet, pull up, or 🔥 some rides to get on the board.</p>") +
       "<p class='rank-note muted small'>" + esc(info.note) + " Resets on the 1st. The #1 most active crew becomes Crew of the Month." +
@@ -2728,13 +2729,17 @@
       h += "<h5>Crew meets</h5>";
       h += r.meets.length ? "<ul class='member-list'>" + r.meets.map(function (m) {
         var d = parseDate(m.start), st = { pending: "Pending", live: "Live", archived: "Archived", flagged: "Reported" }[m.status] || m.status;
+        // Dec 15: "Live" only meant "published" — show where the meet is in time instead
+        var de = parseDate(m.end) || (d && new Date(d.getTime() + 4 * 36e5)), now = Date.now(), cls = "tag-sample";
+        var ended = m.status === "live" && de && de.getTime() < now;
+        if (m.status === "live") { if (ended) st = "Ended"; else if (d && d.getTime() <= now) { st = "Live now"; cls = "tag-live"; } else { st = "Upcoming"; cls = "tag-up"; } }
         var b = "";
         if (m.status === "pending") b += "<button class='btn sm btn-accent' data-cmeet='admin_approve' data-id='" + esc(m.id) + "'>Approve</button>";
         if (m.status !== "flagged") b += "<button class='btn sm' data-edit='" + esc(m.id) + "' data-kind='meet'>Edit</button>";
-        if (m.status === "live" || m.status === "pending") b += "<button class='btn sm' data-cmeet='admin_archive' data-id='" + esc(m.id) + "'>Archive</button>";
+        if ((m.status === "live" && !ended) || m.status === "pending") b += "<button class='btn sm' data-cmeet='admin_archive' data-id='" + esc(m.id) + "'>Archive</button>";   // ended meets stay: they count for attendance + rankings
         b += "<button class='btn sm btn-danger' data-cmeet='admin_delete' data-id='" + esc(m.id) + "'>Delete</button>";
         return "<li><span class='mname'>" + esc(m.title) + "<small>" + esc(d ? fmtFull.format(d) : "") + (m.by ? " · by " + esc(m.by) : "") + "</small></span>" +
-          "<span class='tag " + (m.status === "live" ? "tag-live" : "tag-sample") + "'>" + st + "</span>" +
+          "<span class='tag " + cls + "'>" + st + "</span>" +
           (m.visibility === "crew" ? "<span class='tag tag-type'>Crew only</span>" : "") + "<span class='mbtns'>" + b + "</span></li>";
       }).join("") + "</ul>" : "<p class='muted small'>No meets yet.</p>";
     }
