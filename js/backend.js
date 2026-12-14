@@ -580,6 +580,14 @@
     });
   }
   function digestPingsSet(d) { return sb.from("profiles").update({ digest_pings: !!d.on }).eq("id", uid()).select("id").then(expectOne); }
+  // update-56: monthly crew rankings + Crew of the Month (cached a few minutes; one small JSON)
+  var RANK_CACHE = null;
+  function crewRankings() {
+    if (RANK_CACHE && Date.now() - RANK_CACHE.t < 5 * 60e3) return Promise.resolve(RANK_CACHE.r);
+    return sb.rpc("crew_rankings").then(function (r) {
+      if (r.error) throw r.error; var out = { ok: true, data: r.data || {} }; RANK_CACHE = { t: Date.now(), r: out }; return out;
+    });
+  }
   function suggestions() {
     return sb.rpc("follow_suggestions").then(function (r) {
       if (r.error) throw r.error;
@@ -1017,6 +1025,7 @@
       if (d.action === "feed") return feed();
       if (d.action === "feed_newest") return feedNewest();
       if (d.action === "suggestions") return suggestions();
+      if (d.action === "crew_rankings") return crewRankings();
       if (d.action === "respect_counts") return respectCounts(d.ids || []);
       if (d.action === "respect_give") return respectGive(d.id);
       if (d.action === "respect_take") return respectTake(d.id);
