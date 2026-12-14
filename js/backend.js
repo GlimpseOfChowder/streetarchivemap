@@ -138,7 +138,8 @@
     return ready.then(function () {
       return Promise.all([
         sb.from("crews").select("id,name,area,color,radius_km,lat,lng,logo_url,link,links,tags,verified,club_type").eq("status", "live"),
-        sb.from("meets").select("id,title,type,audience,route,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,created_by,author:created_by(display_name)").eq("status", "live"),
+        sb.from("meets").select("id,title,type,audience,route,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,created_by,author:created_by(display_name)").eq("status", "live")
+          .gte("start_at", new Date(Date.now() - 16 * 864e5).toISOString()),   // Dec 15: only meets the app can still show (past meets list = 14 days); older ones stay in the database
         sb.from("places").select("id,name,category,tags,area,lat,lng,phone,hours,link,details,photo_url").eq("status", "live"),
         sb.rpc("rsvp_counts"),
         sb.from("crew_turfs").select("id,crew_id,area,lat,lng,radius_km,plus_style").then(function (r) {   // plus_style = update-44
@@ -865,7 +866,7 @@
   function crewPanel(d) {
     return Promise.all([
       sb.from("crew_members").select("user_id,role,status,created_at,profile:user_id(display_name,avatar_url,look_style,look_color,look_color2,look_plain)").eq("crew_id", d.crew_id).order("created_at"),
-      sb.from("meets").select("id,title,start_at,status,visibility,created_by,author:created_by(display_name)").eq("host_crew", d.crew_id).order("start_at", { ascending: false }).limit(30)
+      sb.from("meets").select("id,title,start_at,end_at,status,visibility,created_by,author:created_by(display_name)").eq("host_crew", d.crew_id).order("start_at", { ascending: false }).limit(30)
     ]).then(function (res) {
       res.forEach(function (r) { if (r.error) throw r.error; });
       var ids = res[0].data.filter(function (m) { return m.status === "active"; }).map(function (m) { return m.user_id; });
@@ -879,7 +880,7 @@
           return { user_id: m.user_id, role: m.role, status: m.status, name: pr.display_name || "Member", avatar: pr.avatar_url || "", look: lk(pr), since: toLocal(m.created_at) };
         }),
         meets: res[1].data.map(function (m) {
-          return { id: m.id, title: m.title, start: toLocal(m.start_at), status: m.status, visibility: m.visibility,
+          return { id: m.id, title: m.title, start: toLocal(m.start_at), end: m.end_at ? toLocal(m.end_at) : "", status: m.status, visibility: m.visibility,
                    by: m.author && m.author.display_name ? m.author.display_name : "", mine: m.created_by === uid() };
         }) };
     });
