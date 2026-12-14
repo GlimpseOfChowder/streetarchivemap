@@ -234,6 +234,67 @@
   EVENTS.concat(PAST).forEach(function (e) { eventById[e.id] = e; });
   function isLive(ev) { var n = Date.now(); return ev.startD <= n && n <= ev.endD; }
 
+  /* ---------------- photo viewer (Dec 14): tap a profile photo, ride photo or shop photo to see it full-screen ----------------
+     Lists keep showing the small thumbnail; the full photo (already stored, max 1280 px) loads only when tapped and is
+     cached by the phone for a year, so nothing new is stored and data use stays small. */
+  var ZOOM_SEL = ".car-card img, .prof-head .mav img, .pop-photo img";
+  function fullSrc(u) {
+    u = String(u || "");
+    if (/\/storage\/v1\/object\/public\/(cars|avatars|places)\/.+-t\.jpg$/i.test(u)) return u.replace(/-t\.jpg$/i, ".jpg");
+    if (/googleusercontent\.com\//.test(u)) return u.replace(/=s\d+(-c)?$/, "=s800-c");   // Google profile pictures: ask Google for a bigger size
+    return u;
+  }
+  var LB = null;
+  function lbShow(list, i) {
+    if (!LB) {
+      LB = document.createElement("div"); LB.className = "lb"; LB.hidden = true;
+      LB.innerHTML = "<button type='button' class='lb-x' aria-label='Close'>×</button><button type='button' class='lb-nav lb-prev' aria-label='Previous'>‹</button>" +
+        "<img class='lb-img' alt=''><button type='button' class='lb-nav lb-next' aria-label='Next'>›</button><div class='lb-cap'></div><div class='lb-n'></div>";
+      document.body.appendChild(LB);
+      LB.addEventListener("click", function (e) {
+        if (e.target.closest(".lb-prev")) return lbStep(-1);
+        if (e.target.closest(".lb-next")) return lbStep(1);
+        if (e.target.classList.contains("lb-img") && LB._list.length > 1) return;   // tapping the photo itself does nothing when there are more
+        lbClose();
+      });
+      var tx = null;
+      LB.addEventListener("touchstart", function (e) { tx = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+      LB.addEventListener("touchend", function (e) {
+        if (tx === null) return; var dx = e.changedTouches[0].clientX - tx; tx = null;
+        if (Math.abs(dx) > 50) lbStep(dx < 0 ? 1 : -1);
+      }, { passive: true });
+      document.addEventListener("keydown", function (e) {
+        if (!LB || LB.hidden) return;
+        if (e.key === "Escape") lbClose(); else if (e.key === "ArrowLeft") lbStep(-1); else if (e.key === "ArrowRight") lbStep(1);
+      });
+    }
+    LB._list = list; LB._i = i; lbRender(); LB.hidden = false; document.body.classList.add("lb-open");
+  }
+  function lbRender() {
+    var it = LB._list[LB._i], img = LB.querySelector(".lb-img"), many = LB._list.length > 1;
+    img.classList.add("lb-loading"); img.src = it.thumb;   // the small copy shows at once (already on the phone)...
+    var full = new Image(); full.onload = function () { if (LB._list[LB._i] === it) { img.src = it.full; img.classList.remove("lb-loading"); } };
+    full.onerror = function () { img.classList.remove("lb-loading"); };
+    full.src = it.full;                                     // ...then swaps to the sharp one
+    LB.querySelector(".lb-cap").textContent = it.cap || "";
+    LB.querySelector(".lb-n").textContent = many ? (LB._i + 1) + " / " + LB._list.length : "";
+    LB.querySelector(".lb-prev").hidden = !many; LB.querySelector(".lb-next").hidden = !many;
+  }
+  function lbStep(d) { if (!LB || LB._list.length < 2) return; LB._i = (LB._i + d + LB._list.length) % LB._list.length; lbRender(); }
+  function lbClose() { if (!LB) return; LB.hidden = true; LB.querySelector(".lb-img").removeAttribute("src"); document.body.classList.remove("lb-open"); }
+  document.addEventListener("click", function (e) {
+    var im = e.target.closest && e.target.closest(ZOOM_SEL); if (!im || !im.getAttribute("src")) return;
+    if (im.closest("a[href]") || im.closest("[data-profile]")) return;   // links keep their own action
+    e.preventDefault(); e.stopPropagation();
+    var garage = im.closest(".garage"), imgs = garage ? Array.prototype.slice.call(garage.querySelectorAll(".car-card img[src]")).filter(function (x) { return !x.closest("[hidden]"); }) : [im];
+    var list = imgs.map(function (x) {
+      var card = x.closest(".car-card"), cap = card ? (card.querySelector(".car-meta b") || {}).textContent : "";
+      if (!cap && x.closest(".prof-head")) cap = ((x.closest(".prof-head").querySelector("h2") || {}).textContent || "").trim();
+      return { thumb: x.currentSrc || x.src, full: fullSrc(x.getAttribute("data-full") || x.currentSrc || x.src), cap: cap || "" };
+    });
+    lbShow(list, Math.max(0, imgs.indexOf(im)));
+  }, true);
+
   /* ---------------- map ---------------- */
   var map = L.map("map", { zoomControl: false, worldCopyJump: true })
     .setView(CFG.center || [15.1, 120.8], CFG.zoom || 9);
