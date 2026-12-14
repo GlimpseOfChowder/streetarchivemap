@@ -1266,3 +1266,30 @@ body.lb-open { overflow: hidden; }
 .car-meta .car-tags { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .car-meta .car-tags .tag { margin: 0; }
 .car-meta .car-tags .respect { margin: 0; width: auto; flex: none; }
+
+/* 🏆 crew rankings + Crew of the Month (update-56, Dec 15) */
+#crew-rank:empty { display: none; }
+.rank-box { margin: 0 0 10px; border: 1px solid rgba(255,214,10,.4); border-radius: 12px; background: linear-gradient(135deg, rgba(255,214,10,.08), rgba(255,122,26,.05)); }
+.rank-box > summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; }
+.rank-box > summary::-webkit-details-marker { display: none; }
+.rank-h { font-weight: 800; font-size: 14px; }
+.rank-h small { font-weight: 600; color: var(--muted); }
+.rank-top { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--acc); max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-box > summary .chev { transition: transform .15s; color: var(--muted); }
+.rank-box[open] > summary .chev { transform: rotate(90deg); }
+.rank-chips { padding: 0 10px 6px; flex-wrap: nowrap; overflow-x: auto; }
+.rank-list { list-style: none; margin: 0; padding: 0 8px 4px; display: grid; gap: 4px; }
+.rank-row { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; cursor: pointer; }
+.rank-row:hover { background: rgba(255,255,255,.04); }
+.rank-row.mine { background: rgba(255,214,10,.1); }
+.rank-n { width: 20px; text-align: center; font-weight: 800; color: var(--muted); }
+.rank-row:nth-child(1) .rank-n { color: #ffd60a; } .rank-row:nth-child(2) .rank-n { color: #d1d5db; } .rank-row:nth-child(3) .rank-n { color: #f59e0b; }
+.rank-row img, .rank-ini { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 2px solid var(--c); flex: none; background: #0b0d12; display: grid; place-items: center; font-size: 11px; }
+.rank-name { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-name small { display: block; font-weight: 500; font-size: 11px; color: var(--muted); }
+.rank-v { font-weight: 800; font-size: 14px; white-space: nowrap; }
+.rank-v small { font-weight: 600; color: var(--muted); font-size: 11px; }
+.rank-note { padding: 0 12px 10px; margin: 0; }
+.tag.tag-cotm { background: rgba(255,214,10,.16); color: #ffd60a; border: 1px solid rgba(255,214,10,.4); }
+.cotm-card { cursor: pointer; }
+.cotm-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid var(--c); flex: none; }

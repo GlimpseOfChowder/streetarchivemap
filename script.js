@@ -1341,6 +1341,7 @@
       if ($("#tab-feed")) $("#tab-feed").hidden = b.dataset.tab !== "feed";
       if (b.dataset.tab === "media") loadMedia();
       if (b.dataset.tab === "feed") loadFeed();
+      if (b.dataset.tab === "crews") loadRanks(renderRanks);   // 🏆 rankings (update-56)
       if (b.dataset.tab === "meets") markSeen();
       if (mq.matches && sheet === "peek") setSheet("full");
     };
@@ -1432,6 +1433,47 @@
     return parts[parts.length - 1];
   }
   var crewClub = "all";   // all / car / motor (mixed clubs show in both)
+  /* ---------------- 🏆 crew rankings (update-56, Dec 15) ---------------- */
+  var RANKS = null, rankBoard = "active";
+  var RANK_INFO = {
+    active: { label: "Most active", unit: "pts", note: "10 pts per public meet hosted this month + 2 pts per member pulling up to a meet this month." },
+    growing: { label: "Fastest growing", unit: "new", note: "Members who joined this month and are still in the crew." },
+    respected: { label: "Most respected", unit: "🔥", note: "🔥 given this month to rides of the crew's members." }
+  };
+  function monthName(iso) { var d = new Date(String(iso).slice(0, 10) + "T00:00:00Z"); return isNaN(d) ? "" : d.toLocaleString("en-US", { month: "long", timeZone: "UTC" }); }
+  function loadRanks(cb) {
+    if (!BE) return;
+    api({ action: "crew_rankings" }).then(function (r) { if (r && r.ok) { RANKS = r.data; if (cb) cb(); } }).catch(function () {});
+  }
+  function renderRanks() {
+    var box = $("#crew-rank"); if (!box) return;
+    if (!RANKS) { box.innerHTML = ""; return; }
+    var mon = monthName(RANKS.month), list = (RANKS.boards || {})[rankBoard] || [], top = ((RANKS.boards || {}).active || [])[0], info = RANK_INFO[rankBoard];
+    var open = box.querySelector("details") && box.querySelector("details").open;
+    var mine = {}; Object.keys(MY || {}).forEach(function (k) { if (MY[k] && MY[k].status === "active") mine[k] = 1; });
+    box.innerHTML = "<details class='rank-box'" + (open ? " open" : "") + "><summary><span class='rank-h'>🏆 Crew rankings <small>· " + esc(mon) + "</small></span>" +
+      (top ? "<span class='rank-top'>#1 " + esc(top.name) + "</span>" : "<span class='rank-top muted'>Be the first</span>") + "<span class='chev'>›</span></summary>" +
+      "<div class='chips rank-chips'>" + Object.keys(RANK_INFO).map(function (k) {
+        return "<button type='button' class='chip" + (k === rankBoard ? " active" : "") + "' data-rank-board='" + k + "'>" + esc(RANK_INFO[k].label) + "</button>"; }).join("") + "</div>" +
+      (list.length ? "<ol class='rank-list'>" + list.map(function (x) {
+        var lg = goodLogo(x.logo || "");
+        return "<li class='rank-row" + (mine[x.crew_id] ? " mine" : "") + "' data-goto-crew='" + esc(x.crew_id) + "' style='--c:" + esc(x.color || "#ffd60a") + "'>" +
+          "<span class='rank-n'>" + x.rank + "</span>" + (lg ? "<img src='" + esc(thumb(lg)) + "' alt=''>" : "<b class='rank-ini'>" + esc(initials(x.name)) + "</b>") +
+          "<span class='rank-name'>" + esc(x.name) + (rankBoard === "active" && x.extra ? "<small>" + x.extra.meets + " meet" + (x.extra.meets === 1 ? "" : "s") + " hosted · " + x.extra.pullups + " pull-ups</small>" : "") + "</span>" +
+          "<span class='rank-v'>" + x.value + " <small>" + esc(info.unit) + "</small></span></li>";
+      }).join("") + "</ol>" : "<p class='muted small'>No crew has points here yet this month. Host a meet, pull up, or 🔥 some rides to get on the board.</p>") +
+      "<p class='rank-note muted small'>" + esc(info.note) + " Resets on the 1st. The #1 most active crew becomes Crew of the Month." +
+      (RANKS.last && RANKS.last.name ? " Last winner: <b>" + esc(RANKS.last.name) + "</b> (" + esc(monthName(RANKS.last.month)) + ")." : "") + "</p></details>";
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-rank-board]"); if (!b) return;
+    e.preventDefault(); rankBoard = b.dataset.rankBoard; renderRanks();
+  });
+  function crewOfMonthBadge(id) {   // "🏆 Crew of the Month" on that crew's panel, for the month after it won
+    var l = RANKS && RANKS.last; if (!l || l.crew_id !== id) return "";
+    if (Date.now() - new Date(String(l.month).slice(0, 10) + "T00:00:00+08:00").getTime() > 62 * 864e5) return "";
+    return "<span class='tag tag-cotm'>🏆 Crew of the Month · " + esc(monthName(l.month)) + "</span>";
+  }
   function renderCrews() {
     var nClub = { all: CREWS.length, car: 0, motor: 0 };   // counts sit on the filter chips now, not the tab (Dec 6)
     CREWS.forEach(function (c) { if (c.club !== "motor") nClub.car++; if (c.club === "motor" || c.club === "mixed") nClub.motor++; });
@@ -2698,6 +2740,10 @@
     }
 
     $("#crew-panel-body").innerHTML = h;
+    (function addCotm() {   // update-56: Crew of the Month badge
+      var put = function () { var bd = crewOfMonthBadge(id), hd = $("#crew-panel-body .crew-head > div"); if (bd && hd && !hd.querySelector(".tag-cotm")) hd.insertAdjacentHTML("afterbegin", bd + "<br>"); };
+      if (RANKS) put(); else loadRanks(put);
+    })();
     fillRespects($("#crew-panel-body"));
     if ($("#plus-box")) renderPlusBox(id);
   }
@@ -3306,8 +3352,16 @@
     }
     box.innerHTML = "<p class='muted small'>Loading…</p>";
     Promise.all([api({ action: "feed" }), api({ action: "suggestions" }).catch(function () { return { ok: true, items: [] }; }),
-                 api({ action: "rotw" }).catch(function () { return null; })]).then(function (res) {
+                 api({ action: "rotw" }).catch(function () { return null; }),
+                 api({ action: "crew_rankings" }).catch(function () { return null; })]).then(function (res) {
       var f = res[0], sg = res[1], h = "", w = res[2] && res[2].ok ? res[2].item : null;
+      if (res[3] && res[3].ok) RANKS = res[3].data;
+      var cm = RANKS && RANKS.last, cmDay = new Date(Date.now() + 8 * 36e5).getUTCDate();
+      if (cm && cm.name && cmDay <= 10 && monthName(cm.month) === new Date(Date.UTC(new Date().getUTCFullYear(), new Date(Date.now() + 8 * 36e5).getUTCMonth() - 1, 1)).toLocaleString("en-US", { month: "long", timeZone: "UTC" })) {
+        var cl = goodLogo(cm.logo || "");   // 🏆 Crew of the Month (update-56): first 10 days of the next month
+        h += "<div class='rotw-card cotm-card' data-goto-crew='" + esc(cm.crew_id) + "'>" + (cl ? "<img class='cotm-logo' src='" + esc(thumb(cl)) + "' alt='' style='--c:" + esc(cm.color || "#ffd60a") + "'>" : "") +
+          "<div class='rotw-txt'><span class='rotw-k'>🏆 Crew of the Month · " + esc(monthName(cm.month)) + "</span><b>" + esc(cm.name) + "</b><small>" + cm.points + " pts · most active crew last month</small></div></div>";
+      }
       if (w) {   // 🏆 Ride of the Week (update-55)
         var wc = w.car || {}, wn = (wc.nickname || [wc.year, wc.make, wc.model].filter(Boolean).join(" ")) || "Ride";
         var wp = /^https:\/\//i.test(wc.photo || "") ? wc.photo : "";
