@@ -1240,3 +1240,24 @@ a.mname { color: var(--text); text-decoration: none; }
 .lb-n { position: absolute; top: calc(22px + env(safe-area-inset-top)); left: 16px; color: rgba(255,255,255,.7); font-size: 13px; font-weight: 700; }
 body.lb-open { overflow: hidden; }
 @media (hover: none) { .lb-nav { display: none; } }   /* phones: swipe instead of arrows */
+
+/* 🔥 Respect + 🏆 Ride of the Week (update-55, Dec 14) */
+.respect { display: inline-flex; align-items: center; gap: 4px; margin: 6px 0 0 6px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px;
+  background: rgba(255,255,255,.04); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; vertical-align: middle; }
+.respect b { font-weight: 800; min-width: 8px; }
+.respect.on { border-color: #ff7a1a; background: rgba(255,122,26,.16); color: #ffb37a; }
+.respect[data-own] { cursor: default; opacity: .85; }
+.respect.pop { animation: rpop .35s ease-out; }
+@keyframes rpop { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
+.feed-txt .respect { margin: 4px 0 0; display: inline-flex; }
+.car-meta .respect { margin-left: 0; }
+.car-meta .tag + .respect { margin-left: 6px; }
+.rotw-card { display: flex; gap: 12px; align-items: center; margin: 2px 0 12px; padding: 10px; border-radius: 14px; border: 1px solid rgba(255,214,10,.45);
+  background: linear-gradient(135deg, rgba(255,214,10,.12), rgba(255,122,26,.08)); }
+.rotw-pic { width: 112px; flex: none; margin: 0; border: 0; }
+.rotw-pic img { aspect-ratio: 16/10; border-radius: 10px; }
+.rotw-txt { min-width: 0; display: grid; gap: 2px; }
+.rotw-k { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--acc); }
+.rotw-txt b { font-size: 16px; }
+.rotw-txt a { color: var(--text); text-decoration: none; font-size: 13px; }
+.rotw-txt small { color: var(--muted); font-size: 12px; }

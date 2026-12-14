@@ -295,6 +295,35 @@
     lbShow(list, Math.max(0, imgs.indexOf(im)));
   }, true);
 
+  /* ---------------- 🔥 Respect on rides (update-55, Dec 14) ---------------- */
+  function respectBtn(carId, own) {
+    return "<button type='button' class='respect' data-respect='" + esc(carId) + "'" + (own ? " data-own='1' title='Respect from others'" : " title='Give respect'") + ">🔥 <b>·</b></button>";
+  }
+  function fillRespects(root) {
+    var bs = $$("[data-respect]", root || document); if (!bs.length || !BE) return;
+    var ids = uniqIds(bs.map(function (b) { return b.dataset.respect; }));
+    api({ action: "respect_counts", ids: ids }).then(function (r) {
+      if (!r || !r.ok) return;
+      bs.forEach(function (b) { var c = r.counts[b.dataset.respect] || { n: 0, mine: false }; b.querySelector("b").textContent = c.n; b.classList.toggle("on", c.mine); });
+    }).catch(function () {});
+  }
+  function uniqIds(a) { var seen = {}; return a.filter(function (x) { return x && !seen[x] && (seen[x] = 1); }); }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-respect]"); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    if (b.dataset.own) { toast("Respect comes from others", "When people tap 🔥 on your ride, it counts here."); return; }
+    if (!BE || !authValid()) { toast("Sign in to give respect"); return; }
+    if (b.disabled) return;
+    var id = b.dataset.respect, on = !b.classList.contains("on"), all = $$("[data-respect='" + id + "']");
+    var n0 = parseInt(b.querySelector("b").textContent, 10) || 0;
+    var set = function (st, n) { all.forEach(function (x) { x.classList.toggle("on", st); x.querySelector("b").textContent = n; }); };
+    set(on, Math.max(0, n0 + (on ? 1 : -1))); b.disabled = true;
+    if (on) { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }
+    api({ action: on ? "respect_give" : "respect_take", id: id }).then(function (r) {
+      if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't save");
+    }).catch(function (er) { set(!on, n0); toast("Couldn't save", er.message || ""); }).then(function () { b.disabled = false; });
+  });
+
   /* ---------------- map ---------------- */
   var map = L.map("map", { zoomControl: false, worldCopyJump: true })
     .setView(CFG.center || [15.1, 120.8], CFG.zoom || 9);
@@ -2641,7 +2670,7 @@
         return "<div class='car-card'" + (later ? " data-garage-more hidden" : "") + ">" +
           (x.photo_url ? "<img " + (later ? "data-src" : "src") + "='" + esc(thumb(x.photo_url)) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (x.vehicle === "motorcycle" ? "🏍" : "🚗") + "</div>") +
           "<div class='car-meta'><b>" + esc(nickOf(x) || carName(x)) + "</b>" + (nickOf(x) ? "<small>" + esc(carName(x)) + "</small>" : "") +
-          "<a href='#' class='car-owner' data-profile='" + esc(x.owner) + "'>" + esc(names[x.owner]) + "</a></div></div>";
+          "<a href='#' class='car-owner' data-profile='" + esc(x.owner) + "'>" + esc(names[x.owner]) + "</a>" + respectBtn(x.id, !!(auth && auth.id === x.owner)) + "</div></div>";
       }).join("") + "</div>" +
       (cars.length > GARAGE_FIRST ? "<button type='button' class='btn sm garage-all' data-garage-all>Show all " + cars.length + " rides</button>" : "");
     }
@@ -2669,6 +2698,7 @@
     }
 
     $("#crew-panel-body").innerHTML = h;
+    fillRespects($("#crew-panel-body"));
     if ($("#plus-box")) renderPlusBox(id);
   }
   document.addEventListener("click", function (e) {
@@ -2959,6 +2989,7 @@
     if (r.profile.supporter) b.push(["★", "Supporter"]);
     if (MEDIA_ON && r.profile.media) b.push(["📷", r.profile.media_name || "Media"]);
     if (new Date(r.profile.joined) < FOUNDING_BEFORE) b.push(["🏁", "Founding member"]);
+    if (st.rotw) b.push(["🏆", "Ride of the Week" + (st.rotw > 1 ? " ×" + st.rotw : "")]);
     if (r.crews.some(function (c) { return c.role === "owner"; })) b.push(["👑", "Crew owner"]);
     else if (r.crews.some(function (c) { return c.role === "admin"; })) b.push(["🛡️", "Crew admin"]);
     if (r.crews.some(function (c) { return c.verified; })) b.push(["✔", "Verified crew"]);
@@ -3015,7 +3046,7 @@
       return "<div class='car-card'>" + (c.photo_url ? "<img src='" + esc(thumb(c.photo_url)) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (c.vehicle === "motorcycle" ? "🏍" : "🚗") +
           (r.me ? "<button type='button' class='btn sm car-ph-add' data-car-edit='" + esc(c.id) + "' data-car-photo='1'>📷 Add a photo</button>" : "") + "</div>") +   // owner only (Dec 7)
         "<div class='car-meta'><b>" + esc(nickOf(c) || carName(c)) + "</b>" + (nickOf(c) ? "<small>" + esc(carName(c)) + "</small>" : "") +
-        "<span class='tag tag-type'>" + esc(KIND_LABEL[c.kind] || c.kind) + "</span>" +
+        "<span class='tag tag-type'>" + esc(KIND_LABEL[c.kind] || c.kind) + "</span>" + respectBtn(c.id, r.me) +
         (c.mods ? "<p>" + esc(c.mods).replace(/\n/g, "<br>") + "</p>" : "") +
         (r.me ? "<div class='mbtns'><button class='btn sm' data-car-edit='" + esc(c.id) + "'>Edit</button><button class='btn sm btn-danger' data-car-del='" + esc(c.id) + "'>Remove</button></div>" : "") +
         "</div></div>";
@@ -3045,6 +3076,7 @@
     }
     $("#profile-title").textContent = r.me ? "My profile" : "Profile";
     $("#profile-body").innerHTML = h;
+    fillRespects($("#profile-body"));
     loadFollowBox(p.id, r.me);
     fitProfileName();
     if (r.me) renderPlookBox(r);
@@ -3257,7 +3289,7 @@
     var who = "<a href='#' data-profile='" + esc(it.user.id) + "'><b>" + pnameHtml(it.user.name, it.user.look) + "</b></a>", x = it.extra || {}, h = "", pic = "";
     if (it.kind === "car") {
       var car = (nickOf({ nickname: x.nickname }) || [x.year, x.make, x.model].filter(Boolean).join(" ")) || "a new ride";
-      h = (x.vehicle === "motorcycle" ? "🏍 " : "🚗 ") + who + " added a ride: <b>" + esc(car) + "</b>";
+      h = (x.vehicle === "motorcycle" ? "🏍 " : "🚗 ") + who + " added a ride: <b>" + esc(car) + "</b>" + respectBtn(it.ref, !!(auth && auth.id === it.user.id));
       if (x.photo) pic = "<a href='#' data-profile='" + esc(it.user.id) + "' class='feed-pic'><img src='" + esc(thumb(x.photo)) + "' alt='' loading='lazy'></a>";
     } else if (it.kind === "rsvp") h = "🏁 " + who + " is pulling up to <a href='#' data-goto-meet='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a>";
     else if (it.kind === "meet") h = "📣 " + who + " posted a meet: <a href='#' data-goto-meet='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a>";
@@ -3273,8 +3305,17 @@
       return;
     }
     box.innerHTML = "<p class='muted small'>Loading…</p>";
-    Promise.all([api({ action: "feed" }), api({ action: "suggestions" }).catch(function () { return { ok: true, items: [] }; })]).then(function (res) {
-      var f = res[0], sg = res[1], h = "";
+    Promise.all([api({ action: "feed" }), api({ action: "suggestions" }).catch(function () { return { ok: true, items: [] }; }),
+                 api({ action: "rotw" }).catch(function () { return null; })]).then(function (res) {
+      var f = res[0], sg = res[1], h = "", w = res[2] && res[2].ok ? res[2].item : null;
+      if (w) {   // 🏆 Ride of the Week (update-55)
+        var wc = w.car || {}, wn = (wc.nickname || [wc.year, wc.make, wc.model].filter(Boolean).join(" ")) || "Ride";
+        var wp = /^https:\/\//i.test(wc.photo || "") ? wc.photo : "";
+        h += "<div class='rotw-card'>" + (wp ? "<div class='car-card rotw-pic'><img src='" + esc(thumb(wp)) + "' alt='' loading='lazy'></div>" : "") +
+          "<div class='rotw-txt'><span class='rotw-k'>🏆 Ride of the Week</span><b>" + esc(wn) + "</b>" +
+          "<a href='#' data-profile='" + esc(w.user.id) + "'>" + pnameHtml(w.user.name, w.user.look) + "</a>" +
+          "<small>" + w.respects + " 🔥 respect last week" + (w.car_id ? "" : " · ride removed") + "</small></div></div>";
+      }
       if (!f || !f.ok) throw new Error((f && f.error) || "Couldn't load");
       var sug = (sg && sg.ok ? sg.items : []).filter(function (x) { return !MYFOLLOWS[x.user.id]; });
       if (sug.length) h += "<div class='feed-h'>People you may know</div>" +
@@ -3291,6 +3332,7 @@
           "You're not following anyone yet. Follow people from their profile, or from the suggestions above.") + "</p></div>";
       if (lines.length && !Object.keys(MYFOLLOWS).length) h += "<p class='muted small feed-tip'>Follow people to see their rides, meets and crews here too.</p>";
       box.innerHTML = h;
+      fillRespects(box);
       var newest = f.items[0] ? f.items[0].at : FEED_NEWEST;
       if (newest) store.set("feedSeen", newest);
       var dot = $("#feed-dot"); if (dot) dot.hidden = true;
@@ -3945,6 +3987,8 @@
     refreshAlertsStatus();
     var fp = $("#alerts-follow");
     if (fp) api({ action: "follow_pings_get" }).then(function (r) { if (r && r.ok) fp.checked = r.on; }).catch(function () {});
+    var dg = $("#alerts-digest");
+    if (dg) api({ action: "digest_pings_get" }).then(function (r) { if (r && r.ok) dg.checked = r.on; }).catch(function () {});
     $("#alerts-panel").hidden = false;
   }
   function areaPoint(area) {   // centre of a city / province, from the same search the map uses
@@ -3955,6 +3999,14 @@
       });
     });
   }
+  document.addEventListener("change", function (e) {   // "Weekend digest" saves right away (update-55)
+    if (!e.target.matches || !e.target.matches("#alerts-digest")) return;
+    var on = e.target.checked;
+    api({ action: "digest_pings_set", on: on }).then(function (r) {
+      if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't save");
+      toast(on ? "Weekend digest: on" : "Weekend digest: off");
+    }).catch(function (er) { e.target.checked = !on; toast("Couldn't save", er.message); });
+  });
   document.addEventListener("change", function (e) {   // "Pings from people I follow" saves right away (update-45)
     if (!e.target.matches || !e.target.matches("#alerts-follow")) return;
     var on = e.target.checked;
