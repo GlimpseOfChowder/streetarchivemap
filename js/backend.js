@@ -89,8 +89,11 @@
   function avatarsPath(u) { var m = /\/object\/public\/avatars\/(.+)$/.exec(u || ""); return m ? m[1] : ""; }
   // ---------- small "-t.jpg" copies of every uploaded photo (update 28) ----------
   // Lists, cards and map pins show the small copy; only big views load the full photo.
-  var THUMB = { cars: 640, avatar: 160, logo: 160, shop: 640 };   // longest side in px
-  function withThumbs(paths) { var out = []; paths.forEach(function (x) { if (x) out.push(x, x.replace(/\.jpg$/, "-t.jpg")); }); return out; }
+  var THUMB = { cars: 480, avatar: 160, logo: 160, shop: 640 };   // longest side in px
+  // Car photos (update-58, Dec 16): a lighter "-s.jpg" copy (480 px, ~25-40 KB) replaced the old 640 px "-t.jpg" (65-140 KB).
+  // A new name on purpose, so no browser or CDN keeps serving the heavy cached copy. Avatars/logos/shops keep "-t.jpg".
+  function smallName(bucket, path) { return path.replace(/\.jpg$/, bucket === "cars" ? "-s.jpg" : "-t.jpg"); }
+  function withThumbs(paths) { var out = []; paths.forEach(function (x) { if (x) out.push(x, x.replace(/\.jpg$/, "-t.jpg"), x.replace(/\.jpg$/, "-s.jpg")); }); return out; }
   function shrink(blob, max, q) {
     return new Promise(function (resolve, reject) {
       var img = new Image(), u = URL.createObjectURL(blob);
@@ -109,10 +112,10 @@
   function uploadWithThumb(bucket, path, blob, max) {
     return sb.storage.from(bucket).upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false }).then(function (r) {
       if (r.error) throw r.error;
-      return shrink(blob, max, 0.74).then(function (t) {
+      return shrink(blob, max, bucket === "cars" ? 0.68 : 0.74).then(function (t) {
         // upsert:false on purpose (Dec 5): "overwrite" mode needs a storage SELECT permission normal users don't have,
         // so every thumbnail upload failed silently. The path is always new, so plain insert is enough.
-        return sb.storage.from(bucket).upload(path.replace(/\.jpg$/, "-t.jpg"), t, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
+        return sb.storage.from(bucket).upload(smallName(bucket, path), t, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
       }).catch(function () {}).then(function () {
         return { ok: true, url: sb.storage.from(bucket).getPublicUrl(path).data.publicUrl };
       });
@@ -546,6 +549,35 @@
   // update-50: anonymous daily visit count + daily active accounts (once per device / account per day)
   function trackVisit(visit, phone) {
     return sb.rpc("track_visit", { p_visit: !!visit, p_phone: !!phone }).then(function (r) { if (r.error) throw r.error; return { ok: true }; });
+  }
+  // Admin (update-58): make the light "-s.jpg" copy for every car photo that doesn't have one yet.
+  // Runs in the admin's browser, one photo at a time. Skips photos whose small copy already exists.
+  function rebuildCarThumbs(d) {
+    var prog = d.progress || function () {};
+    return sb.from("cars").select("photo_url").not("photo_url", "is", null).then(function (r) {
+      if (r.error) throw r.error;
+      var paths = [], seen = {};
+      r.data.forEach(function (x) { var p = photoPath(x.photo_url); if (p && /\.jpg$/.test(p) && !seen[p]) { seen[p] = 1; paths.push(p); } });
+      var done = 0, made = 0, skipped = 0, failed = 0, i = 0;
+      function next() {
+        if (i >= paths.length) return { ok: true, total: paths.length, made: made, skipped: skipped, failed: failed };
+        var p = paths[i++], small = smallName("cars", p);
+        var url = sb.storage.from("cars").getPublicUrl(small).data.publicUrl;
+        return fetch(url, { method: "HEAD", cache: "no-store" }).then(function (h) {
+          if (h.ok) { skipped++; return; }
+          return fetch(sb.storage.from("cars").getPublicUrl(p).data.publicUrl).then(function (res) {
+            if (!res.ok) throw new Error("photo");
+            return res.blob();
+          }).then(function (b) { return shrink(b, THUMB.cars, 0.68); }).then(function (t) {
+            return sb.storage.from("cars").upload(small, t, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
+          }).then(function (u) {
+            if (u.error && !/exist|duplicate/i.test(u.error.message || "")) throw u.error;
+            if (u.error) skipped++; else made++;
+          });
+        }).catch(function () { failed++; }).then(function () { done++; prog(done, paths.length); return next(); });
+      }
+      return next();
+    });
   }
   function adminStats(days) {
     return sb.rpc("admin_stats", { p_days: days || 14 }).then(function (r) { if (r.error) throw r.error; return { ok: true, data: r.data }; });
@@ -1040,6 +1072,7 @@
       if (d.action === "update_delete") return updateDelete(d.id);
       if (d.action === "track_visit") return trackVisit(d.visit, d.phone);
       if (d.action === "admin_stats") return adminStats(d.days);
+      if (d.action === "rebuild_car_thumbs") return rebuildCarThumbs(d);
       if (d.action === "follow_list") return followList(d);
       if (d.action === "my_follows") return myFollows();
       if (d.action === "follow") return follow(d);
