@@ -2370,7 +2370,15 @@
       "<button type='button' class='pp-get' data-plus-prev-get>Get it</button><button type='button' class='pp-x' data-plus-prev-stop aria-label='Stop preview'>✕</button>";
   }
   document.addEventListener("click", function (e) {
-    if (e.target.closest("[data-plus-prev-stop]")) { e.preventDefault(); stopPlusPreview(); return; }
+    var stopBtn = e.target.closest("[data-plus-prev-stop]");
+    if (stopBtn) {
+      e.preventDefault();
+      // ✕ on the floating chip (Dec 16): stop, then go back to the crew's Crew Plus box they came from
+      var back = stopBtn.closest("#plus-prev-chip") && PLUSPREV && $("#crew-panel").hidden ? PLUSPREV.crewId : null;
+      stopPlusPreview();
+      if (back) { PLUSOPEN[back] = true; openCrewPanel(back); }
+      return;
+    }
     var pp = e.target.closest("[data-plus-prev-pick]");
     if (pp && PLUSPREV) {
       e.preventDefault();
