@@ -951,6 +951,18 @@
   }
 
   // Site admin: how many things are waiting (head-only count queries — tiny).
+  // update-63: all the admin badge counts in one request (was 12); old requests if it fails. Shared for 15 s.
+  var ADC = null;
+  function adminCountsOne() {
+    if (ADC && Date.now() - ADC.at < 15000) return ADC.p;
+    var p = sb.rpc("admin_counts").then(function (r) {
+      if (r.error || !r.data) throw r.error || new Error("no data");
+      var n = r.data, k = function (x) { return Number(n[x]) || 0; };
+      return { ok: true, pending: k("pending"), reported: k("reported"), requests: k("requests"), feedback: k("feedback"), edited: k("edited"), media: mediaOn() ? k("media") : 0 };
+    }).catch(function () { return adminCounts(); });
+    ADC = { at: Date.now(), p: p };
+    return p;
+  }
   function adminCounts() {
     var c = function (tbl, col, val) { return sb.from(tbl).select(col === "status" && tbl === "crew_members" ? "crew_id" : "id", { count: "exact", head: true }).eq(col, val); };
     var qs = [c("meets", "status", "pending"), c("crews", "status", "pending"), c("places", "status", "pending"),
@@ -1056,7 +1068,7 @@
     "follow_pings_get follow_state get goal_get join_requests media_requests mine my_basics my_crews my_follows my_rsvps plook_mine plus_admin plus_orders " +
     "profile respect_counts rotw suggestions updates_list whoami track_visit").split(" ").forEach(function (k) { READS[k] = 1; });
   function call(d) {
-    if (d && !READS[d.action]) { MYD = null; try { localStorage.setItem("sa:dirty", "1"); } catch (e) {} }
+    if (d && !READS[d.action]) { MYD = null; ADC = null; try { localStorage.setItem("sa:dirty", "1"); } catch (e) {} }
     return ready.then(function () {
       if (!uid()) return { ok: false, auth: true, error: "Please sign in." };
       if (d.action === "whoami") return mine_("whoami", whoami);
@@ -1114,7 +1126,7 @@
       if (d.action === "crew_panel") return crewPanel(d);
       if (d.action === "member") return memberAction(d);
       if (d.action === "join_requests") return joinRequests();
-      if (d.action === "admin_counts") return adminCounts();
+      if (d.action === "admin_counts") return adminCountsOne();
       if (d.action === "feedback_list") return feedbackList();
       if (d.action === "save_turf") return saveTurf(d);
       if (d.action === "delete_turf") return deleteTurf(d);
