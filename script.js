@@ -1947,15 +1947,7 @@
           "</td><td>" + x.signups + "</td><td>" + x.joins + "</td><td>" + x.cars + "</td><td>" + x.rsvps + "</td><td>" + x.follows + "</td></tr>";
       }).join("") + "</tbody></table></div>" +
       "<p class='muted small'>Visits = phones/computers that opened the app (each counted once a day, signed in or not; " + (d0.visits ? Math.round((d0.visits_phone || 0) / d0.visits * 100) + "% on phones today" : "phones vs desktop shown once there are visits") +
-      "). Active = signed-in accounts that opened it. Visit counting started the night of Dec 6, 2026, so earlier days show 0. Manila time.</p>" +
-      "<p class='small'><button type='button' class='btn sm' id='rebuild-thumbs'>🖼️ Rebuild car thumbnails</button> <span class='muted' id='rebuild-thumbs-msg'>Makes the lighter small copy for older car photos (saves data). Safe to run again.</span></p></li>";
-    var rb = $("#rebuild-thumbs");
-    if (rb) rb.onclick = function () {
-      var msg = $("#rebuild-thumbs-msg"); rb.disabled = true; msg.textContent = "Starting…";
-      api({ action: "rebuild_car_thumbs", progress: function (n, all) { msg.textContent = "Working… " + n + " / " + all + " (keep this open)"; } }).then(function (r) {
-        msg.textContent = r && r.ok ? "Done: " + r.made + " made, " + r.skipped + " already had one" + (r.failed ? ", " + r.failed + " couldn't be read" : "") + "." : "Couldn't run: " + ((r && r.error) || "");
-      }).catch(function (e) { msg.textContent = "Couldn't run: " + (e.message || ""); }).then(function () { rb.disabled = false; });
-    };
+      "). Active = signed-in accounts that opened it. Visit counting started the night of Dec 6, 2026, so earlier days show 0. Manila time.</p></li>";
   }
   function loadAdmin() {
     var list = $("#admin-list");
