@@ -1024,22 +1024,49 @@
   }
 
   /* ---------- one entry point, same answers the old Sheet backend gave ---------- */
+  // A signed-in person's own data in ONE request (update-62, Dec 16). The 7 "my …" reads the app makes on open
+  // (flags, crews, pull-ups, name/photo, own posts, follows, Feed dot) all share one my_data() call (kept 15 s);
+  // each falls back to its own old request if my_data() is missing or fails. Any write forgets it (see call()).
+  var MYD = null;
+  function myData() {
+    var me = uid();
+    if (MYD && MYD.uid === me && Date.now() - MYD.at < 15000) return MYD.p;
+    var p = sb.rpc("my_data").then(function (r) { if (r.error || !r.data) throw r.error || new Error("no data"); return r.data; });
+    MYD = { uid: me, at: Date.now(), p: p };
+    p.catch(function () { if (MYD && MYD.p === p) MYD = null; });
+    return p;
+  }
+  var MINE_PICK = {
+    whoami: function (d) { var p = d.flags || {}; return { ok: true, admin: !!p.is_admin && !p.is_banned, trusted: !!(p.is_trusted || p.is_admin) && !p.is_banned, banned: !!p.is_banned }; },
+    my_crews: function (d) { return { ok: true, items: (d.crews || []).map(function (x) {
+      return { crew_id: x.crew_id, role: x.role, status: x.status, name: x.name || x.crew_id, logo: x.logo_url || "", color: x.color || "", crew_status: x.crew_status || "", requests: Number(x.requests) || 0 }; }) }; },
+    my_rsvps: function (d) { return { ok: true, items: d.rsvps || {} }; },
+    my_basics: function (d) { var b = d.basics || {}; return { ok: true, name: b.display_name || "", avatar: b.avatar_url || "", media: mediaOn() && !!b.is_media }; },
+    mine: function (d) { return { ok: true, items: (d.mine || []).slice(0, 50).map(function (x) {
+      return { kind: x.kind, id: x.id, label: x.label, approved: x.status === "live", archived: x.status === "archived", flagged: x.status === "flagged", submitted_at: x.submitted_at }; }) }; },
+    my_follows: function (d) { return { ok: true, ids: d.follows || [] }; },
+    feed_newest: function (d) { return { ok: true, at: d.feed_at || null }; }
+  };
+  function mine_(action, separate) {
+    if (!uid()) return separate();
+    return myData().then(MINE_PICK[action]).catch(function () { return separate(); });
+  }
   // Actions that only read. Anything else may change what the map shows, so the saved map copy (script.js, 2 min) is marked stale.
   var READS = {}; ("admin_counts admin_list admin_stats alerts_get crew_panel crew_rankings digest_pings_get feed feed_newest feedback_list follow_list " +
     "follow_pings_get follow_state get goal_get join_requests media_requests mine my_basics my_crews my_follows my_rsvps plook_mine plus_admin plus_orders " +
     "profile respect_counts rotw suggestions updates_list whoami track_visit").split(" ").forEach(function (k) { READS[k] = 1; });
   function call(d) {
-    if (d && !READS[d.action]) { try { localStorage.setItem("sa:dirty", "1"); } catch (e) {} }
+    if (d && !READS[d.action]) { MYD = null; try { localStorage.setItem("sa:dirty", "1"); } catch (e) {} }
     return ready.then(function () {
       if (!uid()) return { ok: false, auth: true, error: "Please sign in." };
-      if (d.action === "whoami") return whoami();
-      if (d.action === "mine") return mine();
+      if (d.action === "whoami") return mine_("whoami", whoami);
+      if (d.action === "mine") return mine_("mine", mine);
       if (d.action === "submit") return submit(d);
       if (d.action === "get") return get(d);
       if (d.action === "update") return update(d);
       if (d.action === "delete") return remove(d);
       if (d.action === "report") return report(d);
-      if (d.action === "my_crews") return myCrews();
+      if (d.action === "my_crews") return mine_("my_crews", myCrews);
       if (d.action === "profile") return profile(d);
       if (d.action === "save_profile") return saveProfile(d);
       if (d.action === "upload_avatar") return uploadAvatar(d);
@@ -1047,15 +1074,15 @@
       if (d.action === "upload_shop_photo") return uploadShopPhoto(d);
       if (d.action === "push_save") return pushSave(d);
       if (d.action === "push_remove") return pushRemove(d);
-      if (d.action === "my_basics") return myBasics();
+      if (d.action === "my_basics") return mine_("my_basics", myBasics);
       if (d.action === "upload_car_photo") return uploadCarPhoto(d);
       if (d.action === "save_car") return saveCar(d);
       if (d.action === "delete_car") return deleteCar(d);
-      if (d.action === "my_rsvps") return myRsvps();
+      if (d.action === "my_rsvps") return mine_("my_rsvps", myRsvps);
       if (d.action === "alerts_get") return alertsGet();
       if (d.action === "follow_state") return followState(d);
       if (d.action === "feed") return feed();
-      if (d.action === "feed_newest") return feedNewest();
+      if (d.action === "feed_newest") return mine_("feed_newest", feedNewest);
       if (d.action === "suggestions") return suggestions();
       if (d.action === "crew_rankings") return crewRankings();
       if (d.action === "respect_counts") return respectCounts(d.ids || []);
@@ -1070,7 +1097,7 @@
       if (d.action === "track_visit") return trackVisit(d.visit, d.phone);
       if (d.action === "admin_stats") return adminStats(d.days);
       if (d.action === "follow_list") return followList(d);
-      if (d.action === "my_follows") return myFollows();
+      if (d.action === "my_follows") return mine_("my_follows", myFollows);
       if (d.action === "follow") return follow(d);
       if (d.action === "unfollow") return unfollow(d);
       if (d.action === "remove_follower") return removeFollower(d);
