@@ -36,11 +36,14 @@
   var CFG = window.SA_CONFIG || {};
   var MAX_TURF_KM = 7;   // biggest turf circle (km radius) — matches the top tier below and turf_km() in the database
   // Turf size grows with the crew (update-20: the database sets it from the active member count).
-  var TURF_TIERS = [[50, 7], [40, 5], [30, 4], [20, 3], [10, 2], [5, 1.5], [0, 1]];   // [members at least, km]
-  function turfKm(n) { for (var i = 0; i < TURF_TIERS.length; i++) if ((n || 0) >= TURF_TIERS[i][0]) return TURF_TIERS[i][1]; return 1; }
+  var TURF_TIERS = [[51, 7], [41, 5], [33, 4], [25, 3], [17, 2], [13, 1.5], [9, 1], [0, 0.5]];   // update-57   // [members at least, km]
+  function turfKm(n) { for (var i = 0; i < TURF_TIERS.length; i++) if ((n || 0) >= TURF_TIERS[i][0]) return TURF_TIERS[i][1]; return 0.5; }
   function nextTier(n) { for (var i = TURF_TIERS.length - 1; i >= 0; i--) if (TURF_TIERS[i][0] > (n || 0)) return TURF_TIERS[i]; return null; }
-  function turfSizeText(n, isNew) {
-    if (isNew) return "Turf starts at <b>1 km</b> and grows as members join: 1.5 km at 5 members, 2 km at 10, 3 km at 20, 4 km at 30, 5 km at 40, 7 km at 50.";
+  // a crew with a fixed turf size (set by Street Archive, update-57) ignores the tiers
+  function crewTurfKm(id, n) { var c = crewById[id]; return (c && c.fixedKm) || turfKm(n == null ? MEMBERS_N[id] : n); }
+  function turfSizeText(n, isNew, fixed) {
+    if (isNew) return "Turf starts at <b>0.5 km</b> and grows as members join: 1 km at 9 members, 1.5 km at 13, 2 km at 17, 3 km at 25, 4 km at 33, 5 km at 41, 7 km at 51.";
+    if (fixed) return "Turf size: <b>" + fixed + " km</b>.";
     var nx = nextTier(n);
     return "Turf size: <b>" + turfKm(n) + " km</b> with " + n + " member" + (n === 1 ? "" : "s") + "." +
       (nx ? " Grows to " + nx[1] + " km at " + nx[0] + " members." : " That's the biggest turf there is 🏆");
@@ -99,7 +102,7 @@
     return { id: str(r.id), name: str(r.name), area: str(r.area), link: str(r.link), links: links, logo: goodLogo(logo),
       color: /^#[0-9a-f]{6}$/i.test(str(r.color)) ? str(r.color) : "#ff3b3b",
       tags: str(r.tags) ? str(r.tags).split(",").map(str).filter(Boolean) : [],
-      turf: { center: [lat, lng], radius: Math.round(Math.min(MAX_TURF_KM, num(r.radius_km) || 3) * 1000) }, verified: !!r.verified,
+      turf: { center: [lat, lng], radius: Math.round(Math.min(MAX_TURF_KM, num(r.radius_km) || 3) * 1000) }, verified: !!r.verified, fixedKm: num(r.turf_fixed_km) || null,
       club: ["car", "motor", "mixed"].indexOf(str(r.club)) > -1 ? str(r.club) : "car", _src: "sheet" };
   }
   function splitTags(v) { return str(v) ? str(v).split(",").map(str).filter(Boolean) : []; }
@@ -577,7 +580,7 @@
         (c.logo ? "<img src='" + esc(thumb(c.logo)) + "' alt=''>" : "") +
         "<div>" + (link && !many ? "<a href='" + esc(link) + "' target='_blank' rel='noopener'>" + esc(c.name) + " ↗</a>" : "<b>" + esc(c.name) + "</b>") +
         (c.verified ? " <span class='verified' title='Verified crew'>✔</span>" : "") + plusBadge(c) + "<br>" + clubTag(c) +
-        (MEMBERS_N[c.id] ? " <span class='muted small'>· " + turfKm(MEMBERS_N[c.id]) + " km turf</span>" : "") + (c.plus ? "<br>" + plusLook(c, many ? null : lookOf(t, c)) : "") +
+        (MEMBERS_N[c.id] ? " <span class='muted small'>· " + crewTurfKm(c.id) + " km turf</span>" : "") + (c.plus ? "<br>" + plusLook(c, many ? null : lookOf(t, c)) : "") +
         (!many && c.tags && c.tags.length ? "<br>" + c.tags.map(function (x) { return "<span class='tag tag-type'>" + esc(x) + "</span>"; }).join("") : "") +
         "</div></div>";
       if (!many) { html += head + crewButtons(c) + adminButtons("crew", c); return; }
@@ -627,7 +630,7 @@
       html += "<button type='button' class='spot-row' data-spot-crew='" + esc(c.id) + "'><div class='crew-row' style='--c:" + esc(c.color) + "'>" +
         (c.logo ? "<img src='" + esc(thumb(c.logo)) + "' alt=''>" : "") + "<div><b>" + esc(c.name) + "</b>" +
         (c.verified ? " <span class='verified' title='Verified crew'>✔</span>" : "") + plusBadge(c) + "<br>" + clubTag(c) +
-        (MEMBERS_N[c.id] ? " <span class='muted small'>· " + turfKm(MEMBERS_N[c.id]) + " km turf</span>" : "") + "</div></div><span class='spot-chev'>›</span></button>";
+        (MEMBERS_N[c.id] ? " <span class='muted small'>· " + crewTurfKm(c.id) + " km turf</span>" : "") + "</div></div><span class='spot-chev'>›</span></button>";
     });
     ps.forEach(function (x) {
       var k = catOf(x.p), area = x.br ? x.br.area : x.p.area;
@@ -2676,11 +2679,11 @@
     }
     if (canMembers && !hasOwner) h += "<p class='crew-note'>This crew has no leader yet. When its leader asks to join, tap <b>Accept as owner</b>.</p>";
     if (canMembers && c.turf) {
-      h += "<h5>Turf locations <b>" + (1 + extras.length) + "</b></h5><p class='turf-size-note'>" + turfSizeText(active.length) + "</p><ul class='member-list'>" +
-        "<li><span class='mname'>" + esc(c.area || "Main turf") + "<small>Main · " + turfKm(active.length) + " km</small></span>" +
+      h += "<h5>Turf locations <b>" + (1 + extras.length) + "</b></h5><p class='turf-size-note'>" + turfSizeText(active.length, false, c.fixedKm) + "</p><ul class='member-list'>" +
+        "<li><span class='mname'>" + esc(c.area || "Main turf") + "<small>Main · " + crewTurfKm(c.id, active.length) + " km</small></span>" +
         "<button class='btn sm' data-turf-show='" + esc(c.turf.center.join(",")) + "'>Show</button></li>" +
         extras.map(function (x) {
-          return "<li><span class='mname'>" + esc(x.area || "Extra turf") + "<small>" + turfKm(active.length) + " km</small></span><span class='mbtns'>" +
+          return "<li><span class='mname'>" + esc(x.area || "Extra turf") + "<small>" + crewTurfKm(c.id, active.length) + " km</small></span><span class='mbtns'>" +
             "<button class='btn sm' data-turf-show='" + esc(x.lat + "," + x.lng) + "'>Show</button>" +
             "<button class='btn sm' data-turf-edit='" + esc(x.id) + "'>Edit</button>" +
             "<button class='btn sm btn-danger' data-turf-del='" + esc(x.id) + "'>Remove</button></span></li>";
@@ -4184,7 +4187,7 @@
   }
   function fillTurfSize(crewId) {
     var id = crewId || (editing && editing.kind === "crew" ? editing.id : "");
-    $$("[data-turf-size]").forEach(function (el) { el.innerHTML = id ? turfSizeText(MEMBERS_N[id] || 0) : turfSizeText(0, true); });
+    $$("[data-turf-size]").forEach(function (el) { el.innerHTML = id ? turfSizeText(MEMBERS_N[id] || 0, false, (crewById[id] || {}).fixedKm) : turfSizeText(0, true); });
   }
   function openTurfForm(crewId, turf) {
     turfEditing = { mode: "crew", crew_id: crewId, id: turf ? turf.id : null };
