@@ -16,7 +16,15 @@
   var BE = window.SA_BACKEND;          // null = no database configured
   var API = BE ? "supabase" : "";
   function cacheGet() { try { return JSON.parse(localStorage.getItem("sa:remote") || "null"); } catch (e) { return null; } }
-  function cacheSet(d) { try { localStorage.setItem("sa:remote", JSON.stringify(d)); } catch (e) {} }
+  function cacheSet(d) {
+    try { d._at = Date.now(); d._uid = BE && BE.user ? ((BE.user() || {}).id || "") : ""; localStorage.setItem("sa:remote", JSON.stringify(d)); localStorage.removeItem("sa:dirty"); } catch (e) {}
+  }
+  // Dec 16: reopening / refreshing within 2 minutes reuses the saved copy instead of asking the database again (fewer requests + log lines).
+  // Not when someone else signed in, or after this browser changed anything (backend.js marks "sa:dirty").
+  function cacheFresh(uid) {
+    var c = cacheGet(), dirty = false; try { dirty = !!localStorage.getItem("sa:dirty"); } catch (e) {}
+    return c && !dirty && c._at && Date.now() - c._at < 2 * 60 * 1000 && c._uid === uid && Array.isArray(c.events) ? c : null;
+  }
   var started = false;
   function go(remote, note) {
     if (started) return; started = true;
@@ -26,9 +34,13 @@
   if (!API) go(null);
   else {
     var timer = setTimeout(function () { var c = cacheGet(); go(c, c ? "Showing saved data — live list is slow to load." : "Couldn't load submitted meets right now."); }, 6000);
-    BE.load().then(function (d) {
-      if (!d || !Array.isArray(d.events)) throw new Error("bad data");
-      cacheSet(d); clearTimeout(timer); go(d);
+    BE.ready.then(function () {
+      var fresh = cacheFresh(BE.user ? ((BE.user() || {}).id || "") : "");
+      if (fresh) { clearTimeout(timer); go(fresh); return; }
+      return BE.load().then(function (d) {
+        if (!d || !Array.isArray(d.events)) throw new Error("bad data");
+        cacheSet(d); clearTimeout(timer); go(d);
+      });
     }).catch(function () { clearTimeout(timer); var c = cacheGet(); go(c, c ? "Offline — showing saved data." : ""); });
   }
 
@@ -2242,7 +2254,8 @@
   window.addEventListener("focus", function () { refreshLive(); });
   setInterval(function () { refreshLive(true); }, 90000);
   var MEMBERS_N = {};     // crew_id -> active member count
-  if (BE) BE.memberCounts().then(function (n) { MEMBERS_N = n || {}; }).catch(function () {});
+  if (REMOTE.members) MEMBERS_N = REMOTE.members;   // came with the map data (update-61)
+  else if (BE) BE.memberCounts().then(function (n) { MEMBERS_N = n || {}; }).catch(function () {});
   function runsCrew(id) { var m = MY[id]; return !!(m && m.status === "active" && (m.role === "owner" || m.role === "admin")); }
   function memberOf(id) { var m = MY[id]; return !!(m && m.status === "active"); }
   function loadMyPlaces() {
