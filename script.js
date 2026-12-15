@@ -2397,6 +2397,7 @@
     if (!chip) { chip = document.createElement("div"); chip.id = "plus-prev-chip"; document.body.appendChild(chip); }
     var ae = document.activeElement;   // don't rebuild while they're dragging the colour picker in the bar
     if (ae && chip.contains(ae) && ae.matches("[data-plus-c2],[data-plus-c1]")) return;
+    var oldRow = chip.querySelector(".pp-looks"), keepX = oldRow ? oldRow.scrollLeft : 0;   // phones: don't jump back to the first look (Dec 16)
     var short = { neon: "Neon", carbon: "Carbon", checker: "Checker", twotone: "Two-tone", burnout: "Burnout", smoke: "Smoke", tacho: "Tacho", stripes: "Stripes", underglow: "Underglow", chameleon: "Chameleon" };
     chip.innerHTML = "<span class='pp-eye' title='Preview — only you see this'>👀</span><div class='pp-looks'>" + Object.keys(PLUS_STYLES).map(function (k) {
         return "<button type='button' class='pp-look" + (k === PLUSPREV.style ? " on" : "") + "' data-plus-prev-pick='" + k + "'>" + short[k] + "</button>";
@@ -2404,6 +2405,12 @@
       "<label class='pp-c2' title='Crew colour'><input type='color' data-plus-c1 value='" + esc(crewCol(crewById[PLUSPREV.crewId] || {})) + "' aria-label='Crew colour'></label>" +
       (TWO_COLOR[PLUSPREV.style] ? "<label class='pp-c2' title='Second colour'><input type='color' data-plus-c2 value='" + esc(plusPick.color2) + "' aria-label='Second colour'></label>" : "") +
       "<button type='button' class='pp-get' data-plus-prev-get>Get it</button><button type='button' class='pp-x' data-plus-prev-stop aria-label='Stop preview'>✕</button>";
+    var row = chip.querySelector(".pp-looks"), on = row && row.querySelector(".pp-look.on");
+    if (row) {
+      row.scrollLeft = keepX;
+      if (on && (on.offsetLeft < row.scrollLeft || on.offsetLeft + on.offsetWidth > row.scrollLeft + row.clientWidth))
+        row.scrollLeft = Math.max(0, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2);   // opened from the panel: show the picked look
+    }
   }
   document.addEventListener("click", function (e) {
     var stopBtn = e.target.closest("[data-plus-prev-stop]");
