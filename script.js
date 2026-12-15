@@ -83,14 +83,20 @@
   function str(v) { return v == null ? "" : String(v).trim(); }
   function goodLogo(v) { v = str(v); return /^https:\/\//i.test(v) || /^club_logos\/[\w.\-]+$/i.test(v) ? v : ""; }
   // Small copy of an uploaded photo ("-t.jpg", update 28). Anything else (Google photos, club_logos/) is left alone.
-  function thumb(u) { u = str(u); return /\/storage\/v1\/object\/public\/(cars|avatars)\/.+\.jpg$/i.test(u) && !/-t\.jpg$/i.test(u) ? u.replace(/\.jpg$/i, "-t.jpg") : u; }
+  // Car photos use the lighter "-s.jpg" (update-58); if it isn't there yet, the error handler below tries "-t.jpg", then the full photo.
+  function thumb(u) {
+    u = str(u);
+    if (!/\/storage\/v1\/object\/public\/(cars|avatars)\/.+\.jpg$/i.test(u) || /-[ts]\.jpg$/i.test(u)) return u;
+    return u.replace(/\.jpg$/i, /\/public\/cars\//i.test(u) ? "-s.jpg" : "-t.jpg");
+  }
   // If a small copy doesn't exist yet (older uploads), quietly fall back to the full photo.
   document.addEventListener("error", function (e) {
     var t = e.target;
     if (!t || t.tagName !== "IMG" || t.dataset.full) return;
-    var m = /^(.+\/storage\/v1\/object\/public\/(?:cars|avatars)\/.+)-t\.jpg$/i.exec(t.getAttribute("src") || "");
+    var m = /^(.+\/storage\/v1\/object\/public\/(?:cars|avatars)\/.+)-([ts])\.jpg$/i.exec(t.getAttribute("src") || "");
     if (!m) return;
     e.stopImmediatePropagation(); e.stopPropagation();
+    if (m[2].toLowerCase() === "s") { t.src = m[1] + "-t.jpg"; return; }   // light copy missing → older small copy
     t.dataset.full = "1"; t.src = m[1] + ".jpg";
   }, true);
   function remoteCrew(r) {
@@ -1941,7 +1947,15 @@
           "</td><td>" + x.signups + "</td><td>" + x.joins + "</td><td>" + x.cars + "</td><td>" + x.rsvps + "</td><td>" + x.follows + "</td></tr>";
       }).join("") + "</tbody></table></div>" +
       "<p class='muted small'>Visits = phones/computers that opened the app (each counted once a day, signed in or not; " + (d0.visits ? Math.round((d0.visits_phone || 0) / d0.visits * 100) + "% on phones today" : "phones vs desktop shown once there are visits") +
-      "). Active = signed-in accounts that opened it. Visit counting started the night of Dec 6, 2026, so earlier days show 0. Manila time.</p></li>";
+      "). Active = signed-in accounts that opened it. Visit counting started the night of Dec 6, 2026, so earlier days show 0. Manila time.</p>" +
+      "<p class='small'><button type='button' class='btn sm' id='rebuild-thumbs'>🖼️ Rebuild car thumbnails</button> <span class='muted' id='rebuild-thumbs-msg'>Makes the lighter small copy for older car photos (saves data). Safe to run again.</span></p></li>";
+    var rb = $("#rebuild-thumbs");
+    if (rb) rb.onclick = function () {
+      var msg = $("#rebuild-thumbs-msg"); rb.disabled = true; msg.textContent = "Starting…";
+      api({ action: "rebuild_car_thumbs", progress: function (n, all) { msg.textContent = "Working… " + n + " / " + all + " (keep this open)"; } }).then(function (r) {
+        msg.textContent = r && r.ok ? "Done: " + r.made + " made, " + r.skipped + " already had one" + (r.failed ? ", " + r.failed + " couldn't be read" : "") + "." : "Couldn't run: " + ((r && r.error) || "");
+      }).catch(function (e) { msg.textContent = "Couldn't run: " + (e.message || ""); }).then(function () { rb.disabled = false; });
+    };
   }
   function loadAdmin() {
     var list = $("#admin-list");
