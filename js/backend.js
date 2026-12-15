@@ -137,7 +137,32 @@
   function table(kind) { return { meet: "meets", crew: "crews", place: "places" }[kind]; }
 
   /* ---------- reading the map (public data; crew-only meets appear for members) ---------- */
+  // The map's data in ONE request (update-61, Dec 16): fewer log lines than the 9 separate ones below.
+  // Same shape either way; falls back to the separate requests if map_data() is missing or fails.
+  function mapCrew(c) {
+    return { id: c.id, name: c.name, area: c.area, color: c.color, radius_km: c.radius_km, turf_fixed_km: c.turf_fixed_km, lat: c.lat, lng: c.lng,
+             logo: c.logo_url, link: c.link, links: linksOf(c), tags: (c.tags || []).join(", "), verified: !!c.verified, club: c.club_type || "car" };
+  }
+  function mapMeet(m) {
+    return { id: m.id, title: m.title, type: m.type, audience: m.audience || "all", route: Array.isArray(m.route) ? m.route : null, host: m.host_crew || "", visibility: m.visibility,
+             start: toLocal(m.start_at), end: toLocal(m.end_at), place: m.place, lat: m.lat, lng: m.lng,
+             details: m.details, link: m.link, by_id: m.created_by || "", by: m.author && m.author.display_name ? m.author.display_name : "" };
+  }
+  function mapPlace(p) {
+    return { id: p.id, name: p.name, category: p.category, tags: (p.tags || []).join(", "), area: p.area,
+             lat: p.lat, lng: p.lng, phone: p.phone, hours: p.hours, link: p.link, details: p.details, photo: p.photo_url || "" };
+  }
   function load() {
+    return ready.then(function () { return sb.rpc("map_data"); }).then(function (r) {
+      var d = r && !r.error ? r.data : null;
+      if (!d || !Array.isArray(d.crews) || !Array.isArray(d.meets)) return loadSeparate();
+      var going = {}; Object.keys(d.going || {}).forEach(function (k) { going[k] = Number(d.going[k]) || 0; });
+      var members = {}; Object.keys(d.members || {}).forEach(function (k) { members[k] = Number(d.members[k]) || 0; });
+      return { going: going, members: members, turfs: d.turfs || [], branches: d.branches || [], plus: d.plus || [], plus_looks: d.plus_looks || [],
+               crews: d.crews.map(mapCrew), events: d.meets.map(mapMeet), places: (d.places || []).map(mapPlace) };
+    }, function () { return loadSeparate(); });
+  }
+  function loadSeparate() {
     return ready.then(function () {
       return Promise.all([
         sb.from("crews").select("id,name,area,color,radius_km,turf_fixed_km,lat,lng,logo_url,link,links,tags,verified,club_type").eq("status", "live").then(function (r) {   // turf_fixed_km = update-57
@@ -164,19 +189,9 @@
         branches: res[5] && !res[5].error ? res[5].data : [],
         plus: res[6] && !res[6].error ? res[6].data : [],
         plus_looks: res[7] && !res[7].error ? res[7].data : [],
-        crews: res[0].data.map(function (c) {
-          return { id: c.id, name: c.name, area: c.area, color: c.color, radius_km: c.radius_km, turf_fixed_km: c.turf_fixed_km, lat: c.lat, lng: c.lng,
-                   logo: c.logo_url, link: c.link, links: linksOf(c), tags: (c.tags || []).join(", "), verified: !!c.verified, club: c.club_type || "car" };
-        }),
-        events: res[1].data.map(function (m) {
-          return { id: m.id, title: m.title, type: m.type, audience: m.audience || "all", route: Array.isArray(m.route) ? m.route : null, host: m.host_crew || "", visibility: m.visibility,
-                   start: toLocal(m.start_at), end: toLocal(m.end_at), place: m.place, lat: m.lat, lng: m.lng,
-                   details: m.details, link: m.link, by_id: m.created_by || "", by: m.author && m.author.display_name ? m.author.display_name : "" };
-        }),
-        places: res[2].data.map(function (p) {
-          return { id: p.id, name: p.name, category: p.category, tags: (p.tags || []).join(", "), area: p.area,
-                   lat: p.lat, lng: p.lng, phone: p.phone, hours: p.hours, link: p.link, details: p.details, photo: p.photo_url || "" };
-        })
+        crews: res[0].data.map(mapCrew),
+        events: res[1].data.map(mapMeet),
+        places: res[2].data.map(mapPlace)
       };
     });
   }
@@ -1009,7 +1024,12 @@
   }
 
   /* ---------- one entry point, same answers the old Sheet backend gave ---------- */
+  // Actions that only read. Anything else may change what the map shows, so the saved map copy (script.js, 2 min) is marked stale.
+  var READS = {}; ("admin_counts admin_list admin_stats alerts_get crew_panel crew_rankings digest_pings_get feed feed_newest feedback_list follow_list " +
+    "follow_pings_get follow_state get goal_get join_requests media_requests mine my_basics my_crews my_follows my_rsvps plook_mine plus_admin plus_orders " +
+    "profile respect_counts rotw suggestions updates_list whoami track_visit").split(" ").forEach(function (k) { READS[k] = 1; });
   function call(d) {
+    if (d && !READS[d.action]) { try { localStorage.setItem("sa:dirty", "1"); } catch (e) {} }
     return ready.then(function () {
       if (!uid()) return { ok: false, auth: true, error: "Please sign in." };
       if (d.action === "whoami") return whoami();
