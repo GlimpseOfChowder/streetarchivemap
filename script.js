@@ -487,11 +487,13 @@
     var stops = function (el, list) { list.forEach(function (x) { svgEl("stop", { offset: x[0], "stop-color": x[1], "stop-opacity": x[2] == null ? "1" : String(x[2]) }, el); }); return el; };
     var glowFill = function (from) { stops(svgEl("radialGradient", { id: id }, defs), [[from, col, 0.03], ["100%", col, 0.2]]); return "url(#" + id + ")"; };
     if (st === "smoke") {
-      if (!document.getElementById("sa-smoke")) {   // one shared filter: wavy, blurred edge like tire smoke
-        var f = svgEl("filter", { id: "sa-smoke", x: "-20%", y: "-20%", width: "140%", height: "140%" }, defs);
-        svgEl("feTurbulence", { type: "fractalNoise", baseFrequency: "0.05", numOctaves: "2", seed: "4", result: "n" }, f);
-        svgEl("feDisplacementMap", { "in": "SourceGraphic", in2: "n", scale: "10", xChannelSelector: "R", yChannelSelector: "G", result: "d" }, f);
-        svgEl("feGaussianBlur", { "in": "d", stdDeviation: "2.2" }, f);
+      if (!document.getElementById("sa-smoke-1")) {   // shared filters: wavy, blurred edge like tire smoke — 3 strengths, picked by on-screen size (fitSmoke)
+        [["0.05", 10, 2.2], ["0.025", 22, 3], ["0.013", 42, 4.5]].forEach(function (v, i) {
+          var f = svgEl("filter", { id: "sa-smoke-" + (i + 1), x: "-25%", y: "-25%", width: "150%", height: "150%" }, defs);
+          svgEl("feTurbulence", { type: "fractalNoise", baseFrequency: v[0], numOctaves: "3", seed: "4", result: "n" }, f);
+          svgEl("feDisplacementMap", { "in": "SourceGraphic", in2: "n", scale: String(v[1]), xChannelSelector: "R", yChannelSelector: "G", result: "d" }, f);
+          svgEl("feGaussianBlur", { "in": "d", stdDeviation: String(v[2]) }, f);
+        });
       }
       return { fillColor: glowFill("50%"), color: "#e9edf2", weight: 11, opacity: 0.5, className: "turf-plus turf-smoke" };
     }
@@ -516,6 +518,17 @@
     return { fillColor: "url(#" + id + ")", weight: 9, opacity: 0.85, dashArray: "3 5", className: "turf-plus turf-burnout" };
   }
 
+  // Smoke Show turfs (Dec 16): the smoke effect is in screen pixels, so a big circle (desktop, zoomed in) looked like a plain ring.
+  // Pick a stronger smoke + wider haze for bigger circles; re-checked after every zoom and preview.
+  function fitSmoke() {
+    $$(".turf-plus").forEach(function (p) {
+      if (!p.classList.contains("turf-smoke")) { p.style.removeProperty("--smoke"); p.style.removeProperty("stroke-width"); return; }
+      var r = 50; try { r = p.getBBox().width / 2; } catch (e) {}
+      var k = r < 70 ? 1 : r < 170 ? 2 : 3;
+      p.style.setProperty("--smoke", "url(#sa-smoke-" + k + ")");
+      p.style.setProperty("stroke-width", [11, 18, 28][k - 1] + "px");
+    });
+  }
   // Every turf location: each crew's main turf + any extra locations it added (same name & logo).
   // Turfs that share (roughly) the same centre are drawn as one (striped in both crews' colours).
   var EXTRA_TURFS = (REMOTE.turfs || []).filter(function (x) { return crewById[x.crew_id] && num(x.lat) !== null && num(x.lng) !== null; });
@@ -602,7 +615,7 @@
       .sort(function (a, b) { return b.radius - a.radius; })
       .forEach(function (t) { t._base.bringToFront(); t._shape.bringToFront(); });
   }
-  raisePlusTurfs();
+  raisePlusTurfs(); fitSmoke(); map.on("zoomend", fitSmoke);
 
   function turfPopup(t, only) {   // only = one crew from a shared turf (opened from the list, with "‹ Back")
     var area = t.area || t.crews[0].area || "";
@@ -2324,7 +2337,7 @@
       if (it.t._shape._path) { it.t._shape._path.setAttribute("class", it.cls || ""); }
       it.t._marker.setIcon(it.icon);
     });
-    PLUSPREV = null;
+    PLUSPREV = null; fitSmoke();
     var chip = $("#plus-prev-chip"); if (chip) chip.remove();
     $$(".plus-prev-note").forEach(function (n) { n.hidden = true; });
   }
@@ -2357,7 +2370,7 @@
       if (nm && solo) nm.className = nm.className.replace(/\s*plus-name-\w+/g, "") + " plus-name-" + style;
     });
     $$(".plus-prev-note").forEach(function (n) { n.hidden = false; n.querySelector("b").textContent = PLUS_STYLES[style]; });
-    showPlusPreviewChip();   // stays on screen (also after the panel closes) until they stop it
+    fitSmoke(); showPlusPreviewChip();   // stays on screen (also after the panel closes) until they stop it
   }
   function showPlusPreviewChip() {
     if (!PLUSPREV) return;

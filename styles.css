@@ -1347,7 +1347,7 @@ body.lb-open { overflow: hidden; }
 .blip-name.plus-name-underglow { text-shadow: 0 6px 10px var(--c), 0 0 3px #000, 0 2px 4px #000; }
 .blip-name.plus-name-chameleon { text-shadow: 0 0 6px #7c5cff, 0 0 3px #000, 0 2px 4px #000; }
 /* turfs: the moving ones only animate when zoomed in (map gets .turf-anim at zoom 13+) */
-.turf-smoke { filter: url(#sa-smoke) drop-shadow(0 0 4px var(--c)); }
+.turf-smoke { filter: var(--smoke, url(#sa-smoke-1)) drop-shadow(0 0 4px var(--c)); }
 .turf-tacho { filter: drop-shadow(0 0 3px var(--c)); }
 .turf-underglow { filter: drop-shadow(0 7px 8px var(--c)) drop-shadow(0 2px 3px var(--c)); }
 .turf-chameleon { filter: drop-shadow(0 0 5px #7c5cff); }
