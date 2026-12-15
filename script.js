@@ -36,13 +36,13 @@
   var CFG = window.SA_CONFIG || {};
   var MAX_TURF_KM = 7;   // biggest turf circle (km radius) — matches the top tier below and turf_km() in the database
   // Turf size grows with the crew (update-20: the database sets it from the active member count).
-  var TURF_TIERS = [[51, 7], [41, 5], [33, 4], [25, 3], [17, 2], [13, 1.5], [9, 1], [0, 0.5]];   // update-57   // [members at least, km]
+  var TURF_TIERS = [[51, 7], [41, 5], [33, 4], [25, 3], [17, 2], [13, 1.5], [10, 1.1], [6, 0.8], [0, 0.5]];   // update-60   // [members at least, km]
   function turfKm(n) { for (var i = 0; i < TURF_TIERS.length; i++) if ((n || 0) >= TURF_TIERS[i][0]) return TURF_TIERS[i][1]; return 0.5; }
   function nextTier(n) { for (var i = TURF_TIERS.length - 1; i >= 0; i--) if (TURF_TIERS[i][0] > (n || 0)) return TURF_TIERS[i]; return null; }
   // a crew with a fixed turf size (set by Street Archive, update-57) ignores the tiers
   function crewTurfKm(id, n) { var c = crewById[id]; return (c && c.fixedKm) || turfKm(n == null ? MEMBERS_N[id] : n); }
   function turfSizeText(n, isNew, fixed) {
-    if (isNew) return "Turf starts at <b>0.5 km</b> and grows as members join: 1 km at 9 members, 1.5 km at 13, 2 km at 17, 3 km at 25, 4 km at 33, 5 km at 41, 7 km at 51.";
+    if (isNew) return "Turf starts at <b>0.5 km</b> and grows as members join: 0.8 km at 6 members, 1.1 km at 10, 1.5 km at 13, 2 km at 17, 3 km at 25, 4 km at 33, 5 km at 41, 7 km at 51.";
     if (fixed) return "Turf size: <b>" + fixed + " km</b>.";
     var nx = nextTier(n);
     return "Turf size: <b>" + turfKm(n) + " km</b> with " + n + " member" + (n === 1 ? "" : "s") + "." +
