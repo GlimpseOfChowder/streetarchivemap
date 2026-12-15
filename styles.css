@@ -769,7 +769,7 @@ a.mname { color: var(--text); text-decoration: none; }
   .round.emo span { font-size: 16px; }
   .hud-controls { gap: 6px; }
   #btn-more { display: grid; }
-  .hud-controls:not(.open) #btn-car, .hud-controls:not(.open) #btn-motor,
+  .hud-controls:not(.open) #btn-car, .hud-controls:not(.open) #btn-motor, .hud-controls:not(.open) #btn-meets,
   .hud-controls:not(.open) #btn-places, .hud-controls:not(.open) #btn-turf { display: none; }
   .leaflet-popup-content { max-height: calc(100dvh - 190px); overflow-y: auto; overscroll-behavior: contain; }
   .hud-controls.open #btn-locate, .hud-controls.open #btn-layer { display: none; }

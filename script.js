@@ -735,7 +735,7 @@
     box.scrollTop = 0; spotRemeasure();
   });
 
-  // Car club / motor club filters (car & motor clubs show while either one is on)
+  // Car club / motor club filters (car & motor clubs show while either one is on). Crews only: meets have their own 🏁 button (Dec 16).
   var showClub = { car: true, motor: true };
   function turfVisible(t) {
     return t.crews.some(function (c) { var k = c.club || "car"; return k === "mixed" ? (showClub.car || showClub.motor) : showClub[k]; });
@@ -748,11 +748,6 @@
       else { if (t._base) turfLayer.removeLayer(t._base); turfLayer.removeLayer(t._shape); blipLayer.removeLayer(t._marker); }
     });
     raisePlusTurfs();
-    Object.keys(meetMarker).forEach(function (id) {
-      var e = eventById[id], m = meetMarker[id]; if (!e || !m) return;
-      var on = e.audience === "all" ? (showClub.car || showClub.motor) : showClub[e.audience];
-      if (on) { if (!meetLayer.hasLayer(m)) meetLayer.addLayer(m); } else meetLayer.removeLayer(m);
-    });
     ["car", "motor"].forEach(function (k) { var b = $("#btn-" + k); b.classList.toggle("active", showClub[k]); b.setAttribute("aria-pressed", showClub[k] ? "true" : "false"); });
   }
   ["car", "motor"].forEach(function (k) {
@@ -761,6 +756,12 @@
     };
   });
 
+  // 🏁 Meets on/off (Dec 16) — separate from the car/motor club buttons
+  function setMeetsShown(on) {
+    if (on) map.addLayer(meetLayer); else { map.removeLayer(meetLayer); if (typeof hideRouteLine === "function") hideRouteLine(); }
+    var b = $("#btn-meets"); if (b) { b.classList.toggle("active", on); b.setAttribute("aria-pressed", on ? "true" : "false"); }
+  }
+  $("#btn-meets").onclick = function () { map.closePopup(); setMeetsShown(!map.hasLayer(meetLayer)); };
   $("#btn-turf").onclick = function () {
     var on = map.hasLayer(turfLayer);
     if (on) map.removeLayer(turfLayer); else map.addLayer(turfLayer);
@@ -1106,7 +1107,8 @@
   function focusMeet(id) {
     var e = eventById[id], m = meetMarker[id];
     if (!e) { toast("That meet has ended", "Past meets show in the Meets tab for 2 weeks after they end."); return; }
-    if (m && !meetLayer.hasLayer(m)) { if (e.audience === "motor") showClub.motor = true; else showClub.car = true; applyClubFilter(); }
+    if (!map.hasLayer(meetLayer)) setMeetsShown(true);
+    if (m && !meetLayer.hasLayer(m)) meetLayer.addLayer(m);
     closePanelOnMobile();
     map.flyTo(e.coords, Math.max(map.getZoom(), 14), { duration: 0.8 });
     map.once("moveend", function () {
