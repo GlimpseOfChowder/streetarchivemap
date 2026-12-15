@@ -756,6 +756,12 @@
         if (r.error) throw r.error; return { ok: true, items: r.data || [] };
       });
   }
+  // Crew colour straight from the Crew Plus box / preview bar (Dec 16). Same rules as the edit form (crew admins; shows in admin "edited").
+  function crewColor(d) {
+    var col = String(d.color || "");
+    if (!/^#[0-9a-f]{6}$/i.test(col)) return Promise.resolve({ ok: false, error: "Pick a colour first." });
+    return sb.from("crews").update({ color: col }).eq("id", d.crew_id).select("id").then(expectOne);
+  }
   function plusSetStyle(d) {
     return sb.rpc("set_crew_plus_style", { p_crew: d.crew_id, p_style: d.style || "", p_color2: d.color2 || "" }).then(function (r) {
       return r.error ? { ok: false, error: r.error.message || "Couldn't save." } : { ok: true };
@@ -1071,6 +1077,7 @@
       if (d.action === "plus_order") return plusOrderCreate(d);
       if (d.action === "plus_orders") return plusOrders(d);
       if (d.action === "plus_style") return plusSetStyle(d);
+      if (d.action === "crew_color") return crewColor(d);
       if (d.action === "plook_mine") return profileLooksMine();
       if (d.action === "plook_order") return profileOrderCreate(d);
       if (d.action === "plook_set") return profileLookSet(d);
