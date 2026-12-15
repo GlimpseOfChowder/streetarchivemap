@@ -137,7 +137,9 @@
   function load() {
     return ready.then(function () {
       return Promise.all([
-        sb.from("crews").select("id,name,area,color,radius_km,lat,lng,logo_url,link,links,tags,verified,club_type").eq("status", "live"),
+        sb.from("crews").select("id,name,area,color,radius_km,turf_fixed_km,lat,lng,logo_url,link,links,tags,verified,club_type").eq("status", "live").then(function (r) {   // turf_fixed_km = update-57
+          return r.error ? sb.from("crews").select("id,name,area,color,radius_km,lat,lng,logo_url,link,links,tags,verified,club_type").eq("status", "live") : r;
+        }),
         sb.from("meets").select("id,title,type,audience,route,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,created_by,author:created_by(display_name)").eq("status", "live")
           .gte("start_at", new Date(Date.now() - 16 * 864e5).toISOString()),   // Dec 15: only meets the app can still show (past meets list = 14 days); older ones stay in the database
         sb.from("places").select("id,name,category,tags,area,lat,lng,phone,hours,link,details,photo_url").eq("status", "live"),
@@ -160,7 +162,7 @@
         plus: res[6] && !res[6].error ? res[6].data : [],
         plus_looks: res[7] && !res[7].error ? res[7].data : [],
         crews: res[0].data.map(function (c) {
-          return { id: c.id, name: c.name, area: c.area, color: c.color, radius_km: c.radius_km, lat: c.lat, lng: c.lng,
+          return { id: c.id, name: c.name, area: c.area, color: c.color, radius_km: c.radius_km, turf_fixed_km: c.turf_fixed_km, lat: c.lat, lng: c.lng,
                    logo: c.logo_url, link: c.link, links: linksOf(c), tags: (c.tags || []).join(", "), verified: !!c.verified, club: c.club_type || "car" };
         }),
         events: res[1].data.map(function (m) {
