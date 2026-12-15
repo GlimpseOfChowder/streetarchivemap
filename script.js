@@ -197,7 +197,7 @@
   var PLUS_STYLES = { neon: "Neon glow", carbon: "Carbon fiber", checker: "Checkered flag", twotone: "Two-tone", burnout: "Burnout",
                       smoke: "Smoke Show", tacho: "Tachometer", stripes: "Racing Stripes", underglow: "Underglow", chameleon: "Chameleon" };   // last 5 = update-59
   var LOOK_N = Object.keys(PLUS_STYLES).length;
-  var TWO_COLOR = { twotone: 1, stripes: 1 };   // looks that use the second colour
+  var TWO_COLOR = { twotone: 1, stripes: 1, underglow: 1 };   // looks that use the second colour (Underglow = the glow colour)
   // Owned looks (update-42): ₱249 per look / ₱499 all looks, forever. A monthly (₱149) unlocks every look until monthly_until.
   var PLUS_OWNED = {};
   (REMOTE.plus_looks || []).forEach(function (l) { if (PLUS_STYLES[l.style]) (PLUS_OWNED[l.crew_id] = PLUS_OWNED[l.crew_id] || []).push(l.style); });
@@ -506,7 +506,10 @@
       stops(lg2, [["0.33", col, 0.1], ["0.33", sc, 0.55], ["0.45", sc, 0.55], ["0.45", col, 0.1], ["0.55", col, 0.1], ["0.55", sc, 0.55], ["0.67", sc, 0.55], ["0.67", col, 0.1]]);
       return { fillColor: "url(#" + id + ")", color: col, weight: 3, opacity: 1, className: "turf-plus turf-stripes" };
     }
-    if (st === "underglow") return { fillColor: glowFill("55%"), color: col, weight: 3, opacity: 0.9, className: "turf-plus turf-underglow" };
+    if (st === "underglow") {   // second colour = the LED glow, crew colour = the outline
+      stops(svgEl("radialGradient", { id: id }, defs), [["55%", c2 || col, 0.03], ["100%", c2 || col, 0.24]]);
+      return { fillColor: "url(#" + id + ")", color: col, weight: 3, opacity: 0.9, className: "turf-plus turf-underglow" };
+    }
     if (st === "chameleon") {   // colour-shift paint, starting from the crew colour
       var hues = [["0", col], ["0.35", "#7c5cff"], ["0.65", "#ff4fd8"], ["1", "#ffb020"]];
       stops(svgEl("linearGradient", { id: id + "-s", x1: "0", y1: "0", x2: "1", y2: "1" }, defs), hues);
@@ -583,7 +586,7 @@
       turfLayer.addLayer(t._base);
     }
     turfLayer.addLayer(shape);
-    if (solo && solo.plus && shape._path) shape._path.style.setProperty("--c", solo.color);
+    if (solo && solo.plus && shape._path) { shape._path.style.setProperty("--c", solo.color); shape._path.style.setProperty("--c2", solo.plus.color2 || solo.color); }
 
     var pos = t.center || shape.getBounds().getCenter();
     var stack = t.crews.map(function (c) {
@@ -2330,11 +2333,13 @@
   function plusOwned(id) { var c = crewById[id]; return (c && c.plus && c.plus.owned) || PLUS_OWNED[id] || []; }
   // ---- Preview a look on the map (Dec 4): only on this device, nothing is saved or bought ----
   var PLUSPREV = null, plusKeepPick = false;   // { crewId, style, tid, items: [{ t, icon, opts, cls }] }
+  var PREV_SEQ = 0;
   function stopPlusPreview() {
     if (!PLUSPREV) return;
+    $$("[id^='plusprev-']").forEach(function (el) { el.remove(); });   // old preview gradients
     PLUSPREV.items.forEach(function (it) {
       it.t._shape.setStyle(Object.assign({ dashArray: null }, it.opts));
-      if (it.t._shape._path) { it.t._shape._path.setAttribute("class", it.cls || ""); }
+      if (it.t._shape._path) { it.t._shape._path.setAttribute("class", it.cls || ""); it.t._shape._path.style.setProperty("--c", it.c0); }
       it.t._marker.setIcon(it.icon);
     });
     PLUSPREV = null; fitSmoke();
@@ -2345,29 +2350,30 @@
   function previewPlus(crewId, style, color2, tid) {
     var c = crewById[crewId]; if (!c || !PLUS_STYLES[style]) return;
     stopPlusPreview();
-    var fake = Object.assign({}, c, { plus: { style: style, color2: color2 || "#7c5cff" } });
+    var col1 = crewCol(c), fake = Object.assign({}, c, { color: col1, plus: { style: style, color2: color2 || "#7c5cff" } });
     PLUSPREV = { crewId: crewId, style: style, tid: tid || null, items: [] };
     turfs.forEach(function (t, i) {
       if (t.crews.indexOf(c) < 0 || !t._marker || !t._shape) return;
       if (tid ? t.tid !== tid : (c.plus && t.crews.length === 1 && lookOf(t, c) !== c.plus.style)) return;   // own-look turfs keep theirs
-      var it = { t: t, icon: t._marker.options.icon, opts: Object.assign({}, t._shape.options), cls: t._shape._path ? t._shape._path.getAttribute("class") : "" };
+      var it = { t: t, icon: t._marker.options.icon, opts: Object.assign({}, t._shape.options), cls: t._shape._path ? t._shape._path.getAttribute("class") : "", c0: c.color };
       PLUSPREV.items.push(it);
       var solo = t.crews.length === 1;
       if (solo) {   // turf look (shared spots keep the normal mixed stripes, same as real Plus)
-        var st = plusTurf("plusprev-" + i + "-" + style, fake);
+        var st = plusTurf("plusprev-" + i + "-" + style + "-" + (++PREV_SEQ), fake);
         // start from a clean style so nothing carries over from the previous look (e.g. Checkered's dashes)
-        t._shape.setStyle(Object.assign({}, it.opts, { color: c.color, fillOpacity: 1, dashArray: null, weight: 2, opacity: 0.8 }, st));
-        if (t._shape._path) { t._shape._path.setAttribute("class", "leaflet-interactive " + (st.className || "")); t._shape._path.style.setProperty("--c", c.color); }
+        t._shape.setStyle(Object.assign({}, it.opts, { color: col1, fillOpacity: 1, dashArray: null, weight: 2, opacity: 0.8 }, st));
+        if (t._shape._path) { t._shape._path.setAttribute("class", "leaflet-interactive " + (st.className || "")); t._shape._path.style.setProperty("--c", col1); t._shape._path.style.setProperty("--c2", fake.plus.color2); }
       }
       var el = t._marker.getElement(); if (!el) return;   // pin look
       var slot = el.querySelectorAll(".blip-slot")[t.crews.indexOf(c)];
       if (slot) {
         slot.className = "blip-slot plus plus-" + style;
-        slot.style.setProperty("--c2", fake.plus.color2);
+        slot.style.setProperty("--c", col1); slot.style.setProperty("--c2", fake.plus.color2);
+        var bl = slot.querySelector(".blip"); if (bl) bl.style.setProperty("--c", col1);
         if (!slot.querySelector(".plus-ring")) slot.insertAdjacentHTML("afterbegin", "<span class='plus-ring'></span>");
       }
       var nm = el.querySelector(".blip-name");
-      if (nm && solo) nm.className = nm.className.replace(/\s*plus-name-\w+/g, "") + " plus-name-" + style;
+      if (nm && solo) { nm.className = nm.className.replace(/\s*plus-name-\w+/g, "") + " plus-name-" + style; nm.style.setProperty("--c", col1); }
     });
     $$(".plus-prev-note").forEach(function (n) { n.hidden = false; n.querySelector("b").textContent = PLUS_STYLES[style]; });
     fitSmoke(); showPlusPreviewChip();   // stays on screen (also after the panel closes) until they stop it
@@ -2377,11 +2383,12 @@
     var chip = $("#plus-prev-chip");
     if (!chip) { chip = document.createElement("div"); chip.id = "plus-prev-chip"; document.body.appendChild(chip); }
     var ae = document.activeElement;   // don't rebuild while they're dragging the colour picker in the bar
-    if (ae && chip.contains(ae) && ae.matches("[data-plus-c2]")) return;
+    if (ae && chip.contains(ae) && ae.matches("[data-plus-c2],[data-plus-c1]")) return;
     var short = { neon: "Neon", carbon: "Carbon", checker: "Checker", twotone: "Two-tone", burnout: "Burnout", smoke: "Smoke", tacho: "Tacho", stripes: "Stripes", underglow: "Underglow", chameleon: "Chameleon" };
     chip.innerHTML = "<span class='pp-eye' title='Preview — only you see this'>👀</span><div class='pp-looks'>" + Object.keys(PLUS_STYLES).map(function (k) {
         return "<button type='button' class='pp-look" + (k === PLUSPREV.style ? " on" : "") + "' data-plus-prev-pick='" + k + "'>" + short[k] + "</button>";
       }).join("") + "</div>" +
+      "<label class='pp-c2' title='Crew colour'><input type='color' data-plus-c1 value='" + esc(crewCol(crewById[PLUSPREV.crewId] || {})) + "' aria-label='Crew colour'></label>" +
       (TWO_COLOR[PLUSPREV.style] ? "<label class='pp-c2' title='Second colour'><input type='color' data-plus-c2 value='" + esc(plusPick.color2) + "' aria-label='Second colour'></label>" : "") +
       "<button type='button' class='pp-get' data-plus-prev-get>Get it</button><button type='button' class='pp-x' data-plus-prev-stop aria-label='Stop preview'>✕</button>";
   }
@@ -2420,11 +2427,15 @@
   function plusSwatches(cur, c) {
     return "<div class='plus-styles'>" + Object.keys(PLUS_STYLES).map(function (k) {
       var own = (c.plus && c.plus.owned ? c.plus.owned : PLUS_OWNED[c.id] || []).indexOf(k) > -1, open = own || (c.plus && c.plus.monthly);
-      return "<button type='button' class='plus-sw plus-sw-" + k + (k === cur ? " on" : "") + (open ? "" : " locked") + "' data-plus-pick='" + k + "' style='--c:" + esc(c.color) + ";--c2:" + esc(plusPick.color2) + "'><i></i><span>" + esc(PLUS_STYLES[k]) +
+      return "<button type='button' class='plus-sw plus-sw-" + k + (k === cur ? " on" : "") + (open ? "" : " locked") + "' data-plus-pick='" + k + "' style='--c:" + esc(crewCol(c)) + ";--c2:" + esc(plusPick.color2) + "'><i></i><span>" + esc(PLUS_STYLES[k]) +
         (own ? " <b class='plus-own'>✓</b>" : "") + "</span></button>";
     }).join("") + "</div>" +
+      "<label class='plus-c2'>Crew colour <input type='color' data-plus-c1 value='" + esc(crewCol(c)) + "'>" +
+        "<button type='button' class='btn sm' data-plus-c1-save" + (crewCol(c) !== c.color ? "" : " hidden") + ">Save colour</button></label>" +
       "<label class='plus-c2'" + (TWO_COLOR[cur] ? "" : " hidden") + ">Second colour <input type='color' data-plus-c2 value='" + esc(plusPick.color2) + "'></label>";
   }
+  // crew colour being tried in the Crew Plus box / preview bar (not saved until "Save colour")
+  function crewCol(c) { return plusPick.color1 && plusPick.c1crew === c.id ? plusPick.color1 : c.color; }
   var PLUSOPEN = {};   // remembers if the Crew Plus box was opened/closed per crew (kept across re-renders)
   document.addEventListener("toggle", function (e) {
     var d = e.target; if (!d.matches || !d.matches("[data-plus-acc]")) return;
@@ -2438,6 +2449,7 @@
         "<span class='chev'>›</span></summary><div class='plus-body'>" + body + "</div></details>";
     }
     if (c.plus && !plusKeepPick) { plusPick.style = c.plus.style; plusPick.color2 = c.plus.color2; }
+    if (plusPick.c1crew !== id || !plusKeepPick) { plusPick.color1 = null; plusPick.c1crew = id; }
     plusKeepPick = false;
     api({ action: "plus_orders", crew_id: id }).then(function (r) {
       var orders = r && r.ok ? r.items : [], pend = orders.filter(function (o) { return o.status === "pending"; });
@@ -2635,10 +2647,23 @@
       if (lb) { var t = plusLookBtnText(lb.dataset.plusBuy); lb.textContent = t; lb.hidden = !t; lb.classList.remove("confirm"); }
       return;
     }
+    var csave = e.target.closest("[data-plus-c1-save]");
+    if (csave) {
+      e.preventDefault(); var cbox = csave.closest("[data-plus-crew]"), ccid = cbox && cbox.dataset.plusCrew; if (!ccid || !plusPick.color1) return;
+      csave.disabled = true;
+      api({ action: "crew_color", crew_id: ccid, color: plusPick.color1 }).then(function (r) {
+        csave.disabled = false;
+        if (!r.ok) { toast("Couldn't save", r.error || ""); return; }
+        toast("Crew colour saved", "Refreshing the map…"); setTimeout(function () { location.reload(); }, 900);
+      }).catch(function (er) { csave.disabled = false; toast("Couldn't save", (er && er.message) || ""); });
+      return;
+    }
     var save = e.target.closest("[data-plus-save]");
     if (save) {
       e.preventDefault(); save.disabled = true;
-      api({ action: "plus_style", crew_id: save.dataset.plusSave, style: plusPick.style, color2: plusPick.color2 }).then(function (r) {
+      var sc = crewById[save.dataset.plusSave], colQ = sc && plusPick.color1 && plusPick.c1crew === sc.id && plusPick.color1 !== sc.color
+        ? api({ action: "crew_color", crew_id: sc.id, color: plusPick.color1 }) : Promise.resolve({ ok: true });
+      colQ.then(function (cr) { if (cr && !cr.ok) throw new Error(cr.error || "Couldn't save the colour"); return api({ action: "plus_style", crew_id: save.dataset.plusSave, style: plusPick.style, color2: plusPick.color2 }); }).then(function (r) {
         save.disabled = false;
         if (!r.ok) { toast("Couldn't save", r.error || ""); return; }
         toast("Look saved ★", "Refreshing the map…"); setTimeout(function () { location.reload(); }, 900);
@@ -2687,6 +2712,16 @@
     }).catch(function (er) { b.disabled = false; toast("Couldn't save", (er && er.message) || ""); });
   });
   document.addEventListener("input", function (e) {
+    if (e.target.matches && e.target.matches("[data-plus-c1]")) {   // try a crew colour (Dec 16)
+      var cid = PLUSPREV ? PLUSPREV.crewId : (e.target.closest("[data-plus-crew]") || {}).dataset && e.target.closest("[data-plus-crew]").dataset.plusCrew;
+      var cc = crewById[cid]; if (!cc) return;
+      plusPick.color1 = e.target.value; plusPick.c1crew = cid;
+      previewPlus(cid, PLUSPREV ? PLUSPREV.style : plusPick.style, plusPick.color2, PLUSPREV ? PLUSPREV.tid : null);
+      $$("[data-plus-pick]").forEach(function (b) { b.style.setProperty("--c", plusPick.color1); });
+      $$("[data-plus-c1]").forEach(function (x) { if (x !== e.target) x.value = plusPick.color1; });
+      $$("[data-plus-c1-save]").forEach(function (b) { b.hidden = plusPick.color1 === cc.color; });
+      return;
+    }
     if (!e.target.matches || !e.target.matches("[data-plus-c2]")) return;
     plusPick.color2 = e.target.value;
     if (PLUSPREV) previewPlus(PLUSPREV.crewId, PLUSPREV.style, plusPick.color2, PLUSPREV.tid);
