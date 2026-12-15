@@ -194,8 +194,11 @@
   var crewById = {};
   CREWS.forEach(function (c) { crewById[c.id] = c; c.color = c.color || "#ffd400"; });
   // Crew Plus (update-31): cosmetic look while it's paid up — never changes turf size or ranking
-  var PLUS_STYLES = { neon: "Neon glow", carbon: "Carbon fiber", checker: "Checkered flag", twotone: "Two-tone", burnout: "Burnout" };
-  // Owned looks (update-42): ₱249 per look / ₱499 all 5, forever. A monthly (₱149) unlocks every look until monthly_until.
+  var PLUS_STYLES = { neon: "Neon glow", carbon: "Carbon fiber", checker: "Checkered flag", twotone: "Two-tone", burnout: "Burnout",
+                      smoke: "Smoke Show", tacho: "Tachometer", stripes: "Racing Stripes", underglow: "Underglow", chameleon: "Chameleon" };   // last 5 = update-59
+  var LOOK_N = Object.keys(PLUS_STYLES).length;
+  var TWO_COLOR = { twotone: 1, stripes: 1 };   // looks that use the second colour
+  // Owned looks (update-42): ₱249 per look / ₱499 all looks, forever. A monthly (₱149) unlocks every look until monthly_until.
   var PLUS_OWNED = {};
   (REMOTE.plus_looks || []).forEach(function (l) { if (PLUS_STYLES[l.style]) (PLUS_OWNED[l.crew_id] = PLUS_OWNED[l.crew_id] || []).push(l.style); });
   (REMOTE.plus || []).forEach(function (p) {
@@ -421,7 +424,10 @@
   setBase(baseIdx);
   $("#btn-layer").onclick = function () { setBase((baseIdx + 1) % BASEMAPS.length, true); };
 
-  function updateLabels() { map.getContainer().classList.toggle("show-labels", map.getZoom() >= LABEL_ZOOM); }
+  function updateLabels() {
+    map.getContainer().classList.toggle("show-labels", map.getZoom() >= LABEL_ZOOM);
+    map.getContainer().classList.toggle("turf-anim", map.getZoom() >= 13);   // moving turf looks (update-59) only animate up close
+  }
   map.on("zoomend", updateLabels); updateLabels();
 
   /* ---------------- turf (GTA-style hatched territory) ---------------- */
@@ -476,6 +482,34 @@
       var lg = svgEl("linearGradient", { id: id + "-s" }, defs);
       svgEl("stop", { offset: "0", "stop-color": col }, lg); svgEl("stop", { offset: "1", "stop-color": c2 }, lg);
       return { fillColor: hatch(id, [col, c2]), color: "url(#" + id + "-s)", weight: 3, opacity: 1, className: "turf-plus turf-twotone" };
+    }
+    // ---- update-59 looks ----
+    var stops = function (el, list) { list.forEach(function (x) { svgEl("stop", { offset: x[0], "stop-color": x[1], "stop-opacity": x[2] == null ? "1" : String(x[2]) }, el); }); return el; };
+    var glowFill = function (from) { stops(svgEl("radialGradient", { id: id }, defs), [[from, col, 0.03], ["100%", col, 0.2]]); return "url(#" + id + ")"; };
+    if (st === "smoke") {
+      if (!document.getElementById("sa-smoke")) {   // one shared filter: wavy, blurred edge like tire smoke
+        var f = svgEl("filter", { id: "sa-smoke", x: "-20%", y: "-20%", width: "140%", height: "140%" }, defs);
+        svgEl("feTurbulence", { type: "fractalNoise", baseFrequency: "0.05", numOctaves: "2", seed: "4", result: "n" }, f);
+        svgEl("feDisplacementMap", { "in": "SourceGraphic", in2: "n", scale: "10", xChannelSelector: "R", yChannelSelector: "G", result: "d" }, f);
+        svgEl("feGaussianBlur", { "in": "d", stdDeviation: "2.2" }, f);
+      }
+      return { fillColor: glowFill("50%"), color: "#e9edf2", weight: 11, opacity: 0.5, className: "turf-plus turf-smoke" };
+    }
+    if (st === "tacho") {   // white gauge ticks, red "redline" on the upper right
+      stops(svgEl("linearGradient", { id: id + "-s", x1: "0", y1: "1", x2: "1", y2: "0" }, defs), [["0", "#e9ecf2"], ["0.8", "#e9ecf2"], ["0.8", "#ff2d2d"], ["1", "#ff2d2d"]]);
+      return { fillColor: glowFill("60%"), color: "url(#" + id + "-s)", weight: 9, opacity: 0.95, dashArray: "2 8", className: "turf-plus turf-tacho" };
+    }
+    if (st === "stripes") {   // two GT stripes in the second colour
+      var sc = c2 || "#f2f4f8", lg2 = svgEl("linearGradient", { id: id, x1: "0", y1: "0", x2: "1", y2: "0", gradientTransform: "rotate(-28 .5 .5)" }, defs);
+      stops(lg2, [["0.33", col, 0.1], ["0.33", sc, 0.55], ["0.45", sc, 0.55], ["0.45", col, 0.1], ["0.55", col, 0.1], ["0.55", sc, 0.55], ["0.67", sc, 0.55], ["0.67", col, 0.1]]);
+      return { fillColor: "url(#" + id + ")", color: col, weight: 3, opacity: 1, className: "turf-plus turf-stripes" };
+    }
+    if (st === "underglow") return { fillColor: glowFill("55%"), color: col, weight: 3, opacity: 0.9, className: "turf-plus turf-underglow" };
+    if (st === "chameleon") {   // colour-shift paint, starting from the crew colour
+      var hues = [["0", col], ["0.35", "#7c5cff"], ["0.65", "#ff4fd8"], ["1", "#ffb020"]];
+      stops(svgEl("linearGradient", { id: id + "-s", x1: "0", y1: "0", x2: "1", y2: "1" }, defs), hues);
+      stops(svgEl("linearGradient", { id: id, x1: "0", y1: "0", x2: "1", y2: "1" }, defs), hues.map(function (h) { return [h[0], h[1], 0.15]; }));
+      return { fillColor: "url(#" + id + ")", color: "url(#" + id + "-s)", weight: 4, opacity: 1, className: "turf-plus turf-chameleon" };
     }
     var r = svgEl("radialGradient", { id: id }, defs);   // burnout
     svgEl("stop", { offset: "0", "stop-color": col, "stop-opacity": "0.02" }, r); svgEl("stop", { offset: "100%", "stop-color": col, "stop-opacity": "0.22" }, r);
@@ -1994,8 +2028,8 @@
     if (adminTab === "payments") {   // Crew Plus orders: match the GCash message code, then Confirm
       var pend = plusItems.filter(function (o) { return o.status === "pending"; }), done = plusItems.filter(function (o) { return o.status !== "pending"; }).slice(0, 20);
       var row = function (o) {
-        var what = o.plan === "p_look" ? "<b>♾ Own " + esc(PLUS_STYLES[o.style] || o.style) + " (profile)</b>" : o.plan === "p_bundle" ? "<b>♾ All 5 looks (profile)</b>" : o.plan === "p_crew" ? "<b>Crew's looks on their profile</b>"
-          : o.plan === "look" ? "<b>♾ Own " + esc(PLUS_STYLES[o.style] || o.style) + "</b>" : o.plan === "bundle" ? "<b>♾ All 5 looks</b>" : esc(o.days) + " days";
+        var what = o.plan === "p_look" ? "<b>♾ Own " + esc(PLUS_STYLES[o.style] || o.style) + " (profile)</b>" : o.plan === "p_bundle" ? "<b>♾ All looks (profile)</b>" : o.plan === "p_crew" ? "<b>Crew's looks on their profile</b>"
+          : o.plan === "look" ? "<b>♾ Own " + esc(PLUS_STYLES[o.style] || o.style) + "</b>" : o.plan === "bundle" ? "<b>♾ All looks</b>" : esc(o.days) + " days";
         return "<li class='admin-item'><div class='ai-main'><span class='tag tag-type'>" + (o.profile ? "Profile look" : "Crew Plus") + "</span><b>" + esc(o.code) + "</b> · " + esc(o.crew) +
           "<div class='muted'>₱" + esc(o.amount) + " · " + what + (o.plan === "p_crew" ? "" : " · " + esc(PLUS_STYLES[o.style] || o.style)) + (o.gcash_name ? " · GCash name: <b>" + esc(o.gcash_name) + "</b>" : "") + "</div>" +
           "<div class='muted small'>by " + esc(o.by || "—") + " · " + esc(o.at) + (o.status !== "pending" ? " · <b>" + esc(o.status) + "</b>" : "") + "</div></div>" +
@@ -2329,7 +2363,7 @@
     if (!PLUSPREV) return;
     var chip = $("#plus-prev-chip");
     if (!chip) { chip = document.createElement("div"); chip.id = "plus-prev-chip"; document.body.appendChild(chip); }
-    var short = { neon: "Neon", carbon: "Carbon", checker: "Checker", twotone: "Two-tone", burnout: "Burnout" };
+    var short = { neon: "Neon", carbon: "Carbon", checker: "Checker", twotone: "Two-tone", burnout: "Burnout", smoke: "Smoke", tacho: "Tacho", stripes: "Stripes", underglow: "Underglow", chameleon: "Chameleon" };
     chip.innerHTML = "<span class='pp-eye' title='Preview — only you see this'>👀</span><div class='pp-looks'>" + Object.keys(PLUS_STYLES).map(function (k) {
         return "<button type='button' class='pp-look" + (k === PLUSPREV.style ? " on" : "") + "' data-plus-prev-pick='" + k + "'>" + short[k] + "</button>";
       }).join("") + "</div>" +
@@ -2365,7 +2399,7 @@
       return "<button type='button' class='plus-sw plus-sw-" + k + (k === cur ? " on" : "") + (open ? "" : " locked") + "' data-plus-pick='" + k + "' style='--c:" + esc(c.color) + ";--c2:" + esc(plusPick.color2) + "'><i></i><span>" + esc(PLUS_STYLES[k]) +
         (own ? " <b class='plus-own'>✓</b>" : "") + "</span></button>";
     }).join("") + "</div>" +
-      "<label class='plus-c2'" + (cur === "twotone" ? "" : " hidden") + ">Second colour <input type='color' data-plus-c2 value='" + esc(plusPick.color2) + "'></label>";
+      "<label class='plus-c2'" + (TWO_COLOR[cur] ? "" : " hidden") + ">Second colour <input type='color' data-plus-c2 value='" + esc(plusPick.color2) + "'></label>";
   }
   var PLUSOPEN = {};   // remembers if the Crew Plus box was opened/closed per crew (kept across re-renders)
   document.addEventListener("toggle", function (e) {
@@ -2384,19 +2418,19 @@
     api({ action: "plus_orders", crew_id: id }).then(function (r) {
       var orders = r && r.ok ? r.items : [], pend = orders.filter(function (o) { return o.status === "pending"; });
       var h = "", tag;
-      var owned = plusOwned(id), monthly = !!(c.plus && c.plus.monthly), allOwned = owned.length >= 5;
+      var owned = plusOwned(id), monthly = !!(c.plus && c.plus.monthly), allOwned = owned.length >= LOOK_N;
       // fair upgrade (update-43): never more than ₱499 in total — the database charges ₱499 minus what was already paid for looks
       var paid = orders.filter(function (o) { return o.status === "confirmed" && (o.plan === "look" || o.plan === "bundle"); })
         .reduce(function (t, o) { return t + (+o.amount_php || 0); }, 0);
       var bundlePrice = owned.length ? Math.max(1, PLUS_BUNDLE - (paid || owned.length * PLUS_LOOK)) : PLUS_BUNDLE;
       var names = function (l) { return l.map(function (k) { return PLUS_STYLES[k]; }).join(", "); };
-      if (owned.length) h += "<p class='small'>♾ Your crew owns <b>" + esc(allOwned ? "all 5 looks" : names(owned)) + "</b> forever." +
+      if (owned.length) h += "<p class='small'>♾ Your crew owns <b>" + esc(allOwned ? "all " + LOOK_N + " looks" : names(owned)) + "</b> forever." +
         (monthly ? " Every look is unlocked until <b>" + esc(fmtFull.format(c.plus.monthlyUntil)) + "</b>." : "") + "</p>";
       else if (c.plus) h += "<p class='small'>Every look unlocked until <b>" + esc(fmtFull.format(c.plus.monthlyUntil || c.plus.until)) + "</b>.</p>";
       else h += "<p class='small'>Give your crew a special look on the map: glowing pin, styled turf and a ★ Plus badge. Same turf size as everyone, just a cooler look.</p>";
       if (!allOwned) h += owned.length
-        ? "<p class='small plus-upsell'>♾ Unlock the other " + (5 - owned.length) + " look" + (5 - owned.length > 1 ? "s" : "") + " forever for <b>₱" + bundlePrice + "</b> — you never pay more than ₱" + PLUS_BUNDLE + " in total.</p>"
-        : "<ul class='plus-prices small'><li><b>₱" + PLUS_LOOK + "</b> · own one look forever</li><li><b>₱" + PLUS_BUNDLE + "</b> · own all 5 looks forever</li>" +
+        ? "<p class='small plus-upsell'>♾ Unlock the other " + (LOOK_N - owned.length) + " look" + (LOOK_N - owned.length > 1 ? "s" : "") + " forever for <b>₱" + bundlePrice + "</b> — you never pay more than ₱" + PLUS_BUNDLE + " in total.</p>"
+        : "<ul class='plus-prices small'><li><b>₱" + PLUS_LOOK + "</b> · own one look forever</li><li><b>₱" + PLUS_BUNDLE + "</b> · own all " + LOOK_N + " looks forever</li>" +
           "<li><b>₱" + PLUS_PRICE + "</b> · try every look for 30 days</li></ul>";
       h += "<p class='muted small'>" + (c.plus ? "Tap a look to preview it on the map — ✓ = yours." : "Tap a look to preview it on your crew's turf:") + "</p>" + plusSwatches(plusPick.style, c) +
         "<div class='plus-prev-note'" + (PLUSPREV && PLUSPREV.crewId === id ? "" : " hidden") + ">👀 Previewing <b>" + (PLUSPREV && PLUSPREV.crewId === id ? esc(PLUS_STYLES[PLUSPREV.style]) : "") + "</b> on your turf — only you see this. " +
@@ -2407,7 +2441,7 @@
         h += "<label class='plus-gname'>Your GCash name (so we can match the payment)<input data-plus-gname maxlength='60' placeholder='e.g. Juan D.'></label>" +
           "<div class='crew-actions plus-buys'>" +
           (owned.length ? "" : "<button class='btn sm btn-accent' data-plus-buy='" + esc(id) + "' data-plan='look' data-price='" + PLUS_LOOK + "'" + (lt ? "" : " hidden") + ">" + esc(lt) + "</button>") +
-          "<button class='btn sm btn-accent' data-plus-buy='" + esc(id) + "' data-plan='bundle' data-price='" + bundlePrice + "'>♾ " + (owned.length ? "Unlock all 5" : "All 5 looks") + " · ₱" + bundlePrice + "</button>" +
+          "<button class='btn sm btn-accent' data-plus-buy='" + esc(id) + "' data-plan='bundle' data-price='" + bundlePrice + "'>♾ " + (owned.length ? "Unlock all " + LOOK_N : "All " + LOOK_N + " looks") + " · ₱" + bundlePrice + "</button>" +
           (owned.length ? "" : "<button class='btn sm' data-plus-buy='" + esc(id) + "' data-plan='monthly' data-price='" + PLUS_PRICE + "'>30 days · ₱" + PLUS_PRICE + "</button>") + "</div>";
       } else if (!canBuy && !allOwned) h += "<p class='muted small'>Get Crew Plus on the website: streetarchivemap.com</p>";
       if (pend.length) h += pend.map(plusOrderCard).join("");
@@ -2471,23 +2505,23 @@
     var paid = P.orders.filter(function (o) { return o.status === "confirmed" && (o.plan === "p_look" || o.plan === "p_bundle"); }).reduce(function (t, o) { return t + (+o.amount_php || 0); }, 0);
     var bundle = P.bought.length ? Math.max(1, PLUS_BUNDLE - (paid || P.bought.length * PLUS_LOOK)) : PLUS_BUNDLE;
     var crews = (P.r.crews || []).filter(function (c) { return (c.role === "owner" || c.role === "admin") && (PLUS_OWNED[c.id] || []).length && P.unlocks.indexOf(c.id) < 0; });
-    var h = owned.length ? "<p class='small'>♾ You own <b>" + (owned.length >= 5 ? "all 5 looks" : owned.map(function (k) { return PLUS_STYLES[k]; }).join(", ")) + "</b>. Tap one to preview, then Save.</p>"
+    var h = owned.length ? "<p class='small'>♾ You own <b>" + (owned.length >= LOOK_N ? "all " + LOOK_N + " looks" : owned.map(function (k) { return PLUS_STYLES[k]; }).join(", ")) + "</b>. Tap one to preview, then Save.</p>"
       : "<p class='small'>Wear a look on your profile: a ring around your photo and a styled name, on your profile, the pulling-up lists, follower lists and the Media tab, plus a <b>★ Supporter</b> badge. Tap a look to preview it.</p>" +
-        "<ul class='plus-prices small'><li><b>₱" + PLUS_LOOK + "</b> · own one look forever</li><li><b>₱" + PLUS_BUNDLE + "</b> · own all 5 forever</li></ul>";
+        "<ul class='plus-prices small'><li><b>₱" + PLUS_LOOK + "</b> · own one look forever</li><li><b>₱" + PLUS_BUNDLE + "</b> · own all " + LOOK_N + " forever</li></ul>";
     h += "<div class='plus-styles'>" + Object.keys(PLUS_STYLES).map(function (k) {
       var own = owned.indexOf(k) > -1;
       return "<button type='button' class='plus-sw plus-sw-" + k + (k === pk.style ? " on" : "") + (own ? "" : " locked") + "' data-plook-pick='" + k + "' style='--c:" + esc(pk.c) + ";--c2:" + esc(pk.c2) + "'><i></i><span>" + esc(PLUS_STYLES[k]) + (own ? " <b class='plus-own'>✓</b>" : "") + "</span></button>";
     }).join("") + "</div>" +
       "<label class='plus-c2'>Colour <input type='color' data-plook-c value='" + esc(pk.c) + "'></label>" +
-      "<label class='plus-c2'" + (pk.style === "twotone" ? "" : " hidden") + " data-plook-c2-row>Second colour <input type='color' data-plook-c2 value='" + esc(pk.c2) + "'></label>" +
+      "<label class='plus-c2'" + (TWO_COLOR[pk.style] ? "" : " hidden") + " data-plook-c2-row>Second colour <input type='color' data-plook-c2 value='" + esc(pk.c2) + "'></label>" +
       "<label class='alerts-toggle plook-font'><input type='checkbox' data-plook-font" + (pk.plain ? "" : " checked") + "> <span>Use the look's font for my name <small class='muted'>(off = normal font, same colour and glow)</small></span></label>" +
       "<p class='muted small'>👀 Tapping a look previews it on your profile above. Only you see it until you save.</p>";
     if (owned.indexOf(pk.style) > -1) h += "<div class='crew-actions'><button class='btn sm btn-accent' data-plook-save>Save look</button>" + (cur ? "<button class='btn sm' data-plook-off>Take it off</button>" : "") + "</div>";
     else if (cur) h += "<div class='crew-actions'><button class='btn sm' data-plook-off>Take off my look</button></div>";
     var buys = "";
-    if (owned.length < 5) {
+    if (owned.length < LOOK_N) {
       if (!P.bought.length && owned.indexOf(pk.style) < 0) buys += "<button class='btn sm btn-accent' data-plook-buy='p_look' data-price='" + PLUS_LOOK + "'>♾ Own " + esc(PLUS_STYLES[pk.style]) + " · ₱" + PLUS_LOOK + "</button>";
-      buys += "<button class='btn sm btn-accent' data-plook-buy='p_bundle' data-price='" + bundle + "'>♾ " + (P.bought.length ? "Unlock all 5" : "All 5 looks") + " · ₱" + bundle + "</button>";
+      buys += "<button class='btn sm btn-accent' data-plook-buy='p_bundle' data-price='" + bundle + "'>♾ " + (P.bought.length ? "Unlock all " + LOOK_N : "All " + LOOK_N + " looks") + " · ₱" + bundle + "</button>";
     }
     crews.forEach(function (c) { buys += "<button class='btn sm' data-plook-buy='p_crew' data-crew='" + esc(c.id) + "' data-price='49'>Wear " + esc(c.name) + "'s looks · ₱49</button>"; });
     if (buys && canBuy && !pend.length) h += "<label class='plus-gname'>Your GCash name (so we can match the payment)<input data-plook-gname maxlength='60' placeholder='e.g. Juan D.'></label><div class='crew-actions plus-buys'>" + buys + "</div>" +
@@ -2500,7 +2534,7 @@
         "<p class='muted small'>Your look turns on once we see your payment (usually within a day).</p>" +
         "<div class='crew-actions'><button class='btn sm btn-danger' data-plook-cancel='" + esc(o.id) + "'>Cancel order</button></div><p class='muted small'>Only cancel if you haven't paid yet.</p></div>";
     }).join("");
-    var tag = pend.length ? "<span class='plus-tag wait'>Waiting for payment</span>" : owned.length >= 5 ? "<span class='plus-tag on'>♾ All looks</span>"
+    var tag = pend.length ? "<span class='plus-tag wait'>Waiting for payment</span>" : owned.length >= LOOK_N ? "<span class='plus-tag on'>♾ All looks</span>"
       : owned.length ? "<span class='plus-tag on'>♾ " + owned.length + " look" + (owned.length > 1 ? "s" : "") + "</span>" : "<span class='plus-tag'>from ₱" + PLUS_LOOK + "</span>";
     var open = keepOpen != null ? keepOpen : pend.length > 0;
     box.innerHTML = "<details class='plus-acc'" + (open ? " open" : "") + "><summary><span>★ Profile looks</span>" + tag + "<span class='chev'>›</span></summary><div class='plus-body'>" + h + "</div></details>";
@@ -2557,7 +2591,7 @@
     else if (e.target.matches("[data-plook-font]")) { PLOOK.pick.plain = !e.target.checked; plookPreview(); }
   });
   function plusOrderCard(o) {
-    return "<div class='plus-order'><div><b>Waiting for payment</b> · order <b class='plus-code'>" + esc(o.code) + "</b>" + (o.plan === "look" ? " · ♾ " + esc(PLUS_STYLES[o.style] || "look") + " forever" : o.plan === "bundle" ? " · ♾ All 5 looks forever" : " · 30 days") + "</div>" +
+    return "<div class='plus-order'><div><b>Waiting for payment</b> · order <b class='plus-code'>" + esc(o.code) + "</b>" + (o.plan === "look" ? " · ♾ " + esc(PLUS_STYLES[o.style] || "look") + " forever" : o.plan === "bundle" ? " · ♾ All looks forever" : " · 30 days") + "</div>" +
       "<ol class='small'><li>Scan the QR with GCash (or any bank app via InstaPay).</li><li>Send <b>₱" + esc(o.amount_php) + "</b>.</li>" +
       "<li>Put <b>" + esc(o.code) + "</b> in the message.</li></ol>" +
       (CFG.gcashQr && TIP_SHOWN ? "<img class='plus-qr' src='" + esc(CFG.gcashQr) + "' alt='GCash QR for Street Archive'>" +
@@ -2571,7 +2605,7 @@
     if (pick) {
       e.preventDefault(); plusPick.style = pick.dataset.plusPick;
       $$("[data-plus-pick]").forEach(function (b) { b.classList.toggle("on", b === pick); });
-      var c2 = $(".plus-c2"); if (c2) c2.hidden = plusPick.style !== "twotone";
+      var c2 = $(".plus-c2"); if (c2) c2.hidden = !TWO_COLOR[plusPick.style];
       var pbox = pick.closest("[data-plus-crew]"); if (pbox) previewPlus(pbox.dataset.plusCrew, plusPick.style, plusPick.color2);
       var lb = $("[data-plus-buy][data-plan='look']");
       if (lb) { var t = plusLookBtnText(lb.dataset.plusBuy); lb.textContent = t; lb.hidden = !t; lb.classList.remove("confirm"); }

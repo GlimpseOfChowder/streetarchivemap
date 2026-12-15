@@ -20,11 +20,8 @@ Built with plain HTML / CSS / JavaScript (no framework, no build step) + Leaflet
 | `supabase/` | Database setup: `schema.sql` + `update-1` … `update-50` (all applied), the edge functions (`notify` for push, `ics` for calendars), and `keep-alive.yml`. |
 | `.github/workflows/keep-alive.yml` | (on GitHub only) pings Supabase daily so the free project never pauses; emails you if it's down. |
 | `HANDOFF-FOR-CLAUDE.md` | Detailed running notes on every feature, decision and SQL update. Read this first when picking work back up. |
-| `beta/` | (local only — not uploaded) test copy of the site. |
 | `playstore/` | (local only — not uploaded) Play Store assets; social post images live in `playstore/social/`. |
 | `mockups/` | (local only) UI mockups. |
-| `google-apps-script/` | The old Google Sheet backend (retired; kept for reference). |
-| `_backup_v1/` | Older versions of every file. |
 
 **Never upload `dbpwd.txt` or any Supabase secret / service_role key.** The publishable key in `js/config.js` is meant to be public.
 
@@ -67,7 +64,7 @@ Visits (each phone/computer counted once a day, signed in or not — anonymous, 
 
 ### Turf size (update-20 / 23)
 
-Turf radius is set by the crew's active member count, not by the owner — the database recalculates it whenever someone joins, leaves or is removed: **1–4 members → 1 km · 5–9 → 1.5 km · 10–19 → 2 km · 20–29 → 3 km · 30–39 → 4 km · 40–49 → 5 km · 50+ → 7 km (max)**. Tiers live in `turf_km()` (database) and `TURF_TIERS` (script.js) — change both together.
+Turf radius is set by the crew's active member count, not by the owner — the database recalculates it whenever someone joins, leaves or is removed: **1–8 members → 0.5 km · 9–12 → 1 km · 13–16 → 1.5 km · 17–24 → 2 km · 25–32 → 3 km · 33–40 → 4 km · 41–50 → 5 km · 51+ → 7 km (max)** (update-57). An admin can give a crew a fixed size with `crews.turf_fixed_km` (Drop Culture: 1 km, Crew Plus showcase). Tiers live in `turf_km()` (database) and `TURF_TIERS` (script.js) — change both together.
 
 **One crew per name** (update-24): two live/pending crews can't share a name (case, spaces and punctuation ignored).
 
@@ -89,8 +86,8 @@ Photographers / videographers apply from Edit profile; admin approves in Admin �
 
 ## Paid cosmetics (manual GCash payments)
 
-- **Crew Plus** (update-40+): 5 looks (Neon, Carbon, Checker, Two-tone, Burnout) for a crew's pin, turf and name. ₱149 / 30 days (all 5), ₱249 own one look forever, ₱499 own all 5 forever (never more than ₱499 total). Crews with several turfs can give each turf its own look (update-44).
-- **Profile looks** (update-46/47): the same 5 looks for a person — avatar ring, name style (own font, or keep the default) and ★ Supporter badge. ₱249 one look, ₱499 all 5, forever. ₱49 add-on lets crew owners/admins wear their crew's owned looks.
+- **Crew Plus** (update-40+): 10 looks (Neon, Carbon, Checker, Two-tone, Burnout + update-59: Smoke Show, Tachometer, Racing Stripes, Underglow, Chameleon) for a crew's pin, turf and name. ₱149 / 30 days (all looks), ₱249 own one look forever, ₱499 own all looks forever (never more than ₱499 total). Crews with several turfs can give each turf its own look (update-44).
+- **Profile looks** (update-46/47): the same 10 looks for a person — avatar ring, name style (own font, or keep the default) and ★ Supporter badge. ₱249 one look, ₱499 all looks, forever. ₱49 add-on lets crew owners/admins wear their crew's owned looks.
 - Buyer gets a GCash QR + order code; you get a push "New … order 💳"; confirm in Admin → Payments and it turns on by itself. Automate with PayMongo / Xendit only if volume grows.
 - Turf size is never for sale — it's earned by members.
 
