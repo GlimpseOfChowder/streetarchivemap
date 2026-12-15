@@ -2,12 +2,18 @@
 # Supabase pauses free projects after 7 days without activity; this makes one tiny
 # read every day (a few hundred bytes — nothing against the free limits).
 # If the database is down or paused, the run fails and GitHub emails you.
+# Dec 16: it also re-enables itself every run, so GitHub's "no commits for 60 days" rule
+# can't switch it off (e.g. while Marc is away). Uses GitHub's own built-in token — no secret to add.
 name: Keep database awake
 
 on:
   schedule:
     - cron: "17 22 * * *"   # every day at 6:17 AM Manila time
   workflow_dispatch:        # lets you run it by hand from the Actions tab
+
+permissions:
+  actions: write     # only so the job can re-enable itself (below)
+  contents: read
 
 jobs:
   ping:
@@ -25,3 +31,9 @@ jobs:
             echo "::error::Supabase didn't answer normally (HTTP $code). It may be paused — open the Supabase dashboard and press Restore."
             exit 1
           fi
+      - name: Stay switched on (resets GitHub's 60-day inactivity clock)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow enable keep-alive.yml
