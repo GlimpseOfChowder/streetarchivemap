@@ -120,7 +120,7 @@
     return { id: str(r.id), name: str(r.name), area: str(r.area), link: str(r.link), links: links, logo: goodLogo(logo),
       color: /^#[0-9a-f]{6}$/i.test(str(r.color)) ? str(r.color) : "#ff3b3b",
       tags: str(r.tags) ? str(r.tags).split(",").map(str).filter(Boolean) : [],
-      turf: { center: [lat, lng], radius: Math.round(Math.min(MAX_TURF_KM, num(r.radius_km) || 3) * 1000) }, verified: !!r.verified, fixedKm: num(r.turf_fixed_km) || null,
+      turf: { center: [lat, lng], radius: Math.round(Math.min(MAX_TURF_KM, num(r.radius_km) || 3) * 1000) }, verified: !!r.verified, fixedKm: num(r.turf_fixed_km) || null, event_optout: !!r.event_optout,
       club: ["car", "motor", "mixed"].indexOf(str(r.club)) > -1 ? str(r.club) : "car", _src: "sheet" };
   }
   function splitTags(v) { return str(v) ? str(v).split(",").map(str).filter(Boolean) : []; }
