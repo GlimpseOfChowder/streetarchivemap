@@ -141,7 +141,7 @@
   // Same shape either way; falls back to the separate requests if map_data() is missing or fails.
   function mapCrew(c) {
     return { id: c.id, name: c.name, area: c.area, color: c.color, radius_km: c.radius_km, turf_fixed_km: c.turf_fixed_km, lat: c.lat, lng: c.lng,
-             logo: c.logo_url, link: c.link, links: linksOf(c), tags: (c.tags || []).join(", "), verified: !!c.verified, club: c.club_type || "car" };
+             logo: c.logo_url, link: c.link, links: linksOf(c), tags: (c.tags || []).join(", "), verified: !!c.verified, club: c.club_type || "car", event_optout: !!c.event_optout };
   }
   function mapMeet(m) {
     return { id: m.id, title: m.title, type: m.type, audience: m.audience || "all", route: Array.isArray(m.route) ? m.route : null, host: m.host_crew || "", visibility: m.visibility,
@@ -165,7 +165,7 @@
   function loadSeparate() {
     return ready.then(function () {
       return Promise.all([
-        sb.from("crews").select("id,name,area,color,radius_km,turf_fixed_km,lat,lng,logo_url,link,links,tags,verified,club_type").eq("status", "live").then(function (r) {   // turf_fixed_km = update-57
+        sb.from("crews").select("id,name,area,color,radius_km,turf_fixed_km,lat,lng,logo_url,link,links,tags,verified,club_type,event_optout").eq("status", "live").then(function (r) {   // turf_fixed_km = update-57
           return r.error ? sb.from("crews").select("id,name,area,color,radius_km,lat,lng,logo_url,link,links,tags,verified,club_type").eq("status", "live") : r;
         }),
         sb.from("meets").select("id,title,type,audience,route,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,created_by,author:created_by(display_name)").eq("status", "live")
@@ -1150,6 +1150,9 @@
       if (d.action === "look_suggestions") return lookSuggestions(d);
       if (d.action === "plus_style") return plusSetStyle(d);
       if (d.action === "crew_color") return crewColor(d);
+      if (d.action === "event_optout") return sb.rpc("set_event_optout", { p_crew: d.crew_id, p_out: !!d.out }).then(function (r) {   // update-67
+        return r.error ? { ok: false, error: r.error.message || "Couldn't save." } : { ok: true };
+      });
       if (d.action === "plook_mine") return profileLooksMine();
       if (d.action === "plook_order") return profileOrderCreate(d);
       if (d.action === "plook_set") return profileLookSet(d);
