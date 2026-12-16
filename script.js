@@ -2457,7 +2457,7 @@
     var idea = (LOOKIDEAS[id] || []).filter(function (x) { return x.style === st; })[0];
     return can ? "<p class='small'>✓ Your crew can already use <b>" + esc(PLUS_STYLES[st]) + "</b>. Ask a leader to switch to it.</p>"
       : "<button type='button' class='btn sm' data-plus-suggest='" + esc(id) + "'" + (idea && idea.mine ? " disabled" : "") + ">" + (idea && idea.mine ? "💡 Suggested ✓" : "💡 Suggest to leaders") + "</button>" +
-        (idea && idea.n ? " <span class='muted small'>" + idea.n + " member" + (idea.n > 1 ? "s" : "") + " want this</span>" : "");
+        (idea && idea.n ? " <span class='muted small'>" + idea.n + (idea.n > 1 ? " members want" : " member wants") + " this</span>" : "");
   }
   function ideasLine(id, lead) {
     var l = LOOKIDEAS[id] || []; if (!l.length) return "";
