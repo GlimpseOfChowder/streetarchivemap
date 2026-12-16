@@ -1392,7 +1392,7 @@ body.lb-open { overflow: hidden; }
 .pname.pname-plain { font-family: inherit; font-size: inherit; font-weight: inherit; font-style: inherit; }
 @media (prefers-reduced-motion: reduce) { .turf-anim .turf-smoke, .turf-anim .turf-underglow, .turf-anim .turf-chameleon { animation: none !important; } }
 /* rankings chips: same height and baseline on phones (the 🔥 made "Respected" taller, Dec 16) */
-.rank-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: center; }
+.rank-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: center; padding: 2px 12px 10px; margin: 0; box-sizing: border-box; width: 100%; }
 .rank-chips .chip { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 32px; padding: 0 8px; margin: 0; line-height: 1; box-sizing: border-box; font-family: inherit; -webkit-appearance: none; appearance: none; }
 /* update-64: members' Crew Plus box (suggest / gift / wear on profile) */
 .plus-ideas .chip { margin: 2px 2px 0 0; padding: 3px 9px; font-size: 12px; }

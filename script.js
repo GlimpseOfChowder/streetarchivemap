@@ -1529,10 +1529,23 @@
   function renderRanks() {
     var box = $("#crew-rank"); if (!box) return;
     if (!RANKS) { box.innerHTML = ""; return; }
-    var mon = monthName(RANKS.month), list = (RANKS.boards || {})[rankBoard] || [], top = ((RANKS.boards || {}).active || [])[0], info = RANK_INFO[rankBoard];
+    // Dec 16: the Crews tab's 🚗 / 🏍 filter also filters the rankings (mixed clubs count in both); ranks renumbered within the filter
+    var clubOk = function (x) {
+      if (crewClub === "all") return true;
+      var k = (crewById[x.crew_id] || {}).club || x.club || "car";
+      return k === "mixed" || k === crewClub;
+    };
+    var pick = function (rows) {
+      rows = (rows || []).filter(clubOk);
+      return rows.slice(0, 10).map(function (x) {
+        return Object.assign({}, x, { rank: 1 + rows.filter(function (y) { return y.value > x.value; }).length });
+      });
+    };
+    var mon = monthName(RANKS.month), list = pick((RANKS.boards || {})[rankBoard]), top = pick((RANKS.boards || {}).active)[0], info = RANK_INFO[rankBoard];
+    var clubTxt = crewClub === "car" ? " · 🚗" : crewClub === "motor" ? " · 🏍" : "";
     var open = box.querySelector("details") && box.querySelector("details").open;
     var mine = {}; Object.keys(MY || {}).forEach(function (k) { if (MY[k] && MY[k].status === "active") mine[k] = 1; });
-    box.innerHTML = "<details class='rank-box'" + (open ? " open" : "") + "><summary><span class='rank-h'>🏆 Crew rankings <small>· " + esc(mon) + "</small></span>" +
+    box.innerHTML = "<details class='rank-box'" + (open ? " open" : "") + "><summary><span class='rank-h'>🏆 Crew rankings <small>· " + esc(mon) + clubTxt + "</small></span>" +
       (top ? "<span class='rank-top'>#1 " + esc(top.name) + "</span>" : "<span class='rank-top muted'>Be the first</span>") + "<span class='chev'>›</span></summary>" +
       "<div class='chips rank-chips'>" + Object.keys(RANK_INFO).map(function (k) {
         return "<button type='button' class='chip" + (k === rankBoard ? " active" : "") + "' data-rank-board='" + k + "'>" + esc(RANK_INFO[k].label) + "</button>"; }).join("") + "</div>" +
@@ -1566,7 +1579,7 @@
     $("#crew-filters").hidden = !hasMotor;
     $("#crew-filters").innerHTML = [["all", "All"], ["car", "🚗 Car clubs"], ["motor", "🏍 Motor clubs"]].map(function (x) {
       return "<button class='chip" + (crewClub === x[0] ? " active" : "") + "' data-club='" + x[0] + "'>" + x[1] + " <span class='chip-n'>" + nClub[x[0]] + "</span></button>"; }).join("");
-    $$("#crew-filters .chip").forEach(function (b) { b.onclick = function () { crewClub = b.dataset.club; renderCrews(); }; });
+    $$("#crew-filters .chip").forEach(function (b) { b.onclick = function () { crewClub = b.dataset.club; renderCrews(); renderRanks(); }; });
     var groups = {};   // key -> { name, items: { crewId: { crew, areas: [], spots: [] } } }
     function add(c, area, spot) {
       var name = regionOf(area), key = name.toLowerCase();
