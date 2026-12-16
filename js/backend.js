@@ -760,7 +760,7 @@
   /* ---------- Crew Plus (update-31): cosmetic crew styles, paid by GCash, confirmed by a site admin ---------- */
   function plusOrderCreate(d) {
     return sb.rpc("create_plus_order", { p_crew: d.crew_id, p_style: d.style || "neon", p_color2: d.color2 || "", p_gcash_name: d.gcash_name || "",
-                                          p_plan: ["look", "bundle", "monthly"].indexOf(d.plan) > -1 ? d.plan : "monthly" }).then(function (r) {   // Dec 16 fix: "look"/"bundle" were being sent as "monthly"
+                                          p_plan: ["look", "bundle", "monthly", "premium"].indexOf(d.plan) > -1 ? d.plan : "monthly" }).then(function (r) {   // Dec 16 fix: "look"/"bundle" were being sent as "monthly"
       if (r.error) return { ok: false, error: r.error.message || "Couldn't create the order." };
       var o = (r.data || [])[0]; return o ? { ok: true, order: o } : { ok: false, error: "Couldn't create the order." };
     });
@@ -777,7 +777,7 @@
     });
   }
   function plusOrders(d) {   // a crew's recent orders (crew owner/admins + site admins can read them)
-    return sb.from("plus_orders").select("id,code,style,color2,amount_php,days,plan,gcash_name,status,created_at").eq("crew_id", d.crew_id).in("plan", ["monthly", "look", "bundle"])
+    return sb.from("plus_orders").select("id,code,style,color2,amount_php,days,plan,gcash_name,status,created_at").eq("crew_id", d.crew_id).in("plan", ["monthly", "look", "bundle", "premium"])
       .order("created_at", { ascending: false }).limit(20).then(function (r) {
         if (r.error) throw r.error; return { ok: true, items: r.data || [] };
       });
