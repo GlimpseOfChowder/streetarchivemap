@@ -2367,7 +2367,8 @@
     stopPlusPreview();
     var col1 = crewCol(c), fake = Object.assign({}, c, { color: col1, plus: { style: style, color2: color2 || "#7c5cff" } });
     PLUSPREV = { crewId: crewId, style: style, tid: tid || null, items: [] };
-    turfs.forEach(function (t, i) {
+    turfs.forEach(function (t, i) { try { previewOne(t, i); } catch (er) { if (window.console) console.warn("preview", er); } });
+    function previewOne(t, i) {
       if (t.crews.indexOf(c) < 0 || !t._marker || !t._shape) return;
       if (tid ? t.tid !== tid : (c.plus && t.crews.length === 1 && lookOf(t, c) !== c.plus.style)) return;   // own-look turfs keep theirs
       var it = { t: t, icon: t._marker.options.icon, opts: Object.assign({}, t._shape.options), cls: t._shape._path ? t._shape._path.getAttribute("class") : "", c0: c.color };
@@ -2389,9 +2390,11 @@
       }
       var nm = el.querySelector(".blip-name");
       if (nm && solo) { nm.className = nm.className.replace(/\s*plus-name-\w+/g, "") + " plus-name-" + style; nm.style.setProperty("--c", col1); }
-    });
+    }
     $$(".plus-prev-note").forEach(function (n) { n.hidden = false; n.querySelector("b").textContent = PLUS_STYLES[style]; });
-    fitSmoke(); showPlusPreviewChip();   // stays on screen (also after the panel closes) until they stop it
+    fitSmoke();
+    // the floating bar is for when they're looking at the map ("See it on the map"); inside the panel the note above does the job (Dec 16)
+    if ($("#crew-panel").hidden) showPlusPreviewChip();
   }
   function showPlusPreviewChip() {
     if (!PLUSPREV) return;
@@ -2454,7 +2457,7 @@
     }).join("") + "</div>" +
       "<label class='plus-c2'>Crew colour <input type='color' data-plus-c1 value='" + esc(crewCol(c)) + "'>" +
         "<button type='button' class='btn sm' data-plus-c1-save" + (crewCol(c) !== c.color ? "" : " hidden") + ">Save colour</button></label>" +
-      "<label class='plus-c2'" + (TWO_COLOR[cur] ? "" : " hidden") + ">Second colour <input type='color' data-plus-c2 value='" + esc(plusPick.color2) + "'></label>";
+      "<label class='plus-c2' data-plus-c2-row" + (TWO_COLOR[cur] ? "" : " hidden") + ">Second colour <input type='color' data-plus-c2 value='" + esc(plusPick.color2) + "'></label>";
   }
   // crew colour being tried in the Crew Plus box / preview bar (not saved until "Save colour")
   function crewCol(c) { return plusPick.color1 && plusPick.c1crew === c.id ? plusPick.color1 : c.color; }
@@ -2663,8 +2666,13 @@
     if (pick) {
       e.preventDefault(); plusPick.style = pick.dataset.plusPick;
       $$("[data-plus-pick]").forEach(function (b) { b.classList.toggle("on", b === pick); });
-      var c2 = $(".plus-c2"); if (c2) c2.hidden = !TWO_COLOR[plusPick.style];
-      var pbox = pick.closest("[data-plus-crew]"); if (pbox) previewPlus(pbox.dataset.plusCrew, plusPick.style, plusPick.color2);
+      var c2 = $("[data-plus-c2-row]"); if (c2) c2.hidden = !TWO_COLOR[plusPick.style];
+      var pbox = pick.closest("[data-plus-crew]");
+      if (pbox) {
+        previewPlus(pbox.dataset.plusCrew, plusPick.style, plusPick.color2);
+        var note = pbox.querySelector(".plus-prev-note");   // Dec 16: make sure the "Previewing …" bar shows on the first tap
+        if (note && PLUSPREV) { note.hidden = false; note.querySelector("b").textContent = PLUS_STYLES[plusPick.style]; note.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+      }
       var lb = $("[data-plus-buy][data-plan='look']");
       if (lb) { var t = plusLookBtnText(lb.dataset.plusBuy); lb.textContent = t; lb.hidden = !t; lb.classList.remove("confirm"); }
       return;
@@ -2760,7 +2768,7 @@
     loadCrewPanel();
   }
   function closeCrewPanel() {
-    $("#crew-panel").hidden = true; panelCrew = null;
+    $("#crew-panel").hidden = true; panelCrew = null; stopPlusPreview();   // Dec 16: closing the panel ends the look preview
     if (crewDirty) { toast("Refreshing the map…"); setTimeout(function () { location.reload(); }, 600); }
   }
   function loadCrewPanel() {
@@ -2933,7 +2941,7 @@
   });
   $("#crew-panel").addEventListener("click", function (e) {
     if (e.target.closest("[data-profile]") && panelCrew) NAV_PENDING = { kind: "crew", id: panelCrew, label: $("#crew-panel-title").textContent || "crew" };   // "‹ Back to <crew>" on the profile
-    if (e.target.closest("[data-goto-meet],[data-goto-crew],[data-profile]")) { $("#crew-panel").hidden = true; panelCrew = null; }
+    if (e.target.closest("[data-goto-meet],[data-goto-crew],[data-profile]")) { $("#crew-panel").hidden = true; panelCrew = null; stopPlusPreview(); }
   }, true);
   $$("[data-crew-close]").forEach(function (b) { b.onclick = closeCrewPanel; });
   if (AUTH_ON) {
