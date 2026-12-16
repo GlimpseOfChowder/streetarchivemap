@@ -652,7 +652,7 @@
     var day = new Date().toISOString().slice(0, 10);
     if (store.get("evEmerald", "") === day) return;
     store.set("evEmerald", day);
-    toast("🟢 Steel Sovereign weekend", "Every turf wears the new Steel Sovereign look for free until Monday.", 7000);
+    toast("🟢 Doomsday premiere week", "Celebrating with a new look: every turf wears Steel Sovereign for free until Monday 6 AM.", 7000);
   }, 2500);
 
   function turfPopup(t, only) {   // only = one crew from a shared turf (opened from the list, with "‹ Back")
