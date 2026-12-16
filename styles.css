@@ -1394,3 +1394,8 @@ body.lb-open { overflow: hidden; }
 /* rankings chips: same height and baseline on phones (the 🔥 made "Respected" taller, Dec 16) */
 .rank-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: center; }
 .rank-chips .chip { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 32px; padding: 0 8px; margin: 0; line-height: 1; box-sizing: border-box; font-family: inherit; -webkit-appearance: none; appearance: none; }
+/* update-64: members' Crew Plus box (suggest / gift / wear on profile) */
+.plus-ideas .chip { margin: 2px 2px 0 0; padding: 3px 9px; font-size: 12px; }
+.plus-ideas .chip b { color: var(--acc); margin-left: 2px; }
+.plus-macts { align-items: center; flex-wrap: wrap; }
+.plus-gift-note { margin: 10px 0 4px; padding: 8px 10px; border-radius: 10px; background: rgba(255,214,10,.06); border: 1px dashed rgba(255,214,10,.4); }
