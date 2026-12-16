@@ -1399,3 +1399,21 @@ body.lb-open { overflow: hidden; }
 .plus-ideas .chip b { color: var(--acc); margin-left: 2px; }
 .plus-macts { align-items: center; flex-wrap: wrap; }
 .plus-gift-note { margin: 10px 0 4px; padding: 8px 10px; border-radius: 10px; background: rgba(255,214,10,.06); border: 1px dashed rgba(255,214,10,.4); }
+
+/* 🟢 Iron Emerald (Dec 17 event: every turf until Mon Dec 21 6 AM; then a premium Crew Plus look) */
+.turf-emerald { filter: drop-shadow(0 0 6px rgba(61,220,132,.7)); }
+@keyframes turfEmerald { 50% { filter: drop-shadow(0 0 13px rgba(61,220,132,.95)); } }
+.turf-anim .turf-emerald { animation: turfEmerald 3s ease-in-out infinite; }
+.plus-emerald .blip { box-shadow: 0 0 0 2px #000, 0 0 14px 2px rgba(61,220,132,.75); }
+.plus-emerald .plus-ring { width: 58px; height: 58px; background: conic-gradient(#9aa4ad, #4b545c, #b9c2c9, #3a4249, #9aa4ad);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  animation: plusSpin 14s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .turf-anim .turf-emerald { animation: none !important; } }
+
+/* update-66: Iron Emerald, the first premium look (₱299, sold on its own) */
+.plus-sw-emerald i { border-color: #6b747c; background: radial-gradient(circle, rgba(61,220,132,.15) 30%, rgba(61,220,132,.55)) padding-box, conic-gradient(#9aa4ad, #4b545c, #b9c2c9, #3a4249, #9aa4ad) border-box; box-shadow: 0 0 8px rgba(61,220,132,.6); }
+.plus-sw.premium { border-color: rgba(61,220,132,.45); }
+.plus-prem { color: #3ddc84; font-weight: 700; }
+.plus-prem-note b { color: #3ddc84; }
+.plus-buy-prem { background: linear-gradient(135deg, #2c3338, #14532d); border-color: #3ddc84; color: #eafff2; }
+.plus-name-emerald { color: #3ddc84; text-shadow: 0 0 6px rgba(61,220,132,.6); }
