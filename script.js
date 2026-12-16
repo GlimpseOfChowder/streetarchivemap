@@ -2096,7 +2096,7 @@
       var pend = plusItems.filter(function (o) { return o.status === "pending"; }), done = plusItems.filter(function (o) { return o.status !== "pending"; }).slice(0, 20);
       var row = function (o) {
         var what = o.plan === "p_look" ? "<b>♾ Own " + esc(PLUS_STYLES[o.style] || o.style) + " (profile)</b>" : o.plan === "p_bundle" ? "<b>♾ All looks (profile)</b>" : o.plan === "p_crew" ? "<b>Crew's looks on their profile</b>"
-          : o.plan === "look" ? "<b>♾ Own " + esc(PLUS_STYLES[o.style] || o.style) + "</b>" : o.plan === "premium" ? "<b>✦ Own " + esc(PLUS_STYLES[o.style] || o.style) + " (premium)</b>" : o.plan === "bundle" ? "<b>♾ All looks</b>" : esc(o.days) + " days";
+          : o.plan === "look" ? "<b>♾ Own " + esc(PLUS_STYLES[o.style] || o.style) + "</b>" : o.plan === "premium" ? "<b>✦ Own " + esc(PLUS_STYLES[o.style] || o.style) + " (event look)</b>" : o.plan === "bundle" ? "<b>♾ All looks</b>" : esc(o.days) + " days";
         return "<li class='admin-item'><div class='ai-main'><span class='tag tag-type'>" + (o.profile ? "Profile look" : "Crew Plus") + "</span>" + (o.gift ? "<span class='tag tag-type'>🎁 Gift</span>" : "") + "<b>" + esc(o.code) + "</b> · " + esc(o.crew) +
           "<div class='muted'>₱" + esc(o.amount) + " · " + what + (o.plan === "p_crew" ? "" : " · " + esc(PLUS_STYLES[o.style] || o.style)) + (o.gcash_name ? " · GCash name: <b>" + esc(o.gcash_name) + "</b>" : "") + "</div>" +
           "<div class='muted small'>by " + esc(o.by || "—") + " · " + esc(o.at) + (o.status !== "pending" ? " · <b>" + esc(o.status) + "</b>" : "") + "</div></div>" +
@@ -2551,7 +2551,7 @@
         ? "<p class='small plus-upsell'>♾ Unlock the other " + (LOOK_N - reg.length) + " look" + (LOOK_N - reg.length > 1 ? "s" : "") + " forever for <b>₱" + bundlePrice + "</b> — you never pay more than ₱" + PLUS_BUNDLE + " in total.</p>"
         : "<ul class='plus-prices small'><li><b>₱" + PLUS_LOOK + "</b> · own one look forever</li><li><b>₱" + PLUS_BUNDLE + "</b> · own all " + LOOK_N + " looks forever</li>" +
           "<li><b>₱" + PLUS_PRICE + "</b> · try the " + LOOK_N + " looks for 30 days</li></ul>";
-      if (prem.length) h += "<p class='small plus-prem-note'>✦ <b>Premium:</b> " + prem.map(function (k) { return esc(PLUS_STYLES[k]) + " · ₱" + PREMIUM[k]; }).join(", ") +
+      if (prem.length) h += "<p class='small plus-prem-note'>✦ <b>Event look:</b> " + prem.map(function (k) { return esc(PLUS_STYLES[k]) + " · ₱" + PREMIUM[k]; }).join(", ") +
         " — own it forever. Sold on its own: not part of the " + LOOK_N + "-look deal or the 30 days.</p>";
       h += "<p class='muted small'>" + (c.plus ? "Tap a look to preview it on the map — ✓ = yours." : "Tap a look to preview it on your crew's turf:") + "</p>" + plusSwatches(plusPick.style, c) +
         "<div class='plus-prev-note'" + (PLUSPREV && PLUSPREV.crewId === id ? "" : " hidden") + ">👀 Previewing <b>" + (PLUSPREV && PLUSPREV.crewId === id ? esc(PLUS_STYLES[PLUSPREV.style]) : "") + "</b> on your turf — only you see this. " +
@@ -3583,6 +3583,16 @@
         "<div class='feed-txt'>" + (xp.category === "meetspot" ? "☕ New meet spot" : "📍 New " + esc(pc.label.toLowerCase())) + " on the map: <a href='#' data-goto-place='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a>" +
         (ft.length ? "<span class='feed-feats'>" + ft.map(function (f) { return f.icon + " " + esc(f.label); }).join(" · ") + "</span>" : "") +
         "<small>" + esc([xp.area, agoText(it.at)].filter(Boolean).join(" · ")) + "</small></div></li>";
+    }
+    if (it.kind === "newmeet") {   // a new upcoming meet, shown to everyone (Dec 17, update-68)
+      var xm = it.extra || {}, ml = goodLogo(xm.logo || ""), sd = xm.start ? new Date(xm.start) : null;
+      var when = sd && !isNaN(sd) ? new Intl.DateTimeFormat("en-PH", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" }).format(sd) : "";
+      var aud = xm.audience === "car" ? "🚗 Cars" : xm.audience === "motor" ? "🏍 Motors" : "";
+      return "<li class='feed-item feed-new'><a href='#' data-goto-meet='" + esc(it.ref) + "' class='feed-crewlogo' style='--c:" + esc(xm.color || "#ffd60a") + "'>" +
+        (ml ? "<img src='" + esc(thumb(ml)) + "' alt='' loading='lazy'>" : "<b>🏁</b>") + "</a>" +
+        "<div class='feed-txt'>🏁 New meet: <a href='#' data-goto-meet='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a>" +
+        (when ? "<span class='feed-feats'>📅 " + esc(when) + (xm.place ? " · 📍 " + esc(xm.place) : "") + "</span>" : "") +
+        "<small>" + esc([xm.crew ? "by " + xm.crew : "", aud, agoText(it.at)].filter(Boolean).join(" · ")) + "</small></div></li>";
     }
     if (!it.user) return "";
     if (it.kind === "news") {   // official update from Street Archive (update-52): shown to everyone
