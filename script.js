@@ -120,7 +120,7 @@
     return { id: str(r.id), name: str(r.name), area: str(r.area), link: str(r.link), links: links, logo: goodLogo(logo),
       color: /^#[0-9a-f]{6}$/i.test(str(r.color)) ? str(r.color) : "#ff3b3b",
       tags: str(r.tags) ? str(r.tags).split(",").map(str).filter(Boolean) : [],
-      turf: { center: [lat, lng], radius: Math.round(Math.min(MAX_TURF_KM, num(r.radius_km) || 3) * 1000) }, verified: !!r.verified, fixedKm: num(r.turf_fixed_km) || null, event_optout: !!r.event_optout,
+      turf: { center: [lat, lng], radius: Math.round(Math.min(MAX_TURF_KM, num(r.radius_km) || 3) * 1000) }, verified: !!r.verified, fixedKm: num(r.turf_fixed_km) || null, event_optout: !!r.event_optout, event_look: r.event_look || null,
       club: ["car", "motor", "mixed"].indexOf(str(r.club)) > -1 ? str(r.club) : "car", _src: "sheet" };
   }
   function splitTags(v) { return str(v) ? str(v).split(",").map(str).filter(Boolean) : []; }
@@ -210,8 +210,12 @@
                       smoke: "Smoke Show", tacho: "Tachometer", stripes: "Racing Stripes", underglow: "Underglow", chameleon: "Chameleon" };   // last 5 = update-59
   var LOOK_N = Object.keys(PLUS_STYLES).length;   // the 10 regular looks (the ₱499 bundle)
   // Premium looks (update-66): sold one by one, NOT in the ₱499 bundle and NOT unlocked by the ₱149 monthly. Crews only.
-  var PREMIUM = { emerald: 299 };
-  PLUS_STYLES.emerald = "Steel Sovereign";   // renamed from "Iron Emerald" (Dec 17); the id stays "emerald"
+  var PREMIUM = { emerald: 299, cosmic: 299, academy: 299, thunder: 299, shield: 299, portal: 299 };
+  PLUS_STYLES.emerald = "Steel Sovereign";
+  PLUS_STYLES.cosmic = "Cosmic Blue"; PLUS_STYLES.academy = "Gold Academy";   // update-69/70 event looks
+  PLUS_STYLES.thunder = "Thunder Strike"; PLUS_STYLES.shield = "Force Field"; PLUS_STYLES.portal = "Mystic Portal";
+  var EVENT_LOOKS = ["emerald", "cosmic", "academy", "thunder", "shield", "portal"];
+  var EV_BUNDLE = function () { return Date.now() < Date.parse("2026-12-21T06:00:00+08:00") ? 499 : 999; };   // all 6 event looks (update-70)   // renamed from "Iron Emerald" (Dec 17); the id stays "emerald"
   function regLooks(l) { return (l || []).filter(function (k) { return !PREMIUM[k]; }); }
   function lookOpen(c, k) { return !!(c && c.plus && ((c.plus.monthly && !PREMIUM[k]) || (c.plus.owned || PLUS_OWNED[c.id] || []).indexOf(k) > -1)); }
   // 🟢 Iron & Emerald weekend (Dec 16–20, 2026): every turf wears the new Iron Emerald look for free,
@@ -220,6 +224,7 @@
     var n = Date.now();
     return /[?&]emerald=1\b/.test(location.search) || (n >= Date.parse("2026-12-16T00:00:00+08:00") && n < Date.parse("2026-12-21T06:00:00+08:00"));
   })();
+  function evLookOf(c) { return !c || c.event_optout ? null : (EVENT_LOOKS.indexOf(c.event_look) > -1 ? c.event_look : "emerald"); }
   var TWO_COLOR = { twotone: 1, stripes: 1, underglow: 1 };   // looks that use the second colour (Underglow = the glow colour)
   // Owned looks (update-42): ₱249 per look / ₱499 all looks, forever. A monthly (₱149) unlocks every look until monthly_until.
   var PLUS_OWNED = {};
@@ -514,6 +519,75 @@
       stops(svgEl("linearGradient", { id: id + "-s", x1: "0", y1: "0", x2: "1", y2: "1" }, defs), [["0", "#9aa4ad"], ["0.45", "#4b545c"], ["0.7", "#b9c2c9"], ["1", "#3a4249"]]);
       return { fillColor: "url(#" + id + ")", color: "url(#" + id + "-s)", weight: 7, opacity: 1, dashArray: "26 3", className: "turf-plus turf-emerald" };
     }
+    // ---- update-69 event looks: whole look lives in a bbox pattern so it can hold shapes + SMIL animation ----
+    var bboxPat = function () { return svgEl("pattern", { id: id, patternUnits: "objectBoundingBox", patternContentUnits: "objectBoundingBox", width: 1, height: 1 }, defs); };
+    var anim = function (el, attrs) { var a = svgEl(attrs.tag || "animate", Object.assign({ repeatCount: "indefinite" }, attrs), el); a.removeAttribute("tag"); return a; };
+    if (st === "cosmic") {   // Cosmic Blue: team-suit blue, white/black/blue ring, twinkling cosmic sparks
+      stops(svgEl("radialGradient", { id: id + "-g" }, defs), [["0", "#2b59c3", 0.14], ["0.8", "#1e40af", 0.42], ["0.9", "#0b1e4d", 0.72], ["0.9", "#3b82f6", 0.95], ["0.935", "#3b82f6", 0.95], ["0.935", "#05070c", 0.95], ["1", "#05070c", 0.95]]);
+      var cp = bboxPat(); svgEl("rect", { width: 1, height: 1, fill: "url(#" + id + "-g)" }, cp);
+      for (var si = 0; si < 22; si++) {
+        var a0 = si * 2.39996, d0 = 0.08 + 0.33 * Math.sqrt(((si * 7919) % 97) / 97), sz = 0.0035 + ((si * 31) % 7) * 0.0009;
+        var dot = svgEl("circle", { cx: (0.5 + Math.cos(a0) * d0).toFixed(3), cy: (0.5 + Math.sin(a0) * d0).toFixed(3), r: sz.toFixed(4), fill: "#fff", opacity: "0.5" }, cp);
+        anim(dot, { attributeName: "opacity", values: "0.15;1;0.15", dur: (2 + (si % 5) * 0.6) + "s", begin: ((si * 0.37) % 3).toFixed(2) + "s" });
+      }
+      return { fillColor: "url(#" + id + ")", color: "#ffffff", weight: 4, opacity: 1, className: "turf-plus turf-cosmic" };
+    }
+    if (st === "academy") {   // Gold Academy: yellow/navy split ring + two visor sweeps that only cross for a moment
+      stops(svgEl("linearGradient", { id: id + "-s", x1: "0", y1: "0", x2: "1", y2: "1" }, defs), [["0", "#ffcc00"], ["0.5", "#ffcc00"], ["0.5", "#1d4ed8"], ["1", "#1d4ed8"]]);
+      stops(svgEl("radialGradient", { id: id + "-g" }, defs), [["0", "#1e3a8a", 0.12], ["0.82", "#1e3a8a", 0.42], ["0.92", "#0f1d47", 0.72], ["0.92", "#ffcc00", 0.35], ["0.935", "#ffcc00", 0.35], ["0.935", "#05070c", 0.9], ["1", "#05070c", 0.9]]);
+      var ap = bboxPat(); svgEl("rect", { width: 1, height: 1, fill: "url(#" + id + "-g)" }, ap);
+      [["0", "0", "1", "1", "-1.1 -1.1;1.1 1.1;1.1 1.1"], ["1", "0", "0", "1", "1.1 -1.1;-1.1 1.1;-1.1 1.1"]].forEach(function (v, k) {
+        var sw = stops(svgEl("linearGradient", { id: id + "-w" + k, x1: v[0], y1: v[1], x2: v[2], y2: v[3] }, defs), [["0.44", "#fff3b0", 0], ["0.5", "#fff3b0", 0.45], ["0.56", "#fff3b0", 0]]);
+        anim(sw, { tag: "animateTransform", attributeName: "gradientTransform", type: "translate", values: v[4], keyTimes: "0;0.16;1", dur: "8s", begin: "0s" });
+        svgEl("rect", { width: 1, height: 1, fill: "url(#" + id + "-w" + k + ")" }, ap);
+      });
+      return { fillColor: "url(#" + id + ")", color: "url(#" + id + "-s)", weight: 6, opacity: 1, className: "turf-plus turf-academy" };
+    }
+    if (st === "thunder") {   // Thunder Strike: storm-blue turf, lightning flickers around the ring + now and then across it
+      stops(svgEl("radialGradient", { id: id + "-g" }, defs), [["0", "#60a5fa", 0.05], ["0.8", "#1d4ed8", 0.35], ["1", "#0b1440", 0.75]]);
+      var tp = bboxPat(); svgEl("rect", { width: 1, height: 1, fill: "url(#" + id + "-g)" }, tp);
+      var bolt = function (a0, a1, r0, seed) {   // jagged arc hugging the ring
+        var d = "", n = 9;
+        for (var k = 0; k <= n; k++) { var aa = a0 + (a1 - a0) * k / n, rr = r0 + (k % 2 ? -1 : 1) * (0.025 + (((k + seed) * 7919) % 7) / 7 * 0.04); d += (k ? "L" : "M") + (0.5 + Math.cos(aa) * rr).toFixed(4) + " " + (0.5 + Math.sin(aa) * rr).toFixed(4); }
+        return d;
+      };
+      [[-0.6, 0.5], [1.4, 2.5], [3.0, 4.0], [4.5, 5.5]].forEach(function (v, k) {
+        var pth = svgEl("path", { d: bolt(v[0], v[1], 0.47, k * 3), fill: "none", stroke: "#e0f2fe", "stroke-width": "0.014", "stroke-linejoin": "round", opacity: "0" }, tp);
+        anim(pth, { attributeName: "opacity", values: "0;0;1;0.3;1;0.6;0;0", keyTimes: "0;0.45;0.48;0.52;0.56;0.66;0.72;1", dur: (3 + k * 0.7) + "s", begin: (k * 0.9) + "s" });
+      });
+      var inner = svgEl("path", { d: "M0.56 0.12 L0.48 0.3 L0.57 0.34 L0.46 0.52 L0.54 0.55 L0.44 0.74", fill: "none", stroke: "#bfdbfe", "stroke-width": "0.008", opacity: "0" }, tp);
+      anim(inner, { attributeName: "opacity", values: "0;0;0.8;0;0.6;0;0", keyTimes: "0;0.7;0.72;0.75;0.77;0.8;1", dur: "7s" });
+      return { fillColor: "url(#" + id + ")", color: "#93c5fd", weight: 3, opacity: 1, className: "turf-plus turf-thunder" };
+    }
+    if (st === "shield") {   // Force Field: hex shield panels, a cyan shimmer sweeps across
+      stops(svgEl("radialGradient", { id: id + "-g" }, defs), [["0", "#22d3ee", 0.04], ["0.85", "#0891b2", 0.28], ["1", "#083344", 0.7]]);
+      var hx = svgEl("pattern", { id: id + "-h", patternUnits: "userSpaceOnUse", width: "0.06", height: "0.1039" }, defs);
+      svgEl("path", { d: "M0.03 0 L0.06 0.0173 L0.06 0.052 L0.03 0.0693 L0 0.052 L0 0.0173 Z M0.03 0.0693 L0.03 0.1039", fill: "none", stroke: "#67e8f9", "stroke-opacity": "0.35", "stroke-width": "0.0025" }, hx);
+      var sh = stops(svgEl("linearGradient", { id: id + "-w", x1: "0", y1: "0", x2: "1", y2: "0" }, defs), [["0.38", "#a5f3fc", 0], ["0.5", "#a5f3fc", 0.35], ["0.62", "#a5f3fc", 0]]);
+      anim(sh, { tag: "animateTransform", attributeName: "gradientTransform", type: "translate", values: "-1.1 0;1.1 0;1.1 0", keyTimes: "0;0.45;1", dur: "5s" });
+      var fp = bboxPat();
+      ["-g", "-h", "-w"].forEach(function (x) { svgEl("rect", { width: 1, height: 1, fill: "url(#" + id + x + ")" }, fp); });
+      return { fillColor: "url(#" + id + ")", color: "#67e8f9", weight: 4, opacity: 1, className: "turf-plus turf-shield" };
+    }
+    if (st === "portal") {   // Mystic Portal: a slowly spinning ring of orange sparks, embers drifting inward
+      stops(svgEl("radialGradient", { id: id + "-g" }, defs), [["0", "#fb923c", 0.02], ["0.8", "#c2410c", 0.22], ["1", "#431407", 0.7]]);
+      var pp = bboxPat(); svgEl("rect", { width: 1, height: 1, fill: "url(#" + id + "-g)" }, pp);
+      var ring = svgEl("g", {}, pp);
+      for (var pk = 0; pk < 70; pk++) {
+        var pa = pk * 2.39996, prr = 0.46 + ((((pk * 31) % 13) / 13) - 0.5) * 0.05;
+        svgEl("circle", { cx: (0.5 + Math.cos(pa) * prr).toFixed(4), cy: (0.5 + Math.sin(pa) * prr).toFixed(4), r: (0.0035 + (pk % 4) * 0.002).toFixed(4), fill: pk % 3 ? "#fb923c" : "#fff7ed", opacity: (0.55 + (pk % 5) * 0.09).toFixed(2) }, ring);
+      }
+      anim(ring, { tag: "animateTransform", attributeName: "transform", type: "rotate", from: "0 0.5 0.5", to: "360 0.5 0.5", dur: "14s" });
+      for (var ek = 0; ek < 12; ek++) {
+        var ea = ek * 0.5236 + 0.2, em = svgEl("circle", { r: "0.006", fill: "#fdba74", opacity: "0" }, pp);
+        var x0 = (0.5 + Math.cos(ea) * 0.44).toFixed(3), y0 = (0.5 + Math.sin(ea) * 0.44).toFixed(3), x1 = (0.5 + Math.cos(ea + 0.6) * 0.14).toFixed(3), y1 = (0.5 + Math.sin(ea + 0.6) * 0.14).toFixed(3);
+        var dur = (3 + (ek % 4) * 0.6) + "s", bg = ((ek * 0.47) % 3).toFixed(2) + "s";
+        anim(em, { attributeName: "cx", values: x0 + ";" + x1, dur: dur, begin: bg });
+        anim(em, { attributeName: "cy", values: y0 + ";" + y1, dur: dur, begin: bg });
+        anim(em, { attributeName: "opacity", values: "0;0.9;0", dur: dur, begin: bg });
+      }
+      return { fillColor: "url(#" + id + ")", color: "#fdba74", weight: 3, opacity: 0.95, dashArray: "8 6", className: "turf-plus turf-portal" };
+    }
     if (st === "smoke") {
       if (!document.getElementById("sa-smoke-1")) {   // shared filters: wavy, blurred edge like tire smoke — 3 strengths, picked by on-screen size (fitSmoke)
         [["0.05", 10, 2.2], ["0.025", 22, 3], ["0.013", 42, 4.5]].forEach(function (v, i) {
@@ -603,7 +677,8 @@
     // Crew Plus look on a crew's own turf (shared spots keep the normal mixed stripes so nobody takes them over)
     var solo = t.crews.length === 1 ? t.crews[0] : null;
     if (solo && solo.plus) Object.assign(style, plusTurf("plus-" + i, solo, lookOf(t, solo)));
-    if (EVENT_EMERALD && t.crews.every(function (c) { return !c.event_optout; })) Object.assign(style, plusTurf("ev-" + i, { color: colors[0], plus: { style: "emerald", color2: "#3ddc84" } }, "emerald"));   // event: every turf
+    var evT = !EVENT_EMERALD ? null : solo ? evLookOf(solo) : (t.crews.every(function (c) { return !c.event_optout; }) ? "emerald" : null);   // update-69: shared turfs stay Steel Sovereign
+    if (evT) Object.assign(style, plusTurf("ev-" + i, { color: colors[0], plus: { style: evT, color2: "#3ddc84" } }, evT));   // event: every turf
     var shape = t.center ? L.circle(t.center, Object.assign({ radius: t.radius }, style))
                          : L.polygon(t.polygon, style);
     var turfPopOpts = { maxWidth: Math.min(300, window.innerWidth - 50), maxHeight: Math.max(260, Math.round(window.innerHeight * 0.62)), autoPanPaddingTopLeft: [12, 80], autoPanPaddingBottomRight: [12, 90] };
@@ -619,8 +694,8 @@
 
     var pos = t.center || shape.getBounds().getCenter();
     var stack = t.crews.map(function (c) {
-      var evC = EVENT_EMERALD && !c.event_optout;   // update-67: leaders can opt their crew out of the event look
-      var pl = evC ? " plus plus-emerald" : c.plus ? " plus plus-" + (solo ? lookOf(t, c) : c.plus.style) : "";
+      var evC = EVENT_EMERALD ? evLookOf(c) : null;   // update-67/69: the crew's event look, or none if they opted out
+      var pl = evC ? " plus plus-" + evC : c.plus ? " plus plus-" + (solo ? lookOf(t, c) : c.plus.style) : "";
       return "<div class='blip-slot" + pl + "' style='--c:" + esc(c.color) + (c.plus ? ";--c2:" + esc(c.plus.color2) : "") + "'>" + (c.plus || evC ? "<span class='plus-ring'></span>" : "") + "<div class='blip' style='--c:" + esc(c.color) + "'>" +
         (c.logo ? "<img src='" + esc(thumb(c.logo)) + "' alt='' onerror=\"this.replaceWith(Object.assign(document.createElement('div'),{className:'initials',textContent:'" + esc(initials(c.name)) + "'}))\">"
                 : "<div class='initials'>" + esc(initials(c.name)) + "</div>") + "</div>" +
@@ -651,9 +726,9 @@
   raisePlusTurfs(); fitSmoke(); map.on("zoomend", fitSmoke);
   if (EVENT_EMERALD) setTimeout(function () {   // once a day while the event runs
     var day = new Date().toISOString().slice(0, 10);
-    if (store.get("evEmerald", "") === day) return;
-    store.set("evEmerald", day);
-    toast("🟢 Doomsday premiere week", "Celebrating with a new look: every turf wears Steel Sovereign for free until Monday 6 AM.", 7000);
+    if (store.get("evDoom6", "") === day) return;
+    store.set("evDoom6", day);
+    toast("🟢 Doomsday premiere week", "6 free event looks until Monday 6 AM. Crew leaders pick theirs in Manage, or get all 6 to keep for ₱499 this weekend.", 8000);
   }, 2500);
 
   function turfPopup(t, only) {   // only = one crew from a shared turf (opened from the list, with "‹ Back")
@@ -2096,7 +2171,7 @@
       var pend = plusItems.filter(function (o) { return o.status === "pending"; }), done = plusItems.filter(function (o) { return o.status !== "pending"; }).slice(0, 20);
       var row = function (o) {
         var what = o.plan === "p_look" ? "<b>♾ Own " + esc(PLUS_STYLES[o.style] || o.style) + " (profile)</b>" : o.plan === "p_bundle" ? "<b>♾ All looks (profile)</b>" : o.plan === "p_crew" ? "<b>Crew's looks on their profile</b>"
-          : o.plan === "look" ? "<b>♾ Own " + esc(PLUS_STYLES[o.style] || o.style) + "</b>" : o.plan === "premium" ? "<b>✦ Own " + esc(PLUS_STYLES[o.style] || o.style) + " (event look)</b>" : o.plan === "bundle" ? "<b>♾ All looks</b>" : esc(o.days) + " days";
+          : o.plan === "look" ? "<b>♾ Own " + esc(PLUS_STYLES[o.style] || o.style) + "</b>" : o.plan === "premium" ? "<b>✦ Own " + esc(PLUS_STYLES[o.style] || o.style) + " (event look)</b>" : o.plan === "ev_bundle" ? "<b>✦ All 6 event looks</b>" : o.plan === "bundle" ? "<b>♾ All looks</b>" : esc(o.days) + " days";
         return "<li class='admin-item'><div class='ai-main'><span class='tag tag-type'>" + (o.profile ? "Profile look" : "Crew Plus") + "</span>" + (o.gift ? "<span class='tag tag-type'>🎁 Gift</span>" : "") + "<b>" + esc(o.code) + "</b> · " + esc(o.crew) +
           "<div class='muted'>₱" + esc(o.amount) + " · " + what + (o.plan === "p_crew" ? "" : " · " + esc(PLUS_STYLES[o.style] || o.style)) + (o.gcash_name ? " · GCash name: <b>" + esc(o.gcash_name) + "</b>" : "") + "</div>" +
           "<div class='muted small'>by " + esc(o.by || "—") + " · " + esc(o.at) + (o.status !== "pending" ? " · <b>" + esc(o.status) + "</b>" : "") + "</div></div>" +
@@ -2440,7 +2515,7 @@
     var ae = document.activeElement;   // don't rebuild while they're dragging the colour picker in the bar
     if (ae && chip.contains(ae) && ae.matches("[data-plus-c2],[data-plus-c1]")) return;
     var oldRow = chip.querySelector(".pp-looks"), keepX = oldRow ? oldRow.scrollLeft : 0;   // phones: don't jump back to the first look (Dec 16)
-    var short = { neon: "Neon", carbon: "Carbon", checker: "Checker", twotone: "Two-tone", burnout: "Burnout", smoke: "Smoke", tacho: "Tacho", stripes: "Stripes", underglow: "Underglow", chameleon: "Chameleon", emerald: "✦ Steel Sovereign" };
+    var short = { neon: "Neon", carbon: "Carbon", checker: "Checker", twotone: "Two-tone", burnout: "Burnout", smoke: "Smoke", tacho: "Tacho", stripes: "Stripes", underglow: "Underglow", chameleon: "Chameleon", emerald: "✦ Steel Sovereign", cosmic: "✦ Cosmic Blue", academy: "✦ Gold Academy", thunder: "✦ Thunder Strike", shield: "✦ Force Field", portal: "✦ Mystic Portal" };
     chip.innerHTML = "<span class='pp-eye' title='Preview — only you see this'>👀</span><div class='pp-looks'>" + Object.keys(PLUS_STYLES).map(function (k) {
         return "<button type='button' class='pp-look" + (k === PLUSPREV.style ? " on" : "") + "' data-plus-prev-pick='" + k + "'>" + short[k] + "</button>";
       }).join("") + "</div>" +
@@ -2486,6 +2561,8 @@
     if (c && c._pos) map.flyTo(c._pos, Math.max(map.getZoom(), 12));
   });
   function plusLead(id) { return runsCrew(id) || ROLE.admin; }   // owner / crew admin / site admin; other members preview, suggest and gift (update-64)
+  function premBtnStyle(id) { var k = plusPick.style; return PREMIUM[k] && plusOwned(id).indexOf(k) < 0 ? k : ""; }   // update-69
+  function premBtnText(id) { var k = premBtnStyle(id); return k ? (plusLead(id) ? "✦ Own " : "🎁 Gift ") + PLUS_STYLES[k] + " · ₱" + PREMIUM[k] : ""; }
   function plusLookBtnText(id) { return plusOwned(id).indexOf(plusPick.style) > -1 || PREMIUM[plusPick.style] ? "" : (plusLead(id) ? "♾ Own " : "🎁 Gift ") + (PLUS_STYLES[plusPick.style] || "this look") + " · ₱" + PLUS_LOOK; }
   var LOOKIDEAS = {};   // crew id -> [{ style, n, last_name, mine }]
   function memberActs(id) {   // under the swatches, for members who don't run the crew
@@ -2540,6 +2617,8 @@
       var paid = orders.filter(function (o) { return o.status === "confirmed" && (o.plan === "look" || o.plan === "bundle"); })
         .reduce(function (t, o) { return t + (+o.amount_php || 0); }, 0);
       var bundlePrice = reg.length ? Math.max(1, PLUS_BUNDLE - (paid || reg.length * PLUS_LOOK)) : PLUS_BUNDLE;
+      var evPaid = orders.filter(function (o) { return o.status === "confirmed" && (o.plan === "premium" || o.plan === "ev_bundle"); }).reduce(function (t, o) { return t + (+o.amount_php || 0); }, 0);
+      var evBundle = Math.max(1, EV_BUNDLE() - evPaid);   // update-70: all 6 event looks, ₱499 during the event then ₱999
       var names = function (l) { return l.map(function (k) { return PLUS_STYLES[k]; }).join(", "); };
       if (owned.length) h += "<p class='small'>♾ Your crew owns <b>" + esc(allOwned ? "all " + LOOK_N + " looks" + (owned.length > reg.length ? " + " + names(owned.filter(function (k) { return PREMIUM[k]; })) : "") : names(owned)) + "</b> forever." +
         (monthly ? " All " + LOOK_N + " regular looks are unlocked until <b>" + esc(fmtFull.format(c.plus.monthlyUntil)) + "</b>." : "") + "</p>";
@@ -2551,8 +2630,8 @@
         ? "<p class='small plus-upsell'>♾ Unlock the other " + (LOOK_N - reg.length) + " look" + (LOOK_N - reg.length > 1 ? "s" : "") + " forever for <b>₱" + bundlePrice + "</b> — you never pay more than ₱" + PLUS_BUNDLE + " in total.</p>"
         : "<ul class='plus-prices small'><li><b>₱" + PLUS_LOOK + "</b> · own one look forever</li><li><b>₱" + PLUS_BUNDLE + "</b> · own all " + LOOK_N + " looks forever</li>" +
           "<li><b>₱" + PLUS_PRICE + "</b> · try the " + LOOK_N + " looks for 30 days</li></ul>";
-      if (prem.length) h += "<p class='small plus-prem-note'>✦ <b>Event look:</b> " + prem.map(function (k) { return esc(PLUS_STYLES[k]) + " · ₱" + PREMIUM[k]; }).join(", ") +
-        " — own it forever. Sold on its own: not part of the " + LOOK_N + "-look deal or the 30 days.</p>";
+      if (prem.length) h += "<p class='small plus-prem-note'>✦ <b>Event looks:</b> " + prem.map(function (k) { return esc(PLUS_STYLES[k]); }).join(", ") +
+        " · ₱299 each, or <b>all 6 for ₱" + evBundle + "</b>" + (EV_BUNDLE() === 499 ? " (event price — ₱999 after Monday)" : "") + ". Own them forever. Not part of the " + LOOK_N + "-look deal or the 30 days. Tap one to preview.</p>";
       h += "<p class='muted small'>" + (c.plus ? "Tap a look to preview it on the map — ✓ = yours." : "Tap a look to preview it on your crew's turf:") + "</p>" + plusSwatches(plusPick.style, c) +
         "<div class='plus-prev-note'" + (PLUSPREV && PLUSPREV.crewId === id ? "" : " hidden") + ">👀 Previewing <b>" + (PLUSPREV && PLUSPREV.crewId === id ? esc(PLUS_STYLES[PLUSPREV.style]) : "") + "</b> on your turf — only you see this. " +
         "<button type='button' class='btn sm' data-plus-prev-go>See it on the map</button> <button type='button' class='btn sm' data-plus-prev-stop>Stop preview</button></div>";
@@ -2564,7 +2643,8 @@
         h += (lead ? "" : "<p class='small plus-gift-note'>🎁 <b>Gifts</b> go to " + esc(c.name) + ": they unlock looks for the crew, and its leaders choose which look the crew wears. No refunds once confirmed.</p>") +
           "<label class='plus-gname'>Your GCash name (so we can match the payment)<input data-plus-gname maxlength='60' placeholder='e.g. Juan D.'></label>" +
           "<div class='crew-actions plus-buys'>" +
-          prem.map(function (k) { return "<button class='btn sm btn-accent plus-buy-prem' data-plus-buy='" + esc(id) + "' data-plan='premium' data-style='" + k + "' data-price='" + PREMIUM[k] + "'>" + (lead ? "✦ Own " : "🎁 Gift ") + esc(PLUS_STYLES[k]) + " · ₱" + PREMIUM[k] + "</button>"; }).join("") +
+          (prem.length ? "<button class='btn sm btn-accent plus-buy-prem' data-plus-buy='" + esc(id) + "' data-plan='ev_bundle' data-style='emerald' data-price='" + evBundle + "'>" + (lead ? "✦ All 6 event looks" : "🎁 Gift all 6 event looks") + " · ₱" + evBundle + "</button>" : "") +
+          (prem.length ? "<button class='btn sm btn-accent plus-buy-prem' data-plus-buy='" + esc(id) + "' data-plan='premium' data-style='" + esc(premBtnStyle(id)) + "' data-price='299'" + (premBtnStyle(id) ? "" : " hidden") + ">" + esc(premBtnText(id)) + "</button>" : "") +
           (allOwned ? "" : (reg.length ? "" : "<button class='btn sm btn-accent' data-plus-buy='" + esc(id) + "' data-plan='look' data-price='" + PLUS_LOOK + "'" + (lt ? "" : " hidden") + ">" + esc(lt) + "</button>") +
           "<button class='btn sm btn-accent' data-plus-buy='" + esc(id) + "' data-plan='bundle' data-price='" + bundlePrice + "'>" + g + (reg.length ? "Unlock all " + LOOK_N : (lead ? "All " : "all ") + LOOK_N + " looks") + " · ₱" + bundlePrice + "</button>" +
           (owned.length ? "" : "<button class='btn sm' data-plus-buy='" + esc(id) + "' data-plan='monthly' data-price='" + PLUS_PRICE + "'>" + (lead ? "" : "🎁 Gift ") + "30 days · ₱" + PLUS_PRICE + "</button>")) + "</div>";
@@ -2573,9 +2653,11 @@
       tag = pend.length ? "<span class='plus-tag wait'>Waiting for payment</span>"
         : allOwned ? "<span class='plus-tag on'>♾ All looks" + (owned.length > reg.length ? " ✦" : "") + "</span>" : owned.length ? "<span class='plus-tag on'>♾ " + owned.length + " look" + (owned.length > 1 ? "s" : "") + "</span>"
         : c.plus ? "<span class='plus-tag on'>Active</span>" : "<span class='plus-tag'>from ₱" + PLUS_PRICE + "</span>";
-      var ev = EVENT_EMERALD && lead ? "<div class='ev-opt'>🟢 <b>Doomsday weekend</b> · " + (c.event_optout
-          ? "your crew is showing its normal look. <button type='button' class='btn sm' data-ev-opt='" + esc(id) + "' data-out='0'>Wear Steel Sovereign</button>"
-          : "your turf is wearing Steel Sovereign for free until Mon 6 AM. <button type='button' class='btn sm' data-ev-opt='" + esc(id) + "' data-out='1'>Use our normal look</button>") + "</div>" : "";
+      var evCur = evLookOf(c);
+      var ev = EVENT_EMERALD && lead ? "<div class='ev-opt'>🟢 <b>Doomsday weekend</b> · pick your crew's free event look until Mon 6 AM. Everyone on the map sees it." +
+        "<div class='ev-picks'>" + EVENT_LOOKS.map(function (k) {
+          return "<button type='button' class='ev-pick plus-sw-" + k + (k === evCur ? " on" : "") + "' data-ev-look='" + k + "' data-ev-crew='" + esc(id) + "'><i></i>" + esc(PLUS_STYLES[k]) + "</button>";
+        }).join("") + "<button type='button' class='ev-pick ev-normal" + (evCur ? "" : " on") + "' data-ev-look='normal' data-ev-crew='" + esc(id) + "'><i></i>Our normal look</button></div></div>" : "";
       box.innerHTML = ev + wrap(tag, h, PLUSOPEN[id] != null ? PLUSOPEN[id] : pend.length > 0);
     }).catch(function () { box.innerHTML = wrap("", "<p class='muted small'>Couldn't load Crew Plus right now.</p>", false); });
   }
@@ -2723,6 +2805,15 @@
     else if (e.target.matches("[data-plook-c2]")) { PLOOK.pick.c2 = e.target.value; plookPreview(); }
     else if (e.target.matches("[data-plook-font]")) { PLOOK.pick.plain = !e.target.checked; plookPreview(); }
   });
+  document.addEventListener("click", function (e) {   // update-69: crew leaders pick their free event look (or their normal look)
+    var b = e.target.closest("[data-ev-look]"); if (!b || b.classList.contains("on")) return;
+    e.preventDefault(); $$("[data-ev-look]").forEach(function (x) { x.disabled = true; });
+    var lk = b.dataset.evLook;
+    api({ action: "event_look", crew_id: b.dataset.evCrew, look: lk }).then(function (r) {
+      if (!r.ok) { $$("[data-ev-look]").forEach(function (x) { x.disabled = false; }); toast("Couldn't save", r.error || ""); return; }
+      toast(lk === "normal" ? "Back to your normal look" : PLUS_STYLES[lk] + " is on", "Refreshing the map…"); setTimeout(function () { location.reload(); }, 900);
+    }).catch(function (er) { $$("[data-ev-look]").forEach(function (x) { x.disabled = false; }); toast("Couldn't save", (er && er.message) || ""); });
+  });
   document.addEventListener("click", function (e) {   // update-67: crew leaders switch the event look off/on for their crew
     var b = e.target.closest("[data-ev-opt]"); if (!b) return;
     e.preventDefault(); b.disabled = true;
@@ -2733,7 +2824,7 @@
     }).catch(function (er) { b.disabled = false; toast("Couldn't save", (er && er.message) || ""); });
   });
   function plusOrderCard(o) {
-    return "<div class='plus-order'><div><b>Waiting for payment</b> · order <b class='plus-code'>" + esc(o.code) + "</b>" + (o.plan === "look" || o.plan === "premium" ? " · " + (o.plan === "premium" ? "✦ " : "♾ ") + esc(PLUS_STYLES[o.style] || "look") + " forever" : o.plan === "bundle" ? " · ♾ All looks forever" : " · 30 days") + "</div>" +
+    return "<div class='plus-order'><div><b>Waiting for payment</b> · order <b class='plus-code'>" + esc(o.code) + "</b>" + (o.plan === "look" || o.plan === "premium" ? " · " + (o.plan === "premium" ? "✦ " : "♾ ") + esc(PLUS_STYLES[o.style] || "look") + " forever" : o.plan === "bundle" ? " · ♾ All looks forever" : o.plan === "ev_bundle" ? " · ✦ All 6 event looks forever" : " · 30 days") + "</div>" +
       "<ol class='small'><li>Scan the QR with GCash (or any bank app via InstaPay).</li><li>Send <b>₱" + esc(o.amount_php) + "</b>.</li>" +
       "<li>Put <b>" + esc(o.code) + "</b> in the message.</li></ol>" +
       (CFG.gcashQr && TIP_SHOWN ? "<img class='plus-qr' src='" + esc(CFG.gcashQr) + "' alt='GCash QR for Street Archive'>" +
@@ -2756,6 +2847,8 @@
       }
       var lb = $("[data-plus-buy][data-plan='look']");
       if (lb) { var t = plusLookBtnText(lb.dataset.plusBuy); lb.textContent = t; lb.hidden = !t; lb.classList.remove("confirm"); }
+      var pb = $("[data-plus-buy][data-plan='premium']");
+      if (pb) { var pk = premBtnStyle(pb.dataset.plusBuy); pb.dataset.style = pk; pb.textContent = premBtnText(pb.dataset.plusBuy); pb.hidden = !pk; pb.classList.remove("confirm"); }
       var ma = $("[data-plus-macts]"); if (ma) ma.innerHTML = memberActs(ma.dataset.plusMacts);
       var pr = $("[data-plus-prof-row]"); if (pr) pr.hidden = !!PREMIUM[plusPick.style];
       return;

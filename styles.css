@@ -1422,3 +1422,38 @@ body.lb-open { overflow: hidden; }
 .ev-opt { margin: 0 0 10px; padding: 10px 12px; border: 1px solid #2f7d55; border-radius: 12px; background: rgba(10,24,16,.7); font-size: 13px; line-height: 1.45; }
 .ev-opt b { color: #3ddc84; }
 .ev-opt .btn { margin-top: 6px; }
+
+/* update-69/70: event looks — Cosmic Blue, Gold Academy, Thunder Strike, Force Field, Mystic Portal (+ the leader's event-look picker) */
+.turf-cosmic { filter: drop-shadow(0 0 6px rgba(255,255,255,.75)); }
+.turf-academy { filter: drop-shadow(0 0 6px rgba(255,204,0,.55)); }
+.turf-thunder { filter: drop-shadow(0 0 7px rgba(147,197,253,.8)); }
+.turf-shield { filter: drop-shadow(0 0 7px rgba(103,232,249,.75)); }
+.turf-portal { filter: drop-shadow(0 0 8px rgba(251,146,60,.8)); }
+@keyframes turfCosmic { 50% { filter: drop-shadow(0 0 12px rgba(160,200,255,.95)); } }
+@keyframes turfPortal { to { stroke-dashoffset: -140; } }
+.turf-anim .turf-cosmic { animation: turfCosmic 4s ease-in-out infinite; }
+.turf-anim .turf-portal { animation: turfPortal 6s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .turf-anim .turf-cosmic, .turf-anim .turf-portal { animation: none !important; } }
+.plus-cosmic .blip { box-shadow: 0 0 0 2px #000, 0 0 14px 2px rgba(190,215,255,.8); }
+.plus-academy .blip { box-shadow: 0 0 0 2px #000, 0 0 14px 2px rgba(255,204,0,.65); }
+.plus-thunder .blip { box-shadow: 0 0 0 2px #000, 0 0 14px 2px rgba(147,197,253,.85); }
+.plus-shield .blip { box-shadow: 0 0 0 2px #000, 0 0 14px 2px rgba(103,232,249,.75); }
+.plus-portal .blip { box-shadow: 0 0 0 2px #000, 0 0 14px 2px rgba(251,146,60,.8); }
+.plus-cosmic .plus-ring, .plus-academy .plus-ring, .plus-thunder .plus-ring, .plus-shield .plus-ring, .plus-portal .plus-ring { width: 58px; height: 58px;
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); }
+.plus-cosmic .plus-ring { background: conic-gradient(#fff, #3b82f6, #fff, #1e40af, #fff); animation: plusSpin 16s linear infinite; }
+.plus-academy .plus-ring { background: conic-gradient(#ffcc00 0 50%, #1d4ed8 50% 100%); animation: plusSpin 20s linear infinite; }
+.plus-thunder .plus-ring { background: conic-gradient(#e0f2fe, #3b82f6, #e0f2fe, #1e3a8a, #e0f2fe); animation: plusSpin 6s linear infinite; }
+.plus-shield .plus-ring { background: conic-gradient(#67e8f9, #0e7490, #67e8f9, #155e75, #67e8f9); animation: plusSpin 14s linear infinite; }
+.plus-portal .plus-ring { background: repeating-conic-gradient(#fb923c 0 6deg, #fff7ed 6deg 8deg, transparent 8deg 14deg); animation: plusSpin 8s linear infinite; }
+.plus-sw-cosmic i { border-color: #fff; background: radial-gradient(circle, rgba(59,130,246,.2) 30%, rgba(30,64,175,.7)); box-shadow: 0 0 8px rgba(190,215,255,.7); }
+.plus-sw-academy i { border-color: transparent; background: linear-gradient(135deg, transparent 44%, rgba(255,243,176,.35) 50%, transparent 56%), radial-gradient(circle, rgba(30,58,138,.3) 30%, rgba(30,58,138,.75)) padding-box, linear-gradient(135deg, #ffcc00 50%, #1d4ed8 50%) border-box; }
+.plus-sw-thunder i { border-color: #93c5fd; background: radial-gradient(circle, rgba(96,165,250,.1) 30%, rgba(29,78,216,.6)); box-shadow: 0 0 8px rgba(147,197,253,.8); }
+.plus-sw-shield i { border-color: #67e8f9; background: radial-gradient(circle, rgba(34,211,238,.08) 30%, rgba(8,145,178,.5)); box-shadow: 0 0 8px rgba(103,232,249,.7); }
+.plus-sw-portal i { border-color: #fdba74; border-style: dashed; background: radial-gradient(circle, rgba(251,146,60,.05) 30%, rgba(194,65,12,.5)); box-shadow: 0 0 8px rgba(251,146,60,.8); }
+.ev-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }   /* 6 looks + normal */
+.ev-pick { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 10px; border: 1px solid #2a303c; background: #11141b; color: #e9ecf2; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; text-align: left; }
+.ev-pick i { flex: 0 0 22px; height: 22px; border-radius: 50%; border: 3px solid #6b747c; }
+.ev-pick.on { border-color: #3ddc84; box-shadow: 0 0 0 1px #3ddc84 inset; }
+.ev-pick.ev-normal i { border-style: dashed; background: transparent; }
+.ev-pick:disabled { opacity: .6; }
