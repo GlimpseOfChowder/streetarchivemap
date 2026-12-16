@@ -141,7 +141,7 @@
   // Same shape either way; falls back to the separate requests if map_data() is missing or fails.
   function mapCrew(c) {
     return { id: c.id, name: c.name, area: c.area, color: c.color, radius_km: c.radius_km, turf_fixed_km: c.turf_fixed_km, lat: c.lat, lng: c.lng,
-             logo: c.logo_url, link: c.link, links: linksOf(c), tags: (c.tags || []).join(", "), verified: !!c.verified, club: c.club_type || "car", event_optout: !!c.event_optout };
+             logo: c.logo_url, link: c.link, links: linksOf(c), tags: (c.tags || []).join(", "), verified: !!c.verified, club: c.club_type || "car", event_optout: !!c.event_optout, event_look: c.event_look || null };
   }
   function mapMeet(m) {
     return { id: m.id, title: m.title, type: m.type, audience: m.audience || "all", route: Array.isArray(m.route) ? m.route : null, host: m.host_crew || "", visibility: m.visibility,
@@ -165,7 +165,7 @@
   function loadSeparate() {
     return ready.then(function () {
       return Promise.all([
-        sb.from("crews").select("id,name,area,color,radius_km,turf_fixed_km,lat,lng,logo_url,link,links,tags,verified,club_type,event_optout").eq("status", "live").then(function (r) {   // turf_fixed_km = update-57
+        sb.from("crews").select("id,name,area,color,radius_km,turf_fixed_km,lat,lng,logo_url,link,links,tags,verified,club_type,event_optout,event_look").eq("status", "live").then(function (r) {   // turf_fixed_km = update-57
           return r.error ? sb.from("crews").select("id,name,area,color,radius_km,lat,lng,logo_url,link,links,tags,verified,club_type").eq("status", "live") : r;
         }),
         sb.from("meets").select("id,title,type,audience,route,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,created_by,author:created_by(display_name)").eq("status", "live")
@@ -760,7 +760,7 @@
   /* ---------- Crew Plus (update-31): cosmetic crew styles, paid by GCash, confirmed by a site admin ---------- */
   function plusOrderCreate(d) {
     return sb.rpc("create_plus_order", { p_crew: d.crew_id, p_style: d.style || "neon", p_color2: d.color2 || "", p_gcash_name: d.gcash_name || "",
-                                          p_plan: ["look", "bundle", "monthly", "premium"].indexOf(d.plan) > -1 ? d.plan : "monthly" }).then(function (r) {   // Dec 16 fix: "look"/"bundle" were being sent as "monthly"
+                                          p_plan: ["look", "bundle", "monthly", "premium", "ev_bundle"].indexOf(d.plan) > -1 ? d.plan : "monthly" }).then(function (r) {   // Dec 16 fix: "look"/"bundle" were being sent as "monthly"
       if (r.error) return { ok: false, error: r.error.message || "Couldn't create the order." };
       var o = (r.data || [])[0]; return o ? { ok: true, order: o } : { ok: false, error: "Couldn't create the order." };
     });
@@ -777,7 +777,7 @@
     });
   }
   function plusOrders(d) {   // a crew's recent orders (crew owner/admins + site admins can read them)
-    return sb.from("plus_orders").select("id,code,style,color2,amount_php,days,plan,gcash_name,status,created_at").eq("crew_id", d.crew_id).in("plan", ["monthly", "look", "bundle", "premium"])
+    return sb.from("plus_orders").select("id,code,style,color2,amount_php,days,plan,gcash_name,status,created_at").eq("crew_id", d.crew_id).in("plan", ["monthly", "look", "bundle", "premium", "ev_bundle"])
       .order("created_at", { ascending: false }).limit(20).then(function (r) {
         if (r.error) throw r.error; return { ok: true, items: r.data || [] };
       });
@@ -1150,6 +1150,9 @@
       if (d.action === "look_suggestions") return lookSuggestions(d);
       if (d.action === "plus_style") return plusSetStyle(d);
       if (d.action === "crew_color") return crewColor(d);
+      if (d.action === "event_look") return sb.rpc("set_event_look", { p_crew: d.crew_id, p_look: d.look || "" }).then(function (r) {   // update-69
+        return r.error ? { ok: false, error: r.error.message || "Couldn't save." } : { ok: true };
+      });
       if (d.action === "event_optout") return sb.rpc("set_event_optout", { p_crew: d.crew_id, p_out: !!d.out }).then(function (r) {   // update-67
         return r.error ? { ok: false, error: r.error.message || "Couldn't save." } : { ok: true };
       });
