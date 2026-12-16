@@ -760,9 +760,20 @@
   /* ---------- Crew Plus (update-31): cosmetic crew styles, paid by GCash, confirmed by a site admin ---------- */
   function plusOrderCreate(d) {
     return sb.rpc("create_plus_order", { p_crew: d.crew_id, p_style: d.style || "neon", p_color2: d.color2 || "", p_gcash_name: d.gcash_name || "",
-                                          p_plan: d.plan === "lifetime" ? "lifetime" : "monthly" }).then(function (r) {   // update-41
+                                          p_plan: ["look", "bundle", "monthly"].indexOf(d.plan) > -1 ? d.plan : "monthly" }).then(function (r) {   // Dec 16 fix: "look"/"bundle" were being sent as "monthly"
       if (r.error) return { ok: false, error: r.error.message || "Couldn't create the order." };
       var o = (r.data || [])[0]; return o ? { ok: true, order: o } : { ok: false, error: "Couldn't create the order." };
+    });
+  }
+  // update-64: members suggest looks to their leaders; everyone in the crew sees what was suggested
+  function lookSuggest(d) {
+    return sb.rpc("suggest_crew_look", { p_crew: d.crew_id, p_style: d.style }).then(function (r) {
+      return r.error ? { ok: false, error: r.error.message || "Couldn't send." } : { ok: true, result: r.data };
+    });
+  }
+  function lookSuggestions(d) {
+    return sb.rpc("crew_look_suggestions_for", { p_crew: d.crew_id }).then(function (r) {
+      return r.error ? { ok: true, items: [] } : { ok: true, items: r.data || [] };
     });
   }
   function plusOrders(d) {   // a crew's recent orders (crew owner/admins + site admins can read them)
@@ -813,13 +824,13 @@
     });
   }
   function plusAdminList() {   // site admin: Payments tab
-    return sb.from("plus_orders").select("id,code,crew_id,for_user,style,amount_php,days,plan,gcash_name,status,created_at,decided_at,crew:crew_id(name),author:created_by(display_name),buyer:for_user(display_name)")
+    return sb.from("plus_orders").select("id,code,crew_id,for_user,style,amount_php,days,plan,gift,gcash_name,status,created_at,decided_at,crew:crew_id(name),author:created_by(display_name),buyer:for_user(display_name)")
       .order("created_at", { ascending: false }).limit(60).then(function (r) {
         if (r.error) throw r.error;
         return { ok: true, items: (r.data || []).map(function (o) {
           var prof = /^p_/.test(o.plan || "");
           return { id: o.id, code: o.code, crew_id: o.crew_id, profile: prof, crew: prof ? "👤 " + ((o.buyer && o.buyer.display_name) || "Member") + (o.crew && o.crew.name ? " · " + o.crew.name : "") : o.crew && o.crew.name ? o.crew.name : o.crew_id, style: o.style, amount: o.amount_php, days: o.days, plan: o.plan || "monthly",
-                   gcash_name: o.gcash_name, status: o.status, at: toLocal(o.created_at).replace("T", " "), by: o.author && o.author.display_name ? o.author.display_name : "" };
+                   gcash_name: o.gcash_name, status: o.status, at: toLocal(o.created_at).replace("T", " "), by: o.author && o.author.display_name ? o.author.display_name : "", gift: !!o.gift };
         }) };
       });
   }
@@ -1066,7 +1077,7 @@
   // Actions that only read. Anything else may change what the map shows, so the saved map copy (script.js, 2 min) is marked stale.
   var READS = {}; ("admin_counts admin_list admin_stats alerts_get crew_panel crew_rankings digest_pings_get feed feed_newest feedback_list follow_list " +
     "follow_pings_get follow_state get goal_get join_requests media_requests mine my_basics my_crews my_follows my_rsvps plook_mine plus_admin plus_orders " +
-    "profile respect_counts rotw suggestions updates_list whoami track_visit").split(" ").forEach(function (k) { READS[k] = 1; });
+    "profile respect_counts rotw suggestions updates_list whoami track_visit look_suggestions").split(" ").forEach(function (k) { READS[k] = 1; });
   function call(d) {
     if (d && !READS[d.action]) { MYD = null; ADC = null; try { localStorage.setItem("sa:dirty", "1"); } catch (e) {} }
     return ready.then(function () {
@@ -1135,6 +1146,8 @@
       if (d.action === "feedback_action") return feedbackAction(d);
       if (d.action === "plus_order") return plusOrderCreate(d);
       if (d.action === "plus_orders") return plusOrders(d);
+      if (d.action === "look_suggest") return lookSuggest(d);
+      if (d.action === "look_suggestions") return lookSuggestions(d);
       if (d.action === "plus_style") return plusSetStyle(d);
       if (d.action === "crew_color") return crewColor(d);
       if (d.action === "plook_mine") return profileLooksMine();
