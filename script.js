@@ -603,7 +603,7 @@
     // Crew Plus look on a crew's own turf (shared spots keep the normal mixed stripes so nobody takes them over)
     var solo = t.crews.length === 1 ? t.crews[0] : null;
     if (solo && solo.plus) Object.assign(style, plusTurf("plus-" + i, solo, lookOf(t, solo)));
-    if (EVENT_EMERALD) Object.assign(style, plusTurf("ev-" + i, { color: colors[0], plus: { style: "emerald", color2: "#3ddc84" } }, "emerald"));   // event: every turf
+    if (EVENT_EMERALD && t.crews.every(function (c) { return !c.event_optout; })) Object.assign(style, plusTurf("ev-" + i, { color: colors[0], plus: { style: "emerald", color2: "#3ddc84" } }, "emerald"));   // event: every turf
     var shape = t.center ? L.circle(t.center, Object.assign({ radius: t.radius }, style))
                          : L.polygon(t.polygon, style);
     var turfPopOpts = { maxWidth: Math.min(300, window.innerWidth - 50), maxHeight: Math.max(260, Math.round(window.innerHeight * 0.62)), autoPanPaddingTopLeft: [12, 80], autoPanPaddingBottomRight: [12, 90] };
@@ -619,8 +619,9 @@
 
     var pos = t.center || shape.getBounds().getCenter();
     var stack = t.crews.map(function (c) {
-      var pl = EVENT_EMERALD ? " plus plus-emerald" : c.plus ? " plus plus-" + (solo ? lookOf(t, c) : c.plus.style) : "";
-      return "<div class='blip-slot" + pl + "' style='--c:" + esc(c.color) + (c.plus ? ";--c2:" + esc(c.plus.color2) : "") + "'>" + (c.plus || EVENT_EMERALD ? "<span class='plus-ring'></span>" : "") + "<div class='blip' style='--c:" + esc(c.color) + "'>" +
+      var evC = EVENT_EMERALD && !c.event_optout;   // update-67: leaders can opt their crew out of the event look
+      var pl = evC ? " plus plus-emerald" : c.plus ? " plus plus-" + (solo ? lookOf(t, c) : c.plus.style) : "";
+      return "<div class='blip-slot" + pl + "' style='--c:" + esc(c.color) + (c.plus ? ";--c2:" + esc(c.plus.color2) : "") + "'>" + (c.plus || evC ? "<span class='plus-ring'></span>" : "") + "<div class='blip' style='--c:" + esc(c.color) + "'>" +
         (c.logo ? "<img src='" + esc(thumb(c.logo)) + "' alt='' onerror=\"this.replaceWith(Object.assign(document.createElement('div'),{className:'initials',textContent:'" + esc(initials(c.name)) + "'}))\">"
                 : "<div class='initials'>" + esc(initials(c.name)) + "</div>") + "</div>" +
         "<span class='club-badge" + (c.club === "mixed" ? " mixed" : "") + "' title='" + esc(clubOf(c).label) + "'>" + clubOf(c).icon + "</span></div>";
@@ -2572,7 +2573,10 @@
       tag = pend.length ? "<span class='plus-tag wait'>Waiting for payment</span>"
         : allOwned ? "<span class='plus-tag on'>♾ All looks" + (owned.length > reg.length ? " ✦" : "") + "</span>" : owned.length ? "<span class='plus-tag on'>♾ " + owned.length + " look" + (owned.length > 1 ? "s" : "") + "</span>"
         : c.plus ? "<span class='plus-tag on'>Active</span>" : "<span class='plus-tag'>from ₱" + PLUS_PRICE + "</span>";
-      box.innerHTML = wrap(tag, h, PLUSOPEN[id] != null ? PLUSOPEN[id] : pend.length > 0);
+      var ev = EVENT_EMERALD && lead ? "<div class='ev-opt'>🟢 <b>Doomsday weekend</b> · " + (c.event_optout
+          ? "your crew is showing its normal look. <button type='button' class='btn sm' data-ev-opt='" + esc(id) + "' data-out='0'>Wear Steel Sovereign</button>"
+          : "your turf is wearing Steel Sovereign for free until Mon 6 AM. <button type='button' class='btn sm' data-ev-opt='" + esc(id) + "' data-out='1'>Use our normal look</button>") + "</div>" : "";
+      box.innerHTML = ev + wrap(tag, h, PLUSOPEN[id] != null ? PLUSOPEN[id] : pend.length > 0);
     }).catch(function () { box.innerHTML = wrap("", "<p class='muted small'>Couldn't load Crew Plus right now.</p>", false); });
   }
   // Looks per turf (update-44): main turf wears the look above; each extra turf can pick any unlocked look
@@ -2718,6 +2722,15 @@
     if (e.target.matches("[data-plook-c]")) { PLOOK.pick.c = e.target.value; plookPreview(); }
     else if (e.target.matches("[data-plook-c2]")) { PLOOK.pick.c2 = e.target.value; plookPreview(); }
     else if (e.target.matches("[data-plook-font]")) { PLOOK.pick.plain = !e.target.checked; plookPreview(); }
+  });
+  document.addEventListener("click", function (e) {   // update-67: crew leaders switch the event look off/on for their crew
+    var b = e.target.closest("[data-ev-opt]"); if (!b) return;
+    e.preventDefault(); b.disabled = true;
+    var out = b.dataset.out === "1";
+    api({ action: "event_optout", crew_id: b.dataset.evOpt, out: out }).then(function (r) {
+      if (!r.ok) { b.disabled = false; toast("Couldn't save", r.error || ""); return; }
+      toast(out ? "Back to your normal look" : "Steel Sovereign is back on", "Refreshing the map…"); setTimeout(function () { location.reload(); }, 900);
+    }).catch(function (er) { b.disabled = false; toast("Couldn't save", (er && er.message) || ""); });
   });
   function plusOrderCard(o) {
     return "<div class='plus-order'><div><b>Waiting for payment</b> · order <b class='plus-code'>" + esc(o.code) + "</b>" + (o.plan === "look" || o.plan === "premium" ? " · " + (o.plan === "premium" ? "✦ " : "♾ ") + esc(PLUS_STYLES[o.style] || "look") + " forever" : o.plan === "bundle" ? " · ♾ All looks forever" : " · 30 days") + "</div>" +
