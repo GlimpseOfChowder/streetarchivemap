@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&family=Audiowide&family=Orbitron:wght@700&family=Racing+Sans+One&family=Bungee&family=Rubik+Burned&family=Rubik+Dirt&family=Share+Tech+Mono&family=Russo+One&family=Righteous&family=Exo+2:ital,wght@1,800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=20261218a">
+  <link rel="stylesheet" href="styles.css?v=20261218b">
 </head>
 <body>
 
@@ -121,7 +121,13 @@
     </section>
 
     <section id="tab-places" class="tab-body" hidden>
-      <button type="button" class="lf-toggle" id="lf-toggle" aria-pressed="false"><span class="lf-ico">🛞</span><span class="lf-txt"><b>Lowered-friendly spots</b><small id="lf-sub">Places that are easy on low cars</small></span><span class="lf-sw" aria-hidden="true"></span></button>
+      <div class="lf-box">
+        <div class="lf-head"><span class="lf-ico">🛞</span><span class="lf-txt"><b>Lowered-friendly spots</b><small id="lf-sub">Places that are easy on low cars</small></span></div>
+        <div class="lf-btns">
+          <button type="button" class="btn sm lf-toggle" id="lf-toggle" aria-pressed="false"><span class="lf-sw" aria-hidden="true"></span><span id="lf-label">Show only these</span></button>
+          <button type="button" class="btn sm lf-add" id="lf-add">+ Add a spot</button>
+        </div>
+      </div>
       <div class="chips" id="place-filters" hidden></div>
       <select id="place-tag" class="tag-select" aria-label="Specialty"><option value="">All specialties</option></select>
       <select id="place-feat" class="tag-select" aria-label="Spot feature" hidden><option value="">Any spot feature</option></select>
@@ -295,6 +301,11 @@
         </div>
 
         <div class="kind kind-place" hidden>
+          <div class="lf-note" id="lf-note" hidden><b>🛞 Adding a Lowered-friendly spot</b>
+            <ul><li>Pin the exact spot where cars park, not just the building.</li>
+            <li>Only keep <b>🛞 Lowered-friendly</b> ticked if low cars can get in and park without scraping: no steep ramps, high humps or deep gutters at the entrance.</li>
+            <li>A photo of the entrance or parking helps others decide.</li>
+            <li>Tick anything else that applies, like 🅿️ Big parking or 🌙 Open late.</li></ul></div>
           <label>Shop / place name<input name="pname" placeholder="e.g. JDM Garage Angeles"></label>
           <div class="row">
             <label>Type<select name="pcategory" id="pcategory"></select></label>
@@ -562,10 +573,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261218a"></script>
-  <script src="js/backend.js?v=20261218a"></script>
-  <script src="data/crews.js?v=20261218a"></script>
-  <script src="data/events.js?v=20261218a"></script>
+  <script src="js/config.js?v=20261218b"></script>
+  <script src="js/backend.js?v=20261218b"></script>
+  <script src="data/crews.js?v=20261218b"></script>
+  <script src="data/events.js?v=20261218b"></script>
   <div id="tip-panel" class="modal" hidden>
     <div class="modal-card tip-card" role="dialog" aria-modal="true" aria-labelledby="tip-title">
       <button class="modal-x" data-tip-close aria-label="Close">×</button>
@@ -614,7 +625,7 @@
     </div>
   </div>
   <datalist id="ph-areas"></datalist>
-  <script src="data/ph-places.js?v=20261218a"></script>
-  <script src="script.js?v=20261218a"></script>
+  <script src="data/ph-places.js?v=20261218b"></script>
+  <script src="script.js?v=20261218b"></script>
 </body>
 </html>

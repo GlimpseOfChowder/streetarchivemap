@@ -1062,9 +1062,9 @@
     var b = $("#lf-toggle"); if (!b) return;
     var n = lfCount();
     b.classList.toggle("on", LF_ON); b.setAttribute("aria-pressed", LF_ON ? "true" : "false");
-    $("#lf-sub").textContent = !n ? "No spots tagged yet. Know one? Tap + → Add a place → Meet spot."
-      : LF_ON ? "Showing " + n + " spot" + (n > 1 ? "s" : "") + " on the map · tap to show everything"
-      : n + " spot" + (n > 1 ? "s" : "") + " easy on low cars · tap to show only these";
+    $("#lf-label").textContent = LF_ON ? "On · showing only these" : "Show only these";
+    $("#lf-sub").textContent = !n ? "No spots tagged yet. Know one? Add it below."
+      : n + " spot" + (n > 1 ? "s" : "") + " easy on low cars" + (LF_ON ? " · the map shows only these" : "");
   }
   function lfMap() {   // only Lowered-friendly places (and their branches) on the map while the switch is on
     PLACES.forEach(function (p) {
@@ -1077,7 +1077,7 @@
     });
   }
   function lfSet(on) {
-    if (on && !lfCount()) { toast("🛞 No Lowered-friendly spots yet", "Know one? Tap + → Add a place → Meet spot and tick 🛞 Lowered-friendly.", 6000); return; }
+    if (on && !lfCount()) { toast("🛞 No Lowered-friendly spots yet", "Know one? Tap + Add a spot.", 5000); return; }
     LF_ON = !!on;
     placeFeat = LF_ON ? "lowered" : (placeFeat === "lowered" ? "" : placeFeat);
     renderPlaceFilters(); renderPlaces(); lfMap();
@@ -1089,6 +1089,12 @@
     }
   }
   $("#lf-toggle").onclick = function () { lfSet(!LF_ON); };
+  $("#lf-add").onclick = function () {   // straight to "Add a place" as a Meet spot with 🛞 Lowered-friendly ticked + tips
+    openModal(); showKind("place");
+    var sel = $("#pcategory"); if (sel) { sel.value = "meetspot"; sel.dispatchEvent(new Event("change")); }
+    var lf = $("#pfeat-chips input[value='lowered']"); if (lf) lf.checked = true;
+    $("#lf-note").hidden = false;
+  };
   $("#place-tag").onchange = function () { placeTag = this.value; renderPlaces(); };
   $("#place-feat").onchange = function () { placeFeat = this.value; if (LF_ON && placeFeat !== "lowered") { LF_ON = false; lfMap(); } else if (!LF_ON && placeFeat === "lowered") { LF_ON = true; lfMap(); } lfRender(); renderPlaces(); };
   /* grouped lists: open / closed state of each group (kept while the page is open) */
@@ -4925,6 +4931,7 @@
     if (authValid()) loadMyCrews();   // pick up crews you joined since the page loaded
     modal.hidden = false; updateGate(); resetDates(); }
   function closeModal() {
+    if ($("#lf-note")) $("#lf-note").hidden = true;
     if (editing && adminDirty) { setTimeout(function () { location.reload(); }, 300); }
     if (routing) endRoute(true);
     modal.hidden = true; modal.classList.remove("picking"); $("#pick-hint").hidden = true; map.off("click", onPick);
