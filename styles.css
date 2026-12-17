@@ -1401,9 +1401,9 @@ body.lb-open { overflow: hidden; }
 .plus-gift-note { margin: 10px 0 4px; padding: 8px 10px; border-radius: 10px; background: rgba(255,214,10,.06); border: 1px dashed rgba(255,214,10,.4); }
 
 /* 🟢 Iron Emerald (Dec 17 event: every turf until Mon Dec 21 6 AM; then a premium Crew Plus look) */
-.turf-emerald { filter: drop-shadow(0 0 6px rgba(61,220,132,.7)); }
-@keyframes turfEmerald { 50% { filter: drop-shadow(0 0 13px rgba(61,220,132,.95)); } }
-.turf-anim .turf-emerald { animation: turfEmerald 3s ease-in-out infinite; }
+
+
+
 .plus-emerald .blip { box-shadow: 0 0 0 2px #000, 0 0 14px 2px rgba(61,220,132,.75); }
 .plus-emerald .plus-ring { width: 58px; height: 58px; background: conic-gradient(#9aa4ad, #4b545c, #b9c2c9, #3a4249, #9aa4ad);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
@@ -1424,15 +1424,15 @@ body.lb-open { overflow: hidden; }
 .ev-opt .btn { margin-top: 6px; }
 
 /* update-69/70: event looks — Cosmic Blue, Gold Academy, Thunder Strike, Force Field, Mystic Portal (+ the leader's event-look picker) */
-.turf-cosmic { filter: drop-shadow(0 0 6px rgba(255,255,255,.75)); }
-.turf-academy { filter: drop-shadow(0 0 6px rgba(255,204,0,.55)); }
-.turf-thunder { filter: drop-shadow(0 0 7px rgba(147,197,253,.8)); }
-.turf-shield { filter: drop-shadow(0 0 7px rgba(103,232,249,.75)); }
-.turf-portal { filter: drop-shadow(0 0 8px rgba(251,146,60,.8)); }
-@keyframes turfCosmic { 50% { filter: drop-shadow(0 0 12px rgba(160,200,255,.95)); } }
+
+
+
+
+
+
 @keyframes turfPortal { to { stroke-dashoffset: -140; } }
-.turf-anim .turf-cosmic { animation: turfCosmic 4s ease-in-out infinite; }
-.turf-anim .turf-portal { animation: turfPortal 6s linear infinite; }
+
+
 @media (prefers-reduced-motion: reduce) { .turf-anim .turf-cosmic, .turf-anim .turf-portal { animation: none !important; } }
 .plus-cosmic .blip { box-shadow: 0 0 0 2px #000, 0 0 14px 2px rgba(190,215,255,.8); }
 .plus-academy .blip { box-shadow: 0 0 0 2px #000, 0 0 14px 2px rgba(255,204,0,.65); }
@@ -1470,3 +1470,5 @@ body.lb-open { overflow: hidden; }
 .feed-chip i img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .feed-txt small.feed-foot { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
 .feed-foot .respect { margin: 0 0 0 4px !important; }
+
+/* Dec 17 (perf): event turfs drop the blur glow + pulsing (heavy on big turfs); they keep their rings, colours and pattern animations */

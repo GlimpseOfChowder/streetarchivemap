@@ -481,13 +481,26 @@
   setBase(baseIdx);
   $("#btn-layer").onclick = function () { setBase((baseIdx + 1) % BASEMAPS.length, true); };
 
+  // Dec 17 (perf): the event looks' SVG animations run on our own ~12 fps clock instead of 60 fps, only when zoomed in,
+  // and stop while the map is being dragged/zoomed or the app is in the background.
+  var smilT = 0, smilTimer = null, mapMoving = false;
+  function smilSet() {
+    try {
+      var sv = typeof turfRenderer !== "undefined" && turfRenderer && turfRenderer._container;
+      if (!sv || !sv.pauseAnimations) return;
+      sv.pauseAnimations();
+      var on = map.getZoom() >= 13 && !mapMoving && !document.hidden;
+      if (on && !smilTimer) smilTimer = setInterval(function () { smilT += 0.083; try { sv.setCurrentTime(smilT); } catch (e) {} }, 83);
+      if (!on && smilTimer) { clearInterval(smilTimer); smilTimer = null; }
+    } catch (e) {}
+  }
+  map.on("movestart zoomstart", function () { mapMoving = true; smilSet(); });
+  map.on("moveend", function () { mapMoving = false; smilSet(); });
+  document.addEventListener("visibilitychange", smilSet);
   function updateLabels() {
     map.getContainer().classList.toggle("show-labels", map.getZoom() >= LABEL_ZOOM);
     map.getContainer().classList.toggle("turf-anim", map.getZoom() >= 13);   // moving turf looks (update-59) only animate up close
-    try {   // Dec 17: the event looks' SVG animations (sparks, lightning, sweeps) follow the same rule — paused when zoomed out
-      var tsv = typeof turfRenderer !== "undefined" && turfRenderer._container;
-      if (tsv && tsv.pauseAnimations) { if (map.getZoom() >= 13) tsv.unpauseAnimations(); else tsv.pauseAnimations(); }
-    } catch (e) {}
+    smilSet();
   }
   map.on("zoomend", updateLabels); updateLabels();
 
@@ -611,7 +624,6 @@
         var pa = pk * 2.39996, prr = 0.46 + ((((pk * 31) % 13) / 13) - 0.5) * 0.05;
         svgEl("circle", { cx: (0.5 + Math.cos(pa) * prr).toFixed(4), cy: (0.5 + Math.sin(pa) * prr).toFixed(4), r: (0.0035 + (pk % 4) * 0.002).toFixed(4), fill: pk % 3 ? "#fb923c" : "#fff7ed", opacity: (0.55 + (pk % 5) * 0.09).toFixed(2) }, ring);
       }
-      anim(ring, { tag: "animateTransform", attributeName: "transform", type: "rotate", from: "0 0.5 0.5", to: "360 0.5 0.5", dur: "14s" });
       for (var ek = 0; ek < 12; ek++) {
         var ea = ek * 0.5236 + 0.2, em = svgEl("circle", { r: "0.006", fill: "#fdba74", opacity: "0" }, pp);
         var x0 = (0.5 + Math.cos(ea) * 0.44).toFixed(3), y0 = (0.5 + Math.sin(ea) * 0.44).toFixed(3), x1 = (0.5 + Math.cos(ea + 0.6) * 0.14).toFixed(3), y1 = (0.5 + Math.sin(ea + 0.6) * 0.14).toFixed(3);
@@ -3753,6 +3765,7 @@
       ico = x.vehicle === "motorcycle" ? "🏍" : "🚗";
       h = " <span class='feed-act'>added a ride</span>";
       foot = respectBtn(it.ref, !!(auth && auth.id === it.user.id));
+      if (x.photo) pic = "<a href='#' data-profile='" + esc(it.user.id) + "' class='feed-pic'><img src='" + esc(thumb(x.photo)) + "' alt='' loading='lazy'></a>";
     } else if (it.kind === "rsvp") { ico = "🏁"; h = " <span class='feed-act'>is pulling up to</span> <a href='#' data-goto-meet='" + esc(it.ref) + "' class='feed-obj'>" + esc(it.title) + "</a>"; }
     else if (it.kind === "meet") { ico = "📣"; h = " <span class='feed-act'>posted a meet</span> <a href='#' data-goto-meet='" + esc(it.ref) + "' class='feed-obj'>" + esc(it.title) + "</a>"; }
     else if (it.kind === "crew") {   // several joins in a row by the same person are grouped (see groupFeed) and shown as crew chips
