@@ -722,7 +722,7 @@
                          : L.polygon(t.polygon, style);
     var turfPopOpts = { maxWidth: Math.min(300, window.innerWidth - 50), maxHeight: Math.max(260, Math.round(window.innerHeight * 0.62)), autoPanPaddingTopLeft: [12, 80], autoPanPaddingBottomRight: [12, 90] };
     shape.bindPopup(function () { return turfPopup(t); }, turfPopOpts);
-    if (solo && solo.plus && t.center) {
+    if (t.center && ((solo && solo.plus) || evT || evStyles)) {   // Dec 17: event turfs too, so smaller ones sit on top of bigger ones
       // Crew Plus turfs sit on top of other crews' turfs: a dark "cut-out" disc hides the stripes underneath,
       // so the Plus look reads clearly where turfs overlap (raisePlusTurfs puts both on top).
       t._base = L.circle(t.center, { renderer: turfRenderer, radius: t.radius, stroke: false, fillColor: "#0b0d12", fillOpacity: 0.82, interactive: false });
