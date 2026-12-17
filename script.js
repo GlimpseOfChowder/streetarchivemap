@@ -489,7 +489,7 @@
       var sv = typeof turfRenderer !== "undefined" && turfRenderer && turfRenderer._container;
       if (!sv || !sv.pauseAnimations) return;
       sv.pauseAnimations();
-      var on = map.getZoom() >= 13 && !mapMoving && !document.hidden;
+      var on = map.getZoom() >= 13 && !mapMoving && !document.hidden && !(typeof turfLayer !== "undefined" && !map.hasLayer(turfLayer));   // turfs switched off = no clock
       if (on && !smilTimer) smilTimer = setInterval(function () { smilT += 0.083; try { sv.setCurrentTime(smilT); } catch (e) {} }, 83);
       if (!on && smilTimer) { clearInterval(smilTimer); smilTimer = null; }
     } catch (e) {}
@@ -918,6 +918,7 @@
     var on = map.hasLayer(turfLayer);
     if (on) map.removeLayer(turfLayer); else map.addLayer(turfLayer);
     this.classList.toggle("active", !on);
+    smilSet();
   };
 
   /* ---------------- places: mechanic shops, car washes & more ---------------- */
