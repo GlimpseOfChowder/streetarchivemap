@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&family=Audiowide&family=Orbitron:wght@700&family=Racing+Sans+One&family=Bungee&family=Rubik+Burned&family=Rubik+Dirt&family=Share+Tech+Mono&family=Russo+One&family=Righteous&family=Exo+2:ital,wght@1,800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=20261217t">
+  <link rel="stylesheet" href="styles.css?v=20261218a">
 </head>
 <body>
 
@@ -121,6 +121,7 @@
     </section>
 
     <section id="tab-places" class="tab-body" hidden>
+      <button type="button" class="lf-toggle" id="lf-toggle" aria-pressed="false"><span class="lf-ico">🛞</span><span class="lf-txt"><b>Lowered-friendly spots</b><small id="lf-sub">Places that are easy on low cars</small></span><span class="lf-sw" aria-hidden="true"></span></button>
       <div class="chips" id="place-filters" hidden></div>
       <select id="place-tag" class="tag-select" aria-label="Specialty"><option value="">All specialties</option></select>
       <select id="place-feat" class="tag-select" aria-label="Spot feature" hidden><option value="">Any spot feature</option></select>
@@ -561,10 +562,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261217t"></script>
-  <script src="js/backend.js?v=20261217t"></script>
-  <script src="data/crews.js?v=20261217t"></script>
-  <script src="data/events.js?v=20261217t"></script>
+  <script src="js/config.js?v=20261218a"></script>
+  <script src="js/backend.js?v=20261218a"></script>
+  <script src="data/crews.js?v=20261218a"></script>
+  <script src="data/events.js?v=20261218a"></script>
   <div id="tip-panel" class="modal" hidden>
     <div class="modal-card tip-card" role="dialog" aria-modal="true" aria-labelledby="tip-title">
       <button class="modal-x" data-tip-close aria-label="Close">×</button>
@@ -613,7 +614,7 @@
     </div>
   </div>
   <datalist id="ph-areas"></datalist>
-  <script src="data/ph-places.js?v=20261217t"></script>
-  <script src="script.js?v=20261217t"></script>
+  <script src="data/ph-places.js?v=20261218a"></script>
+  <script src="script.js?v=20261218a"></script>
 </body>
 </html>

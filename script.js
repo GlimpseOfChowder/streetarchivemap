@@ -1052,9 +1052,45 @@
     $("#place-feat").innerHTML = "<option value=''>Any spot feature</option>" + SPOT_FEATS.filter(function (f) { return fu[f[0]]; }).map(function (f) {
       return "<option value='" + f[0] + "'" + (f[0] === placeFeat ? " selected" : "") + ">" + f[1] + " " + esc(f[2]) + "</option>"; }).join("");
     $("#place-feat").hidden = !Object.keys(fu).length;
+    lfRender();
   }
+  // Dec 18: 🛞 Lowered-friendly switch at the top of Places — filters the list AND the map to spots tagged Lowered-friendly.
+  // Share link: streetarchivemap.com/#lowered
+  var LF_ON = false;
+  function lfCount() { return PLACES.filter(function (p) { return featsOf(p).indexOf("lowered") > -1; }).length; }
+  function lfRender() {
+    var b = $("#lf-toggle"); if (!b) return;
+    var n = lfCount();
+    b.classList.toggle("on", LF_ON); b.setAttribute("aria-pressed", LF_ON ? "true" : "false");
+    $("#lf-sub").textContent = !n ? "No spots tagged yet. Know one? Tap + → Add a place → Meet spot."
+      : LF_ON ? "Showing " + n + " spot" + (n > 1 ? "s" : "") + " on the map · tap to show everything"
+      : n + " spot" + (n > 1 ? "s" : "") + " easy on low cars · tap to show only these";
+  }
+  function lfMap() {   // only Lowered-friendly places (and their branches) on the map while the switch is on
+    PLACES.forEach(function (p) {
+      var show = !LF_ON || featsOf(p).indexOf("lowered") > -1;
+      [placeMarker[p.id]].concat(branchesOf(p.id).map(function (bb) { return branchMarker[bb.id]; })).forEach(function (m) {
+        if (!m) return;
+        if (show && !placeLayer.hasLayer(m)) placeLayer.addLayer(m);
+        if (!show && placeLayer.hasLayer(m)) placeLayer.removeLayer(m);
+      });
+    });
+  }
+  function lfSet(on) {
+    if (on && !lfCount()) { toast("🛞 No Lowered-friendly spots yet", "Know one? Tap + → Add a place → Meet spot and tick 🛞 Lowered-friendly.", 6000); return; }
+    LF_ON = !!on;
+    placeFeat = LF_ON ? "lowered" : (placeFeat === "lowered" ? "" : placeFeat);
+    renderPlaceFilters(); renderPlaces(); lfMap();
+    if (LF_ON) {
+      if (!map.hasLayer(placeLayer)) { map.addLayer(placeLayer); $("#btn-places").classList.add("active"); }
+      var pts = []; PLACES.forEach(function (p) { if (featsOf(p).indexOf("lowered") > -1) placeSpots(p).forEach(function (q) { pts.push(q); }); });
+      if (pts.length === 1) map.flyTo(pts[0], Math.max(map.getZoom(), 14), { duration: 0.8 });
+      else if (pts.length) map.flyToBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 14, duration: 0.8 });
+    }
+  }
+  $("#lf-toggle").onclick = function () { lfSet(!LF_ON); };
   $("#place-tag").onchange = function () { placeTag = this.value; renderPlaces(); };
-  $("#place-feat").onchange = function () { placeFeat = this.value; renderPlaces(); };
+  $("#place-feat").onchange = function () { placeFeat = this.value; if (LF_ON && placeFeat !== "lowered") { LF_ON = false; lfMap(); } else if (!LF_ON && placeFeat === "lowered") { LF_ON = true; lfMap(); } lfRender(); renderPlaces(); };
   /* grouped lists: open / closed state of each group (kept while the page is open) */
   var OPEN_GRP = { crews: {}, places: {} };
   function grpHtml(kind, key, head, items, open) {
@@ -5518,6 +5554,11 @@
     if (location.hash === "#profile") {   // from a phone notification ("You're featured media")
       var pt = 0;
       (function goP() { if (auth && authValid()) { openProfile(); return; } if (++pt < 20) setTimeout(goP, 500); })();
+      return;
+    }
+    if (location.hash === "#lowered") {   // Dec 18: share link for the 🛞 Lowered-friendly filter
+      var pb = $(".tab[data-tab='places']"); if (pb) pb.click();
+      setTimeout(function () { lfSet(true); }, 400);
       return;
     }
     var u = location.hash.match(/^#user=([0-9a-f-]{36})$/i);   // from a "new follower" notification (update-45)
