@@ -534,7 +534,7 @@
     }
     if (st === "academy") {   // Gold Academy: yellow/navy split ring + two visor sweeps that only cross for a moment
       stops(svgEl("linearGradient", { id: id + "-s", x1: "0", y1: "0", x2: "1", y2: "1" }, defs), [["0", "#ffcc00"], ["0.5", "#ffcc00"], ["0.5", "#1d4ed8"], ["1", "#1d4ed8"]]);
-      stops(svgEl("radialGradient", { id: id + "-g" }, defs), [["0", "#1e3a8a", 0.12], ["0.82", "#1e3a8a", 0.42], ["0.92", "#0f1d47", 0.72], ["0.92", "#ffcc00", 0.35], ["0.935", "#ffcc00", 0.35], ["0.935", "#05070c", 0.9], ["1", "#05070c", 0.9]]);
+      stops(svgEl("radialGradient", { id: id + "-g" }, defs), [["0", "#1e40af", 0.3], ["0.82", "#1e3a8a", 0.62], ["0.92", "#0f1d47", 0.85], ["0.92", "#ffcc00", 0.35], ["0.935", "#ffcc00", 0.35], ["0.935", "#05070c", 0.9], ["1", "#05070c", 0.9]]);
       var ap = bboxPat(); svgEl("rect", { width: 1, height: 1, fill: "url(#" + id + "-g)" }, ap);
       [["0", "0", "1", "1", "-1.1 -1.1;1.1 1.1;1.1 1.1"], ["1", "0", "0", "1", "1.1 -1.1;-1.1 1.1;-1.1 1.1"]].forEach(function (v, k) {
         var sw = stops(svgEl("linearGradient", { id: id + "-w" + k, x1: v[0], y1: v[1], x2: v[2], y2: v[3] }, defs), [["0.44", "#fff3b0", 0], ["0.5", "#fff3b0", 0.45], ["0.56", "#fff3b0", 0]]);
