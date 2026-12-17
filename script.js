@@ -224,6 +224,30 @@
     var n = Date.now();
     return /[?&]emerald=1\b/.test(location.search) || (n >= Date.parse("2026-12-16T00:00:00+08:00") && n < Date.parse("2026-12-21T06:00:00+08:00"));
   })();
+  function sharedEvPicks(list) {   // the different event looks picked by the crews on a shared turf (none if anyone opted out)
+    if (!list.every(function (c) { return !c.event_optout; })) return [];
+    return list.map(function (c) { return EVENT_LOOKS.indexOf(c.event_look) > -1 ? c.event_look : null; }).filter(function (k, i, a) { return k && a.indexOf(k) === i; });
+  }
+  var EV_CYCLE = [], evCycleTimer = null;
+  function evCycleAdd(shape, styles) {   // "take turns": swap the shared turf's look every few seconds with a quick fade
+    EV_CYCLE.push({ shape: shape, styles: styles, n: 0 });
+    if (evCycleTimer) return;
+    evCycleTimer = setInterval(function () {
+      if (document.hidden) return;
+      EV_CYCLE.forEach(function (e) {
+        var el = e.shape._path; if (!el) return;
+        var from = e.styles[e.n % e.styles.length]; e.n++; var to = e.styles[e.n % e.styles.length];
+        el.style.transition = "opacity .35s"; el.style.opacity = "0.15";
+        setTimeout(function () {
+          var st = Object.assign({ dashArray: null }, to); delete st.className;
+          e.shape.setStyle(st);
+          (from.className || "").split(" ").forEach(function (k) { if (k) el.classList.remove(k); });
+          (to.className || "").split(" ").forEach(function (k) { if (k) el.classList.add(k); });
+          el.style.opacity = "";
+        }, 350);
+      });
+    }, 4500);
+  }
   function sharedEvLook(list) {   // Dec 17: a shared turf wears the look its crews picked — if only one picked, or they agree; different picks = Steel Sovereign; anyone opted out = no event look
     if (!list.every(function (c) { return !c.event_optout; })) return null;
     var picks = list.map(function (c) { return EVENT_LOOKS.indexOf(c.event_look) > -1 ? c.event_look : null; }).filter(function (k, i, a) { return k && a.indexOf(k) === i; });
@@ -460,11 +484,16 @@
   function updateLabels() {
     map.getContainer().classList.toggle("show-labels", map.getZoom() >= LABEL_ZOOM);
     map.getContainer().classList.toggle("turf-anim", map.getZoom() >= 13);   // moving turf looks (update-59) only animate up close
+    try {   // Dec 17: the event looks' SVG animations (sparks, lightning, sweeps) follow the same rule — paused when zoomed out
+      var tsv = typeof turfRenderer !== "undefined" && turfRenderer._container;
+      if (tsv && tsv.pauseAnimations) { if (map.getZoom() >= 13) tsv.unpauseAnimations(); else tsv.pauseAnimations(); }
+    } catch (e) {}
   }
   map.on("zoomend", updateLabels); updateLabels();
 
   /* ---------------- turf (GTA-style hatched territory) ---------------- */
   var turfRenderer = L.svg({ padding: 0.5 }).addTo(map);
+  try { updateLabels(); } catch (e) {}   // Dec 17: apply the zoom rule to the event animations right away
   var svgNS = "http://www.w3.org/2000/svg";
   var defs = document.createElementNS(svgNS, "defs");
   turfRenderer._container.insertBefore(defs, turfRenderer._container.firstChild);
@@ -683,6 +712,11 @@
     var solo = t.crews.length === 1 ? t.crews[0] : null;
     if (solo && solo.plus) Object.assign(style, plusTurf("plus-" + i, solo, lookOf(t, solo)));
     var evT = !EVENT_EMERALD ? null : solo ? evLookOf(solo) : sharedEvLook(t.crews);   // shared turfs: see sharedEvLook
+    var evAll = EVENT_EMERALD && !solo ? sharedEvPicks(t.crews) : [], evStyles = null;
+    if (evAll.length > 1) {   // Dec 17: crews on a shared turf picked different looks -> the turf takes turns showing each one
+      evStyles = evAll.map(function (k, j) { return plusTurf("ev-" + i + "-" + j, { color: colors[0], plus: { style: k, color2: "#3ddc84" } }, k); });
+      evT = null; Object.assign(style, evStyles[0]);
+    }
     if (evT) Object.assign(style, plusTurf("ev-" + i, { color: colors[0], plus: { style: evT, color2: "#3ddc84" } }, evT));   // event: every turf
     var shape = t.center ? L.circle(t.center, Object.assign({ radius: t.radius }, style))
                          : L.polygon(t.polygon, style);
@@ -695,6 +729,7 @@
       turfLayer.addLayer(t._base);
     }
     turfLayer.addLayer(shape);
+    if (evStyles) evCycleAdd(shape, evStyles);
     if (solo && solo.plus && shape._path) { shape._path.style.setProperty("--c", solo.color); shape._path.style.setProperty("--c2", solo.plus.color2 || solo.color); }
 
     var pos = t.center || shape.getBounds().getCenter();
