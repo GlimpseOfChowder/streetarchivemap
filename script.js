@@ -224,6 +224,11 @@
     var n = Date.now();
     return /[?&]emerald=1\b/.test(location.search) || (n >= Date.parse("2026-12-16T00:00:00+08:00") && n < Date.parse("2026-12-21T06:00:00+08:00"));
   })();
+  function sharedEvLook(list) {   // Dec 17: a shared turf wears the look its crews picked — if only one picked, or they agree; different picks = Steel Sovereign; anyone opted out = no event look
+    if (!list.every(function (c) { return !c.event_optout; })) return null;
+    var picks = list.map(function (c) { return EVENT_LOOKS.indexOf(c.event_look) > -1 ? c.event_look : null; }).filter(function (k, i, a) { return k && a.indexOf(k) === i; });
+    return picks.length === 1 ? picks[0] : "emerald";
+  }
   function evLookOf(c) { return !c || c.event_optout ? null : (EVENT_LOOKS.indexOf(c.event_look) > -1 ? c.event_look : "emerald"); }
   var TWO_COLOR = { twotone: 1, stripes: 1, underglow: 1 };   // looks that use the second colour (Underglow = the glow colour)
   // Owned looks (update-42): ₱249 per look / ₱499 all looks, forever. A monthly (₱149) unlocks every look until monthly_until.
@@ -677,7 +682,7 @@
     // Crew Plus look on a crew's own turf (shared spots keep the normal mixed stripes so nobody takes them over)
     var solo = t.crews.length === 1 ? t.crews[0] : null;
     if (solo && solo.plus) Object.assign(style, plusTurf("plus-" + i, solo, lookOf(t, solo)));
-    var evT = !EVENT_EMERALD ? null : solo ? evLookOf(solo) : (t.crews.every(function (c) { return !c.event_optout; }) ? "emerald" : null);   // update-69: shared turfs stay Steel Sovereign
+    var evT = !EVENT_EMERALD ? null : solo ? evLookOf(solo) : sharedEvLook(t.crews);   // shared turfs: see sharedEvLook
     if (evT) Object.assign(style, plusTurf("ev-" + i, { color: colors[0], plus: { style: evT, color2: "#3ddc84" } }, evT));   // event: every turf
     var shape = t.center ? L.circle(t.center, Object.assign({ radius: t.radius }, style))
                          : L.polygon(t.polygon, style);
