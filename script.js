@@ -3700,6 +3700,17 @@
     if (s < 172800) return "yesterday";
     return Math.round(s / 86400) + "d";
   }
+  function groupFeed(items) {   // Dec 17: "X joined A", "X joined B" back to back -> one line "X joined 2 crews: A · B"
+    var out = [];
+    items.forEach(function (it) {
+      var prev = out[out.length - 1];
+      if (it.kind === "crew" && it.user && prev && prev.kind === "crew" && prev.user && prev.user.id === it.user.id) {
+        prev.group = prev.group || [{ ref: prev.ref, title: prev.title }]; prev.group.push({ ref: it.ref, title: it.title }); return;
+      }
+      out.push(Object.assign({}, it));
+    });
+    return out;
+  }
   function feedLine(it) {
     if (it.kind === "newcrew") {   // a new crew on the map (everyone sees these)
       var x0 = it.extra || {}, lg = goodLogo(x0.logo || "");
@@ -3737,16 +3748,22 @@
         "<small>" + esc(agoText(it.at)) + "</small></div></li>";
     }
     var who = "<a href='#' data-profile='" + esc(it.user.id) + "'><b>" + pnameHtml(it.user.name, it.user.look) + "</b></a>", x = it.extra || {}, h = "", pic = "";
+    var foot = "";
     if (it.kind === "car") {
       var car = (nickOf({ nickname: x.nickname }) || [x.year, x.make, x.model].filter(Boolean).join(" ")) || "a new ride";
-      h = (x.vehicle === "motorcycle" ? "🏍 " : "🚗 ") + who + " added a ride: <b>" + esc(car) + "</b>" + respectBtn(it.ref, !!(auth && auth.id === it.user.id));
+      h = "<span class='feed-act'>" + (x.vehicle === "motorcycle" ? "🏍" : "🚗") + " added a ride</span><span class='feed-obj'><b>" + esc(car) + "</b></span>";
+      foot = respectBtn(it.ref, !!(auth && auth.id === it.user.id));
       if (x.photo) pic = "<a href='#' data-profile='" + esc(it.user.id) + "' class='feed-pic'><img src='" + esc(thumb(x.photo)) + "' alt='' loading='lazy'></a>";
-    } else if (it.kind === "rsvp") h = "🏁 " + who + " is pulling up to <a href='#' data-goto-meet='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a>";
-    else if (it.kind === "meet") h = "📣 " + who + " posted a meet: <a href='#' data-goto-meet='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a>";
-    else if (it.kind === "crew") h = "👥 " + who + " joined <a href='#' data-goto-crew='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a>";
+    } else if (it.kind === "rsvp") h = "<span class='feed-act'>🏁 is pulling up to</span><span class='feed-obj'><a href='#' data-goto-meet='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a></span>";
+    else if (it.kind === "meet") h = "<span class='feed-act'>📣 posted a meet</span><span class='feed-obj'><a href='#' data-goto-meet='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a></span>";
+    else if (it.kind === "crew") {   // several joins in a row by the same person are grouped (see groupFeed)
+      var cs = it.group || [{ ref: it.ref, title: it.title }];
+      h = "<span class='feed-act'>👥 joined " + (cs.length > 1 ? cs.length + " crews" : "a crew") + "</span><span class='feed-obj'>" + cs.map(function (g) {
+        return "<a href='#' data-goto-crew='" + esc(g.ref) + "'><b>" + esc(g.title) + "</b></a>"; }).join("<span class='feed-sep'> · </span>") + "</span>";
+    }
     else return "";
-    return "<li class='feed-item'><a href='#' data-profile='" + esc(it.user.id) + "'>" + mavHtml("", it.user.avatar, it.user.name, it.user.look) + "</a>" +
-      "<div class='feed-txt'>" + h + "<small>" + esc(agoText(it.at)) + "</small></div>" + pic + "</li>";
+    return "<li class='feed-item feed-person'><a href='#' data-profile='" + esc(it.user.id) + "'>" + mavHtml("", it.user.avatar, it.user.name, it.user.look) + "</a>" +
+      "<div class='feed-txt'><span class='feed-who'>" + who + "</span>" + h + "<small class='feed-foot'>" + esc(agoText(it.at)) + foot + "</small></div>" + pic + "</li>";
   }
   function loadFeed() {
     var box = $("#feed-body"); if (!box) return;
@@ -3784,7 +3801,7 @@
           "<button type='button' class='btn sm btn-accent' data-sug-follow='" + esc(x.user.id) + "'>+ Follow</button></div>";
       }).join("") + "</div>";
       h += "<div class='feed-h'>What's new</div>";
-      var lines = f.items.map(feedLine).filter(Boolean);
+      var lines = groupFeed(f.items).map(feedLine).filter(Boolean);
       h += lines.length ? "<ul class='feed-list'>" + lines.join("") + "</ul>"
         : "<div class='feed-empty'><p class='muted small'>" + (Object.keys(MYFOLLOWS).length ? "Nothing new from people you follow in the last 30 days." :
           "You're not following anyone yet. Follow people from their profile, or from the suggestions above.") + "</p></div>";

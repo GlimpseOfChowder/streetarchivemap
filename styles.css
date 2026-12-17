@@ -1457,3 +1457,13 @@ body.lb-open { overflow: hidden; }
 .ev-pick.on { border-color: #3ddc84; box-shadow: 0 0 0 1px #3ddc84 inset; }
 .ev-pick.ev-normal i { border-style: dashed; background: transparent; }
 .ev-pick:disabled { opacity: .6; }
+
+/* Dec 17: Feed people items — name / action + what / time row (respect sits with the time) */
+.feed-item.feed-person { align-items: flex-start; }
+.feed-person > a:first-child { margin-top: 2px; }
+.feed-who { display: block; font-weight: 700; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feed-act { display: inline; color: var(--muted); font-size: 13px; }
+.feed-obj { display: block; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feed-obj .feed-sep { color: var(--muted); }
+.feed-txt small.feed-foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.feed-foot .respect { margin: 0 !important; }
