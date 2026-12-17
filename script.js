@@ -929,7 +929,11 @@
     tint:      { label: "Tint & Wrap",  color: "#94a3b8", icon: "M3 5h18v4H3V5Zm0 6h18v8H3v-8Zm2 2v4h14v-4H5Z" },
     tires:     { label: "Tires & Mags", color: "#f97316", icon: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12Zm0 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z" },
     parts:     { label: "Parts",        color: "#facc15", icon: "M21 7.5 12 2 3 7.5v9L12 22l9-5.5v-9ZM12 4.3l6.4 3.9L12 12 5.6 8.2 12 4.3Z" },
-    meetspot:  { label: "Meet spot",    color: "#a3e635", icon: "M4 8h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Zm13 1.5h1.5a2.5 2.5 0 0 1 0 5H16.6c.2-.5.3-1 .4-1.6h1.5a.9.9 0 0 0 0-1.8H17V9.5ZM3 20h15v2H3v-2ZM7.5 2h2v4h-2V2Zm4 0h2v4h-2V2Z" },
+    cafe:      { label: "Coffee shop",  color: "#c08b5c", icon: "M4 8h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Zm13 1.5h1.5a2.5 2.5 0 0 1 0 5H16.6c.2-.5.3-1 .4-1.6h1.5a.9.9 0 0 0 0-1.8H17V9.5ZM3 20h15v2H3v-2ZM7.5 2h2v4h-2V2Zm4 0h2v4h-2V2Z" },   // Dec 18 (update-74)
+    food:      { label: "Food spot",    color: "#f59e0b", icon: "M5 2h2v7h1V2h2v7h1V2h2v8a3 3 0 0 1-2 2.8V22H9v-9.2A3 3 0 0 1 5 10V2Zm11 0c2.2 0 4 2.2 4 6v5h-2v9h-2V2Z" },
+    gas:       { label: "Gas station",  color: "#e2e8f0", icon: "M4 3h10v18H4V3Zm2 2v5h6V5H6Zm9 4 2-2 1.5 1.5L17 10v7a1 1 0 0 0 2 0v-6h2v6a3 3 0 0 1-6 0V9Z" },
+    meetspot:  { label: "Parking / open lot", color: "#a3e635", icon: "M7 3h6a6 6 0 0 1 0 12h-2v6H7V3Zm4 4v4h2a2 2 0 0 0 0-4h-2Z" },   // the old "Meet spot" type (Dec 18)
+    mall:      { label: "Mall",         color: "#ff8fab", icon: "M6 7V6a6 6 0 0 1 12 0v1h3l-1.2 14.1A2 2 0 0 1 17.8 23H6.2a2 2 0 0 1-2-1.9L3 7h3Zm2 0h8V6a4 4 0 0 0-8 0v1Zm-1 4a1 1 0 0 0 2 0V9H7v2Zm8 0a1 1 0 0 0 2 0V9h-2v2Z" },   // Dec 18 (update-73)
     motoshop:  { label: "Motor shop",   color: "#f43f5e", icon: "M5 18a3 3 0 1 1 0-6 3 3 0 0 1 0 6Zm14 0a3 3 0 1 1 0-6 3 3 0 0 1 0 6ZM5 16a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm14 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2ZM14 5h3l2.5 6.2A4.5 4.5 0 0 0 15 14h-4l-2-4H5.5L7 8h4l1 2h2.2L13.4 7H14V5Z" }
   };
   var PLACE_TAGS = ["JDM", "Euro", "American", "Korean", "Diesel", "Tuning / ECU", "Engine", "Transmission", "Suspension",
@@ -945,10 +949,14 @@
     tires:     ["Wheels / Alignment", "Brakes", "Suspension", "Motorcycle", "24/7"],
     parts:     ["JDM", "Euro", "American", "Korean", "Diesel", "Engine", "Suspension", "Exhaust", "Brakes", "Electrical", "Motorcycle"],
     motoshop:  ["Tuning / ECU", "Engine", "Suspension", "Brakes", "Electrical", "Exhaust", "Wheels / Alignment", "Bodywork / Paint", "24/7"],
-    meetspot:  []
+    meetspot:  [],
+    mall:      [],
+    cafe:      [],
+    food:      [],
+    gas:       []
   };
   // Spot features (Dec 9): a separate group from specialties — is this a good place for a meet? Stored in tags as "spot:<key>".
-  var SPOT_FEATS = [["welcome", "✅", "Meets welcome"], ["lowered", "🛞", "Lowered-friendly"], ["bigpark", "🅿️", "Big parking"], ["motor", "🏍", "Motor parking"],
+  var SPOT_FEATS = [["welcome", "✅", "Meet spot"], ["lowered", "🛞", "Lowered-friendly"], ["bigpark", "🅿️", "Big parking"], ["motor", "🏍", "Motor parking"],
     ["late", "🌙", "Open late"], ["guarded", "🛡️", "Guarded"], ["cr", "🚻", "Restrooms"], ["photo", "📸", "Photo spot"]];
   var FEAT = {}; SPOT_FEATS.forEach(function (f) { FEAT[f[0]] = { icon: f[1], label: f[2] }; });
   function featsOf(p) { return (p.feats || []).filter(function (k) { return FEAT[k]; }); }
@@ -1063,7 +1071,7 @@
     var n = lfCount();
     b.classList.toggle("on", LF_ON); b.setAttribute("aria-pressed", LF_ON ? "true" : "false");
     $("#lf-label").textContent = LF_ON ? "On · showing only these" : "Show only these";
-    $("#lf-sub").textContent = !n ? "No spots tagged yet. Know one? Add it below."
+    $("#lf-sub").textContent = !n ? "No spots tagged yet. Know a mall or spot? Add it below."
       : n + " spot" + (n > 1 ? "s" : "") + " easy on low cars" + (LF_ON ? " · the map shows only these" : "");
   }
   function lfMap() {   // only Lowered-friendly places (and their branches) on the map while the switch is on
@@ -1091,7 +1099,7 @@
   $("#lf-toggle").onclick = function () { lfSet(!LF_ON); };
   $("#lf-add").onclick = function () {   // straight to "Add a place" as a Meet spot with 🛞 Lowered-friendly ticked + tips
     openModal(); showKind("place");
-    var sel = $("#pcategory"); if (sel) { sel.value = "meetspot"; sel.dispatchEvent(new Event("change")); }
+    var sel = $("#pcategory"); if (sel) { sel.value = "mall"; sel.dispatchEvent(new Event("change")); }
     var lf = $("#pfeat-chips input[value='lowered']"); if (lf) lf.checked = true;
     $("#lf-note").hidden = false;
   };
@@ -1135,7 +1143,7 @@
           (p.tags.length ? "<p>" + esc(p.tags.slice(0, 3).join(" · ")) + (p.tags.length > 3 ? " · +" + (p.tags.length - 3) + " more" : "") + "</p>" : "") +
           (featsOf(p).length ? "<p class='card-feats' title='" + esc(featsOf(p).map(function (k) { return FEAT[k].label; }).join(", ")) + "'>" + featsOf(p).map(function (k) { return FEAT[k].icon; }).join(" ") + "</p>" : "") + "</div></li>";
       }), open);
-    }).join("") : "<li class='empty'>" + (PLACES.length ? "Nothing matches that filter." : "No places yet.<br>Know a good mechanic, car wash or meet spot? Tap <b>+</b> → <b>Add a place</b>.") + "</li>";
+    }).join("") : "<li class='empty'>" + (PLACES.length ? "Nothing matches that filter." : "No places yet.<br>Know a good mechanic, car wash, coffee shop or meet spot? Tap <b>+</b> → <b>Add a place</b>.") + "</li>";
     bindGroups($("#place-list"));
   }
 
@@ -3780,7 +3788,7 @@
       var ft = (xp.tags || []).filter(function (t) { return String(t).indexOf("spot:") === 0 && FEAT[String(t).slice(5)]; }).map(function (t) { return FEAT[String(t).slice(5)]; });
       return "<li class='feed-item feed-new'><a href='#' data-goto-place='" + esc(it.ref) + "' class='feed-placeico' style='--c:" + pc.color + "'>" +
         (ph ? "<img src='" + esc(thumb(ph)) + "' alt='' loading='lazy'>" : "<svg viewBox='0 0 24 24' width='20' height='20'><path d='" + pc.icon + "'/></svg>") + "</a>" +
-        "<div class='feed-txt'>" + (xp.category === "meetspot" ? "☕ New meet spot" : "📍 New " + esc(pc.label.toLowerCase())) + " on the map: <a href='#' data-goto-place='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a>" +
+        "<div class='feed-txt'>" + ((xp.tags || []).indexOf("spot:welcome") > -1 ? "✅ New meet spot" : "📍 New " + esc(pc.label.toLowerCase())) + " on the map: <a href='#' data-goto-place='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a>" +
         (ft.length ? "<span class='feed-feats'>" + ft.map(function (f) { return f.icon + " " + esc(f.label); }).join(" · ") + "</span>" : "") +
         "<small>" + esc([xp.area, agoText(it.at)].filter(Boolean).join(" · ")) + "</small></div></li>";
     }
@@ -5259,7 +5267,7 @@
     $("#ptag-chips").innerHTML = tags.map(function (t) {
       return "<label class='chip chip-check'><input type='checkbox' name='ptag' value='" + esc(t) + "'" + (keep[t] ? " checked" : "") + "><span>" + esc(t) + "</span></label>"; }).join("");
     $("#ptag-box").hidden = !tags.length;   // meet spots have no specialties
-    $("#pfeat-hint").textContent = cat === "meetspot" ? "Tap what applies — this is what hosts look for." : "Optional — only if it's a good place for a meet.";
+    $("#pfeat-hint").textContent = ["meetspot", "mall", "cafe", "food", "gas"].indexOf(cat) > -1 ? "Tap what applies — tick ✅ Meet spot if crews can meet here." : "Optional — tick ✅ Meet spot if crews can meet here.";
   }
   $("#pfeat-chips").innerHTML = SPOT_FEATS.map(function (f) {
     return "<label class='chip chip-check'><input type='checkbox' name='pfeat' value='" + f[0] + "'><span>" + f[1] + " " + esc(f[2]) + "</span></label>"; }).join("");
