@@ -3748,22 +3748,24 @@
         "<small>" + esc(agoText(it.at)) + "</small></div></li>";
     }
     var who = "<a href='#' data-profile='" + esc(it.user.id) + "'><b>" + pnameHtml(it.user.name, it.user.look) + "</b></a>", x = it.extra || {}, h = "", pic = "";
-    var foot = "";
-    if (it.kind === "car") {
-      var car = (nickOf({ nickname: x.nickname }) || [x.year, x.make, x.model].filter(Boolean).join(" ")) || "a new ride";
-      h = "<span class='feed-act'>" + (x.vehicle === "motorcycle" ? "🏍" : "🚗") + " added a ride</span><span class='feed-obj'><b>" + esc(car) + "</b></span>";
+    var foot = "", ico = "";
+    if (it.kind === "car") {   // Dec 17: sentence style — "Name added a ride" + photo; the ride's name isn't repeated
+      ico = x.vehicle === "motorcycle" ? "🏍" : "🚗";
+      h = " <span class='feed-act'>added a ride</span>";
       foot = respectBtn(it.ref, !!(auth && auth.id === it.user.id));
-      if (x.photo) pic = "<a href='#' data-profile='" + esc(it.user.id) + "' class='feed-pic'><img src='" + esc(thumb(x.photo)) + "' alt='' loading='lazy'></a>";
-    } else if (it.kind === "rsvp") h = "<span class='feed-act'>🏁 is pulling up to</span><span class='feed-obj'><a href='#' data-goto-meet='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a></span>";
-    else if (it.kind === "meet") h = "<span class='feed-act'>📣 posted a meet</span><span class='feed-obj'><a href='#' data-goto-meet='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a></span>";
-    else if (it.kind === "crew") {   // several joins in a row by the same person are grouped (see groupFeed)
+    } else if (it.kind === "rsvp") { ico = "🏁"; h = " <span class='feed-act'>is pulling up to</span> <a href='#' data-goto-meet='" + esc(it.ref) + "' class='feed-obj'>" + esc(it.title) + "</a>"; }
+    else if (it.kind === "meet") { ico = "📣"; h = " <span class='feed-act'>posted a meet</span> <a href='#' data-goto-meet='" + esc(it.ref) + "' class='feed-obj'>" + esc(it.title) + "</a>"; }
+    else if (it.kind === "crew") {   // several joins in a row by the same person are grouped (see groupFeed) and shown as crew chips
       var cs = it.group || [{ ref: it.ref, title: it.title }];
-      h = "<span class='feed-act'>👥 joined " + (cs.length > 1 ? cs.length + " crews" : "a crew") + "</span><span class='feed-obj'>" + cs.map(function (g) {
-        return "<a href='#' data-goto-crew='" + esc(g.ref) + "'><b>" + esc(g.title) + "</b></a>"; }).join("<span class='feed-sep'> · </span>") + "</span>";
+      ico = "👥";
+      h = " <span class='feed-act'>joined " + (cs.length > 1 ? cs.length + " crews" : "a crew") + "</span><span class='feed-chips'>" + cs.map(function (g) {
+        var cc = crewById[g.ref] || {}, lg = goodLogo(cc.logo || "");
+        return "<a href='#' class='feed-chip' data-goto-crew='" + esc(g.ref) + "'><i style='--c:" + esc(cc.color || "#ffd60a") + "'>" + (lg ? "<img src='" + esc(thumb(lg)) + "' alt='' loading='lazy'>" : "") + "</i>" + esc(g.title) + "</a>";
+      }).join("") + "</span>";
     }
     else return "";
     return "<li class='feed-item feed-person'><a href='#' data-profile='" + esc(it.user.id) + "'>" + mavHtml("", it.user.avatar, it.user.name, it.user.look) + "</a>" +
-      "<div class='feed-txt'><span class='feed-who'>" + who + "</span>" + h + "<small class='feed-foot'>" + esc(agoText(it.at)) + foot + "</small></div>" + pic + "</li>";
+      "<div class='feed-txt'><span class='feed-line'>" + who + h + "</span><small class='feed-foot'>" + ico + " · " + esc(agoText(it.at)) + foot + "</small></div>" + pic + "</li>";
   }
   function loadFeed() {
     var box = $("#feed-body"); if (!box) return;

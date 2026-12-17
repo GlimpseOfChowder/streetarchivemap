@@ -1458,12 +1458,15 @@ body.lb-open { overflow: hidden; }
 .ev-pick.ev-normal i { border-style: dashed; background: transparent; }
 .ev-pick:disabled { opacity: .6; }
 
-/* Dec 17: Feed people items — name / action + what / time row (respect sits with the time) */
+/* Dec 17: Feed people items — one sentence ("Name joined 3 crews"), crew chips, icon · time (+ respect) row */
 .feed-item.feed-person { align-items: flex-start; }
 .feed-person > a:first-child { margin-top: 2px; }
-.feed-who { display: block; font-weight: 700; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.feed-act { display: inline; color: var(--muted); font-size: 13px; }
-.feed-obj { display: block; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.feed-obj .feed-sep { color: var(--muted); }
-.feed-txt small.feed-foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-.feed-foot .respect { margin: 0 !important; }
+.feed-line { display: block; line-height: 1.35; }
+.feed-act { color: var(--muted); }
+.feed-txt a.feed-obj { font-weight: 700; }
+.feed-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.feed-txt a.feed-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 2px 9px 2px 2px; border-radius: 99px; background: #1a1f2a; border: 1px solid #2a303c; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.feed-chip i { flex: none; width: 18px; height: 18px; border-radius: 50%; overflow: hidden; background: var(--c); box-shadow: 0 0 0 1.5px var(--c); }
+.feed-chip i img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.feed-txt small.feed-foot { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.feed-foot .respect { margin: 0 0 0 4px !important; }
