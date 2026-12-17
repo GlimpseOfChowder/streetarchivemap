@@ -624,6 +624,7 @@
         var pa = pk * 2.39996, prr = 0.46 + ((((pk * 31) % 13) / 13) - 0.5) * 0.05;
         svgEl("circle", { cx: (0.5 + Math.cos(pa) * prr).toFixed(4), cy: (0.5 + Math.sin(pa) * prr).toFixed(4), r: (0.0035 + (pk % 4) * 0.002).toFixed(4), fill: pk % 3 ? "#fb923c" : "#fff7ed", opacity: (0.55 + (pk % 5) * 0.09).toFixed(2) }, ring);
       }
+      anim(ring, { tag: "animateTransform", attributeName: "transform", type: "rotate", from: "0 0.5 0.5", to: "360 0.5 0.5", dur: "14s" });   // spins on the shared ~12 fps clock (smilSet)
       for (var ek = 0; ek < 12; ek++) {
         var ea = ek * 0.5236 + 0.2, em = svgEl("circle", { r: "0.006", fill: "#fdba74", opacity: "0" }, pp);
         var x0 = (0.5 + Math.cos(ea) * 0.44).toFixed(3), y0 = (0.5 + Math.sin(ea) * 0.44).toFixed(3), x1 = (0.5 + Math.cos(ea + 0.6) * 0.14).toFixed(3), y1 = (0.5 + Math.sin(ea + 0.6) * 0.14).toFixed(3);
