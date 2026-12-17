@@ -728,7 +728,7 @@
     var day = new Date().toISOString().slice(0, 10);
     if (store.get("evDoom6", "") === day) return;
     store.set("evDoom6", day);
-    toast("🟢 Doomsday premiere week", "6 free event looks until Monday 6 AM. Crew leaders pick theirs in Manage, or get all 6 to keep for ₱499 this weekend.", 8000);
+    toast("🟢 Doomsday premiere week", "6 free event looks until Monday 6 AM. Crew leaders pick theirs in Manage. Event deal: all 6 to keep for ₱499 until Monday.", 8000);
   }, 2500);
 
   function turfPopup(t, only) {   // only = one crew from a shared turf (opened from the list, with "‹ Back")
@@ -2631,7 +2631,7 @@
         : "<ul class='plus-prices small'><li><b>₱" + PLUS_LOOK + "</b> · own one look forever</li><li><b>₱" + PLUS_BUNDLE + "</b> · own all " + LOOK_N + " looks forever</li>" +
           "<li><b>₱" + PLUS_PRICE + "</b> · try the " + LOOK_N + " looks for 30 days</li></ul>";
       if (prem.length) h += "<p class='small plus-prem-note'>✦ <b>Event looks:</b> " + prem.map(function (k) { return esc(PLUS_STYLES[k]); }).join(", ") +
-        " · ₱299 each, or <b>all 6 for ₱" + evBundle + "</b>" + (EV_BUNDLE() === 499 ? " (event price — ₱999 after Monday)" : "") + ". Own them forever. Not part of the " + LOOK_N + "-look deal or the 30 days. Tap one to preview.</p>";
+        " · ₱299 each, or <b>all 6 for ₱" + evBundle + "</b>" + (EV_BUNDLE() === 499 ? " (event price)" : "") + ". Own them forever. Not part of the " + LOOK_N + "-look deal or the 30 days. Tap one to preview.</p>";
       h += "<p class='muted small'>" + (c.plus ? "Tap a look to preview it on the map — ✓ = yours." : "Tap a look to preview it on your crew's turf:") + "</p>" + plusSwatches(plusPick.style, c) +
         "<div class='plus-prev-note'" + (PLUSPREV && PLUSPREV.crewId === id ? "" : " hidden") + ">👀 Previewing <b>" + (PLUSPREV && PLUSPREV.crewId === id ? esc(PLUS_STYLES[PLUSPREV.style]) : "") + "</b> on your turf — only you see this. " +
         "<button type='button' class='btn sm' data-plus-prev-go>See it on the map</button> <button type='button' class='btn sm' data-plus-prev-stop>Stop preview</button></div>";
@@ -2643,7 +2643,7 @@
         h += (lead ? "" : "<p class='small plus-gift-note'>🎁 <b>Gifts</b> go to " + esc(c.name) + ": they unlock looks for the crew, and its leaders choose which look the crew wears. No refunds once confirmed.</p>") +
           "<label class='plus-gname'>Your GCash name (so we can match the payment)<input data-plus-gname maxlength='60' placeholder='e.g. Juan D.'></label>" +
           "<div class='crew-actions plus-buys'>" +
-          (prem.length ? "<button class='btn sm btn-accent plus-buy-prem' data-plus-buy='" + esc(id) + "' data-plan='ev_bundle' data-style='emerald' data-price='" + evBundle + "'>" + (lead ? "✦ All 6 event looks" : "🎁 Gift all 6 event looks") + " · ₱" + evBundle + "</button>" : "") +
+          (prem.length ? "<button class='btn sm btn-accent plus-buy-prem' data-plus-buy='" + esc(id) + "' data-plan='ev_bundle' data-style='emerald' data-price='" + evBundle + "'>" + (lead ? "✦ All 6 event looks" : "🎁 Gift all 6 event looks") + " · ₱" + evBundle + (EV_BUNDLE() === 499 ? " · event price" : "") + "</button>" : "") +
           (prem.length ? "<button class='btn sm btn-accent plus-buy-prem' data-plus-buy='" + esc(id) + "' data-plan='premium' data-style='" + esc(premBtnStyle(id)) + "' data-price='299'" + (premBtnStyle(id) ? "" : " hidden") + ">" + esc(premBtnText(id)) + "</button>" : "") +
           (allOwned ? "" : (reg.length ? "" : "<button class='btn sm btn-accent' data-plus-buy='" + esc(id) + "' data-plan='look' data-price='" + PLUS_LOOK + "'" + (lt ? "" : " hidden") + ">" + esc(lt) + "</button>") +
           "<button class='btn sm btn-accent' data-plus-buy='" + esc(id) + "' data-plan='bundle' data-price='" + bundlePrice + "'>" + g + (reg.length ? "Unlock all " + LOOK_N : (lead ? "All " : "all ") + LOOK_N + " looks") + " · ₱" + bundlePrice + "</button>" +
