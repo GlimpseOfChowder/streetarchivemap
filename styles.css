@@ -1619,3 +1619,5 @@ body.lb-open { overflow: hidden; }
 .chat-send svg { width: 18px; height: 18px; fill: currentColor; }
 .chat-send:disabled { opacity: .5; }
 @media (max-width: 720px) { body.chat-open { overflow: hidden; } }
+.cm-av a { color: var(--text); text-decoration: none; }   /* chat: initials avatars were blue link text */
+.cm-av .mav b { color: var(--text); font-size: 10px; }
