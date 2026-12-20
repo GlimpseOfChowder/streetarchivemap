@@ -609,6 +609,15 @@
       if (r.error) throw r.error; var out = { ok: true, data: r.data || {} }; RANK_CACHE = { t: Date.now(), r: out }; return out;
     });
   }
+  function peopleSearch(q) {   // Dec 20: find people by name (Feed → People you may know)
+    q = String(q || "").trim().replace(/[%_\\,()]/g, " ").replace(/\s+/g, " ").slice(0, 40);
+    if (q.length < 2) return Promise.resolve({ ok: true, items: [] });
+    return sb.from("profiles").select("id,display_name,avatar_url,look_style,look_color,look_color2,look_plain").ilike("display_name", "%" + q + "%").order("display_name").limit(20).then(function (r) {
+      if (r.error) throw r.error;
+      var me = uid();
+      return { ok: true, items: (r.data || []).filter(function (p) { return p.id !== me && p.display_name; }).map(function (p) { return { id: p.id, name: p.display_name, avatar: p.avatar_url || "", look: lk(p) }; }) };
+    });
+  }
   function suggestions() {
     return sb.rpc("follow_suggestions").then(function (r) {
       if (r.error) throw r.error;
@@ -1077,7 +1086,7 @@
   // Actions that only read. Anything else may change what the map shows, so the saved map copy (script.js, 2 min) is marked stale.
   var READS = {}; ("admin_counts admin_list admin_stats alerts_get crew_panel crew_rankings digest_pings_get feed feed_newest feedback_list follow_list " +
     "follow_pings_get follow_state get goal_get join_requests media_requests mine my_basics my_crews my_follows my_rsvps plook_mine plus_admin plus_orders " +
-    "profile respect_counts rotw suggestions updates_list whoami track_visit look_suggestions").split(" ").forEach(function (k) { READS[k] = 1; });
+    "profile respect_counts rotw suggestions people_search updates_list whoami track_visit look_suggestions").split(" ").forEach(function (k) { READS[k] = 1; });
   function call(d) {
     if (d && !READS[d.action]) { MYD = null; ADC = null; try { localStorage.setItem("sa:dirty", "1"); } catch (e) {} }
     return ready.then(function () {
@@ -1107,6 +1116,7 @@
       if (d.action === "feed") return feed();
       if (d.action === "feed_newest") return mine_("feed_newest", feedNewest);
       if (d.action === "suggestions") return suggestions();
+      if (d.action === "people_search") return peopleSearch(d.q);
       if (d.action === "crew_rankings") return crewRankings();
       if (d.action === "respect_counts") return respectCounts(d.ids || []);
       if (d.action === "respect_give") return respectGive(d.id);
