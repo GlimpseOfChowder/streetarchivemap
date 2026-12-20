@@ -3173,6 +3173,7 @@
         : mm.status === "pending" ? "<span class='muted small'>Your request is waiting for the crew's admins.</span>"
         : "<span class='tag tag-live'>✓ You're a " + esc((ROLE_LABEL[mm.role] || "member").toLowerCase()) + "</span>") + "</div>";
     }
+    if (chatOn() && memberOf(id)) h += "<div class='crew-actions'><button class='btn sm btn-accent' data-chat-open='" + esc(id) + "'>💬 Crew chat</button></div>";   // Dec 21
     if (canMembers && !hasOwner) h += "<p class='crew-note'>This crew has no leader yet. When its leader asks to join, tap <b>Accept as owner</b>.</p>";
     if (canMembers && c.turf) {
       h += "<h5>Turf locations <b>" + (1 + extras.length) + "</b></h5><p class='turf-size-note'>" + turfSizeText(active.length, false, c.fixedKm) + "</p><ul class='member-list'>" +
@@ -3830,6 +3831,7 @@
       FEED_NEWEST = r.at;
       var seenAt = store.get("feedSeen", "");
       dot.hidden = !!seenAt && new Date(r.at) <= new Date(seenAt) || ($(".tab.active") || {}).dataset && $(".tab.active").dataset.tab === "feed";
+      if (CHAT_UNREAD > 0) dot.hidden = false;   // unread crew chat (Dec 21)
     }).catch(function () {});
   }
   function agoText(at) {
@@ -3922,7 +3924,7 @@
     Promise.all([api({ action: "feed" }), api({ action: "suggestions" }).catch(function () { return { ok: true, items: [] }; }),
                  api({ action: "rotw" }).catch(function () { return null; }),
                  api({ action: "crew_rankings" }).catch(function () { return null; })]).then(function (res) {
-      var f = res[0], sg = res[1], h = "", w = res[2] && res[2].ok ? res[2].item : null;
+      var f = res[0], sg = res[1], h = chatOn() ? "<div id='chat-sec'></div>" : "", w = res[2] && res[2].ok ? res[2].item : null;
       if (res[3] && res[3].ok) RANKS = res[3].data;
       var cm = RANKS && RANKS.last, cmDay = new Date(Date.now() + 8 * 36e5).getUTCDate();
       if (cm && cm.name && cmDay <= 10 && monthName(cm.month) === new Date(Date.UTC(new Date().getUTCFullYear(), new Date(Date.now() + 8 * 36e5).getUTCMonth() - 1, 1)).toLocaleString("en-US", { month: "long", timeZone: "UTC" })) {
@@ -3951,6 +3953,7 @@
           "You're not following anyone yet. Follow people from their profile, or from the suggestions above.") + "</p></div>";
       if (lines.length && !Object.keys(MYFOLLOWS).length) h += "<p class='muted small feed-tip'>Follow people to see their rides, meets and crews here too.</p>";
       box.innerHTML = h;
+      if (chatOn()) { renderChatSec(); loadChats(true); }   // 💬 Crew chats (Dec 21)
       fillRespects(box);
       var newest = f.items[0] ? f.items[0].at : FEED_NEWEST;
       if (newest) store.set("feedSeen", newest);
@@ -5665,6 +5668,218 @@
       }).catch(function () {});
     }, 1500);
   })();
+
+  // ===== 💬 Crew chat (update-75, Dec 21) =====
+  // One group chat per crew, members only (the database enforces it). Text only. Live updates only while a chat is open.
+  // Off for everyone until CHAT_LIVE = true; preview on this device with #chattest (turn off with #chattestoff).
+  var CHAT_LIVE = false;
+  (function () {
+    if (/chattestoff/.test(location.hash)) { try { localStorage.removeItem("sa-chattest"); } catch (e) {} }
+    else if (/chattest/.test(location.hash)) { try { localStorage.setItem("sa-chattest", "1"); } catch (e) {} }
+  })();
+  function chatOn() { var p = false; try { p = localStorage.getItem("sa-chattest") === "1"; } catch (e) {} return !!BE && !!BE.chatSubscribe && (CHAT_LIVE || p); }
+  var CHATS = null, CHAT_UNREAD = 0, CHAT_AT = 0, CHAT = null;   // CHAT = the open chat
+  function chatTime(at) {
+    var d = new Date(at), now = new Date();
+    var t = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
+    if (d.toDateString() === now.toDateString()) return t;
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "Asia/Manila" }) + ", " + t;
+  }
+  function chatLogo(c) { var l = goodLogo(c.logo || ""); return l ? "<img src='" + esc(thumb(l)) + "' alt=''>" : "<b>" + esc(initials(c.name || "?")) + "</b>"; }
+  function setChatDot() {
+    var dot = $("#feed-dot"); if (dot && CHAT_UNREAD > 0) dot.hidden = false;
+  }
+  function loadChats(force) {
+    if (!chatOn() || !authValid()) return Promise.resolve(null);
+    if (!force && CHATS && Date.now() - CHAT_AT < 120000) { renderChatSec(); return Promise.resolve(CHATS); }
+    return api({ action: "chat_list" }).then(function (r) {
+      if (!r || !r.ok) return null;
+      CHATS = r.items; CHAT_AT = Date.now();
+      CHAT_UNREAD = CHATS.reduce(function (t, c) { return t + (c.unread || 0); }, 0);
+      renderChatSec(); setChatDot();
+      return CHATS;
+    }).catch(function () { return null; });
+  }
+  function renderChatSec() {
+    var sec = $("#chat-sec"); if (!sec) return;
+    if (!CHATS || !CHATS.length) { sec.innerHTML = ""; return; }
+    var shut = store.get("chatShut", false);
+    sec.innerHTML = "<div class='chat-sec" + (shut ? " shut" : "") + "'><button type='button' class='feed-h chat-sec-h' data-chat-shut>" +
+      "<span>💬 Crew chats</span>" + (CHAT_UNREAD ? "<b class='chat-badge'>" + (CHAT_UNREAD > 98 ? "99+" : CHAT_UNREAD) + "</b>" : "") + "<i class='chev'>›</i></button>" +
+      "<ul class='chat-list'>" + CHATS.map(function (c) {
+        var last = c.last_at ? (c.last_mine ? "You: " : (c.last_name ? c.last_name.split(" ")[0] + ": " : "")) + (c.last_body || "") : "Say hi to your crew 👋";
+        return "<li><button type='button' class='chat-row" + (c.unread ? " unread" : "") + "' data-chat-open='" + esc(c.id) + "'>" +
+          "<span class='chat-logo'>" + chatLogo(c) + "</span><span class='chat-mid'><b>" + esc(c.name) + "</b><small>" + esc(last) + "</small></span>" +
+          "<span class='chat-end'>" + (c.last_at ? "<small>" + esc(agoText(c.last_at)) + "</small>" : "") + (c.unread ? "<b class='chat-badge'>" + (c.unread > 98 ? "99+" : c.unread) + "</b>" : "") + "</span></button></li>";
+      }).join("") + "</ul></div>";
+  }
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-chat-shut]")) {
+      var s = e.target.closest(".chat-sec"); s.classList.toggle("shut"); store.set("chatShut", s.classList.contains("shut")); return;
+    }
+    var o = e.target.closest("[data-chat-open]"); if (o) { e.preventDefault(); openChat(o.dataset.chatOpen); }
+  });
+
+  // --- the chat screen ---
+  function chatSheet() {
+    var s = $("#chat-sheet"); if (s) return s;
+    s = document.createElement("div"); s.id = "chat-sheet"; s.className = "chat-sheet"; s.hidden = true;
+    s.setAttribute("role", "dialog"); s.setAttribute("aria-modal", "true");
+    s.innerHTML = "<div class='chat-top'><button type='button' class='chat-back' data-chat-close aria-label='Back'>‹</button>" +
+      "<span class='chat-logo' id='chat-logo'></span><div class='chat-title'><b id='chat-name'></b><small id='chat-sub'>Crew chat · members only</small></div></div>" +
+      "<div class='chat-msgs' id='chat-msgs'></div>" +
+      "<form class='chat-form' id='chat-form'><textarea id='chat-in' rows='1' maxlength='1000' placeholder='Message your crew…' autocomplete='off'></textarea>" +
+      "<button type='submit' class='chat-send' id='chat-send' aria-label='Send'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z'/></svg></button></form>";
+    document.body.appendChild(s);
+    var inp = $("#chat-in");
+    inp.addEventListener("input", function () { inp.style.height = "auto"; inp.style.height = Math.min(120, inp.scrollHeight) + "px"; });
+    inp.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !e.shiftKey && !("ontouchstart" in window)) { e.preventDefault(); $("#chat-form").requestSubmit(); }
+    });
+    $("#chat-form").addEventListener("submit", function (e) { e.preventDefault(); sendChat(); });
+    $("#chat-msgs").addEventListener("scroll", function () {
+      var m = $("#chat-msgs"); if (m.scrollTop < 60 && CHAT && CHAT.more && !CHAT.loading) loadOlder();
+    });
+    s.addEventListener("click", function (e) {
+      if (e.target.closest("[data-chat-close]")) { closeChat(); return; }
+      var act = e.target.closest("[data-chat-act]");
+      if (act) { chatAct(act.dataset.chatAct, +act.dataset.id); return; }
+      var b = e.target.closest(".cm-b");
+      $$(".cm.picked").forEach(function (x) { if (!b || !x.contains(b)) x.classList.remove("picked"); });
+      if (b) b.closest(".cm").classList.toggle("picked");
+      var who = e.target.closest("[data-profile]"); if (who) closeChat();
+    });
+    window.addEventListener("popstate", function () { if (CHAT && !s.hidden) closeChat(true); });
+    return s;
+  }
+  function openChat(crewId) {
+    if (!chatOn()) return;
+    if (!authValid()) { toast("Sign in to chat", "Crew chat is for crew members."); return; }
+    var info = (CHATS || []).filter(function (c) { return c.id === crewId; })[0] || {};
+    var cr = crewById[crewId] || {};
+    var s = chatSheet();
+    if (CHAT && CHAT.stop) CHAT.stop();
+    CHAT = { id: crewId, items: [], who: {}, lead: false, more: false, loading: false, readT: null };
+    $("#chat-name").textContent = info.name || cr.name || "Crew chat";
+    $("#chat-logo").innerHTML = chatLogo({ name: info.name || cr.name, logo: info.logo || cr.logo });
+    $("#chat-msgs").innerHTML = "<p class='muted small chat-note'>Loading…</p>";
+    s.hidden = false; document.body.classList.add("chat-open");
+    try { history.pushState({ chat: crewId }, "", location.pathname + location.search + "#chat=" + encodeURIComponent(crewId)); } catch (e) {}
+    var me = (BE.user() || {}).id;
+    api({ action: "chat_page", crew_id: crewId }).then(function (r) {
+      if (!CHAT || CHAT.id !== crewId) return;
+      if (!r || !r.ok) { $("#chat-msgs").innerHTML = "<p class='muted small chat-note'>" + esc((r && r.error) || "Couldn't open this chat.") + "</p>"; $("#chat-form").hidden = true; return; }
+      $("#chat-form").hidden = false;
+      CHAT.lead = !!r.lead; CHAT.items = r.items || []; CHAT.more = CHAT.items.length >= 50; CHAT.me = me;
+      CHAT.items.forEach(function (m) { if (m.user_id) CHAT.who[m.user_id] = { name: m.name, avatar: m.avatar }; });
+      drawChat(true); markRead();
+      CHAT.stop = BE.chatSubscribe(crewId, onLive);
+      if (!("ontouchstart" in window)) $("#chat-in").focus();
+    });
+  }
+  function closeChat(fromPop) {
+    var s = $("#chat-sheet"); if (!s || s.hidden) return;
+    if (CHAT && CHAT.stop) CHAT.stop();
+    if (CHAT) markRead(true);
+    CHAT = null; s.hidden = true; document.body.classList.remove("chat-open");
+    if (!fromPop && /^#chat=/.test(location.hash)) { try { history.back(); } catch (e) {} }
+    setTimeout(function () { loadChats(true); }, 600);
+  }
+  function onLive(ev, row) {
+    if (!CHAT || row.crew_id !== CHAT.id) return;
+    var have = CHAT.items.filter(function (m) { return m.id === row.id; })[0];
+    if (ev === "UPDATE" && have) { have.deleted = row.deleted; have.body = row.deleted ? "" : row.body; drawChat(false); return; }
+    if (ev !== "INSERT" || have) return;
+    var add = function (w) {
+      if (!CHAT || CHAT.items.some(function (m) { return m.id === row.id; })) return;
+      CHAT.items.push({ id: row.id, user_id: row.user_id, body: row.body, deleted: row.deleted, at: row.created_at, name: w.name, avatar: w.avatar });
+      CHAT.items.sort(function (a, b) { return a.id - b.id; });
+      drawChat(nearBottom()); markRead();
+    };
+    if (CHAT.who[row.user_id]) add(CHAT.who[row.user_id]);
+    else BE.chatWho(row.user_id).then(function (w) { if (CHAT) CHAT.who[row.user_id] = w; add(w); });
+  }
+  function nearBottom() { var m = $("#chat-msgs"); return !m || m.scrollHeight - m.scrollTop - m.clientHeight < 120; }
+  function markRead(now) {
+    if (!CHAT || !CHAT.items.length) return;
+    var id = CHAT.items[CHAT.items.length - 1].id, crew = CHAT.id;
+    if (CHAT.readId >= id) return;
+    clearTimeout(CHAT.readT);
+    var go = function () { if (CHAT && CHAT.id === crew) CHAT.readId = id; api({ action: "chat_read", crew_id: crew, id: id }).catch(function () {}); };
+    if (now) go(); else CHAT.readT = setTimeout(go, 2500);
+  }
+  function drawChat(toBottom) {
+    var box = $("#chat-msgs"); if (!box || !CHAT) return;
+    var keep = box.scrollHeight - box.scrollTop;
+    if (!CHAT.items.length) { box.innerHTML = "<div class='chat-empty'><b>💬 This is your crew's chat</b><p class='muted small'>Only members of this crew can see it. Plan meets, share spots, hype each other up.</p></div>"; return; }
+    var h = CHAT.more ? "<p class='muted small chat-note'>Scroll up for older messages</p>" : "<p class='muted small chat-note'>Messages are kept for 60 days.</p>", prev = null;
+    CHAT.items.forEach(function (m) {
+      var mine = m.user_id && m.user_id === CHAT.me;
+      var gap = !prev || prev.user_id !== m.user_id || new Date(m.at) - new Date(prev.at) > 10 * 60000;
+      if (!prev || new Date(m.at) - new Date(prev.at) > 30 * 60000) h += "<div class='chat-day'>" + esc(chatTime(m.at)) + "</div>";
+      var acts = m.deleted ? "" : (mine || CHAT.lead ? "<button type='button' data-chat-act='del' data-id='" + m.id + "'>Remove</button>" : "") +
+        (!mine ? "<button type='button' data-chat-act='report' data-id='" + m.id + "'>Report</button>" : "");
+      h += "<div class='cm" + (mine ? " mine" : "") + (gap ? " first" : "") + "'>" +
+        (!mine ? "<span class='cm-av'>" + (gap ? "<a href='#' data-profile='" + esc(m.user_id || "") + "'>" + mavHtml("", m.avatar, m.name) + "</a>" : "") + "</span>" : "") +
+        "<div class='cm-col'>" + (!mine && gap ? "<span class='cm-name'>" + esc(m.name || "Member") + "</span>" : "") +
+        "<div class='cm-b" + (m.deleted ? " gone" : "") + "' title='" + esc(chatTime(m.at)) + "'>" + (m.deleted ? "Message removed" : esc(m.body).replace(/\n/g, "<br>")) + "</div>" +
+        (acts ? "<div class='cm-acts'><small>" + esc(chatTime(m.at)) + "</small>" + acts + "</div>" : "") + "</div></div>";
+      prev = m;
+    });
+    box.innerHTML = h;
+    box.scrollTop = toBottom ? box.scrollHeight : box.scrollHeight - keep;
+  }
+  function loadOlder() {
+    if (!CHAT || !CHAT.items.length) return;
+    CHAT.loading = true; var crew = CHAT.id;
+    api({ action: "chat_page", crew_id: crew, before: CHAT.items[0].id }).then(function (r) {
+      if (!CHAT || CHAT.id !== crew) return;
+      CHAT.loading = false;
+      if (!r || !r.ok) return;
+      var old = r.items || []; CHAT.more = old.length >= 50;
+      old.forEach(function (m) { if (m.user_id) CHAT.who[m.user_id] = { name: m.name, avatar: m.avatar }; });
+      CHAT.items = old.concat(CHAT.items); drawChat(false);
+    }).catch(function () { if (CHAT) CHAT.loading = false; });
+  }
+  function sendChat() {
+    var inp = $("#chat-in"), body = (inp.value || "").trim(); if (!body || !CHAT || CHAT.sending) return;
+    CHAT.sending = true; $("#chat-send").disabled = true; var crew = CHAT.id;
+    api({ action: "chat_send", crew_id: crew, body: body }).then(function (r) {
+      if (CHAT) { CHAT.sending = false; } $("#chat-send").disabled = false;
+      if (!r || !r.ok) { toast("Couldn't send", (r && r.error) || ""); return; }
+      inp.value = ""; inp.style.height = "auto";
+      if (CHAT && CHAT.id === crew && !CHAT.items.some(function (m) { return m.id === r.id; })) {   // show it now; the live update may arrive a moment later
+        var me = BE.user() || {};
+        CHAT.items.push({ id: r.id, user_id: CHAT.me, body: body, deleted: false, at: r.at, name: me.name, avatar: me.picture });
+        CHAT.readId = r.id; drawChat(true);
+      }
+    }).catch(function (e) { if (CHAT) CHAT.sending = false; $("#chat-send").disabled = false; toast("Couldn't send", (e && e.message) || ""); });
+  }
+  function chatAct(what, id) {
+    if (what === "del") {
+      if (!confirmSoft("Remove this message for everyone?")) return;
+      api({ action: "chat_delete", id: id }).then(function (r) {
+        if (!r || !r.ok) { toast("Couldn't remove it", (r && r.error) || ""); return; }
+        var m = CHAT && CHAT.items.filter(function (x) { return x.id === id; })[0]; if (m) { m.deleted = true; m.body = ""; drawChat(false); }
+      });
+    }
+    if (what === "report") {
+      var why = window.prompt("Report this message to Street Archive? Add a reason (optional):", "");
+      if (why === null) return;
+      api({ action: "chat_report", id: id, reason: why }).then(function (r) {
+        toast(r && r.ok ? "Reported" : "Couldn't report it", r && r.ok ? "Thanks — Street Archive will take a look." : (r && r.error) || "");
+      });
+    }
+  }
+  function confirmSoft(q) { try { return window.confirm(q); } catch (e) { return true; } }
+  // check for unread crew messages a few seconds after the map loads (one small read, then every 2 minutes at most)
+  setTimeout(function () { if (chatOn() && authValid()) loadChats(); }, 4000);
+  // open from a phone notification: #chat=<crew id>
+  setTimeout(function () {
+    var m = /^#chat=(.+)$/.exec(location.hash); if (!m || !chatOn()) return;
+    var id = decodeURIComponent(m[1]), tries = 0;
+    (function go() { if (authValid()) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} openChat(id); return; } if (++tries < 20) setTimeout(go, 500); })();
+  }, 1200);
 
   // Deep links: #meet=id or #crew=id
   function fromHash() {
