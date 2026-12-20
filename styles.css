@@ -1621,3 +1621,4 @@ body.lb-open { overflow: hidden; }
 @media (max-width: 720px) { body.chat-open { overflow: hidden; } }
 .cm-av a { color: var(--text); text-decoration: none; }   /* chat: initials avatars were blue link text */
 .cm-av .mav b { color: var(--text); font-size: 10px; }
+.cm-b { overflow: hidden; }   /* glitchy "zalgo" text can't spill out of its bubble */
