@@ -1548,3 +1548,17 @@ body.lb-open { overflow: hidden; }
   .admin-item .ai-btns { justify-content: flex-start; }
   .ai-more-menu { right: auto; left: 0; }
 }
+#admin-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 5px; }   /* Dec 21: one line on desktop too */
+#admin-tabs::-webkit-scrollbar { display: none; }
+#admin-tabs .chip { padding: 6px 11px; font-size: 13px; flex: none; }
+.admin-card { width: min(690px, 100%); }
+#admin-tabs .chip { padding: 6px 10px; }
+/* Admin → Live: folding sections (Dec 21) */
+.adm-grp-li { list-style: none; }
+.adm-grp { border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.02); }
+.adm-grp > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-weight: 800; font-size: 15px; user-select: none; }
+.adm-grp > summary::-webkit-details-marker { display: none; }
+.adm-grp > summary b { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: rgba(255,255,255,.1); color: var(--text); }
+.adm-grp > summary .chev { margin-left: auto; font-style: normal; color: var(--muted); transition: transform .15s; }
+.adm-grp[open] > summary .chev { transform: rotate(90deg); }
+.adm-grp > .admin-list { padding: 0 8px 8px; }

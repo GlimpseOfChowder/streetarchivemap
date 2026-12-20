@@ -2271,6 +2271,8 @@
       renderAdmin(); loadAdminCounts();
     }).catch(function (e) { list.innerHTML = "<li class='muted'>Couldn't load: " + esc(e.message || "") + "</li>"; });
   }
+  var ADM_OPEN = {};   // which Live sections are open (kept while the panel re-renders)
+  document.addEventListener("toggle", function (e) { var d = e.target; if (d.matches && d.matches("[data-adm-grp]")) ADM_OPEN[d.dataset.admGrp] = d.open; }, true);
   function renderAdmin() {
     var counts = { pending: 0, flagged: 0, live: 0, archived: 0 };
     adminItems.forEach(function (i) { counts[i.status]++; });
@@ -2366,7 +2368,7 @@
       if (isPast(i)) return false;
       return adminKind === "all" || (adminKind === "edited" ? !!i.edited : i.kind === adminKind);
     });
-    $("#admin-list").innerHTML = items.length ? items.map(function (i) {
+    var rowHtml = function (i) {
       var btns = [];
       if (i.status === "pending") btns.push(["admin_approve", "Approve", "btn-accent"], ["admin_archive", "Archive", ""]);
       var more = [];   // Dec 21: tucked behind ⋯ so Delete isn't on every row
@@ -2398,7 +2400,22 @@
       function aBtn(b) {
         return "<button class='btn sm " + b[2] + "' data-admin-act='" + b[0] + "' data-kind='" + esc(i.kind) + "' data-id='" + esc(i.id) + "' data-label='" + esc(i.label) + "'>" + b[1] + "</button>";
       }
-    }).join("") : "<li class='muted'>Nothing " + adminTab + (adminKind === "all" ? "" : " here") + ".</li>";
+    };
+    // Dec 21: Live = folding sections (Edited, Meets, Crews, Shops, Past meets) instead of one long mixed list
+    if (adminTab === "live") {
+      $("#admin-kinds").hidden = true;
+      var groups = [["edited", "✏️ Edited, check these", function (i) { return !!i.edited && !isPast(i); }],
+        ["meet", "Meets", function (i) { return i.kind === "meet" && !isPast(i); }], ["crew", "Crews", function (i) { return i.kind === "crew"; }],
+        ["place", "Shops", function (i) { return i.kind === "place"; }], ["past", "Past meets", isPast]];
+      $("#admin-list").innerHTML = inTab.length ? groups.map(function (g) {
+        var list = inTab.filter(g[2]); if (!list.length) return "";
+        var open = ADM_OPEN[g[0]] != null ? ADM_OPEN[g[0]] : (g[0] === "edited" || g[0] === "meet");
+        return "<li class='adm-grp-li'><details class='adm-grp' data-adm-grp='" + g[0] + "'" + (open ? " open" : "") + "><summary><span>" + g[1] + "</span><b>" + list.length + "</b><i class='chev'>›</i></summary>" +
+          "<ul class='admin-list'>" + list.map(rowHtml).join("") + "</ul></details></li>";
+      }).join("") : "<li class='muted'>Nothing live.</li>";
+      return;
+    }
+    $("#admin-list").innerHTML = items.length ? items.map(rowHtml).join("") : "<li class='muted'>Nothing " + adminTab + (adminKind === "all" ? "" : " here") + ".</li>";
   }
   function openAdmin() {
     $("#acct-menu").hidden = true;
