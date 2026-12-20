@@ -1504,3 +1504,14 @@ body.lb-open { overflow: hidden; }
 /* Dec 20: first-visit hint — the 📍 button pulses */
 @keyframes hintPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,214,10,.7); } 50% { box-shadow: 0 0 0 10px rgba(255,214,10,0); } }
 #btn-locate.hint-pulse { animation: hintPulse 1.2s ease-out infinite; border-color: #ffd60a; }
+
+/* Media tab rows, cleaner (Dec 21) */
+.media-row { align-items: center; gap: 10px; }
+.media-row > a.media-av { flex: none; display: block; gap: 0; }
+.media-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.media-mid .media-who { color: var(--text); text-decoration: none; min-width: 0; }
+.media-mid .media-who small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.media-mid .soc-row { margin-top: 0; gap: 5px; }
+.media-mid .soc { width: 24px; height: 24px; font-size: 9px; }
+.media-mid .soc svg { width: 12px; height: 12px; }
+.media-row > .book-btn { flex: none; align-self: center; }

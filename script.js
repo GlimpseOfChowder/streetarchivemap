@@ -3545,8 +3545,14 @@
     return "<a class='soc' href='" + esc(url) + "' target='_blank' rel='noopener' title='" + esc((label ? label + " on " : "") + name) + "' aria-label='" + esc(name) + "' style='--sb:" + (s ? s[3] : "#2a3142") + "'>" +
       (s ? "<b>" + s[2] + "</b>" : "<svg viewBox='0 0 24 24' width='16' height='16'><path d='M10.6 13.4a1 1 0 0 1 0-1.4l3.5-3.5a1 1 0 1 1 1.4 1.4L12 13.4a1 1 0 0 1-1.4 0Zm-3.4 5.1a4 4 0 0 1-2.9-6.8l2.1-2.1a1 1 0 0 1 1.4 1.4l-2.1 2.1a2 2 0 0 0 2.9 2.9l2.1-2.1a1 1 0 1 1 1.4 1.4l-2.1 2.1a4 4 0 0 1-2.8 1.1Zm9.2-5.6a1 1 0 0 1-.7-1.7l2.1-2.1a2 2 0 0 0-2.9-2.9l-2.1 2.1a1 1 0 0 1-1.4-1.4l2.1-2.1a4 4 0 0 1 5.7 5.7l-2.1 2.1a1 1 0 0 1-.7.3Z'/></svg>") + "</a>";
   }
-  function socialRow(links, label) {
-    var list = (links || []).map(safeUrl).filter(Boolean).slice(0, 3);
+  function socialRow(links, label, oneEach) {
+    var seen = {}, list = (links || []).map(safeUrl).filter(Boolean);
+    if (oneEach) list = list.filter(function (u) {   // Media tab (Dec 21): one icon per site (no FB FB FB)
+      var host = ""; try { host = new URL(u).hostname.toLowerCase(); } catch (e) {}
+      var s = SOCIAL.filter(function (x) { return x[0].test(host); })[0], k = s ? s[1] : host;
+      return seen[k] ? false : (seen[k] = true);
+    });
+    list = list.slice(0, 3);
     return list.length ? "<div class='soc-row'>" + list.map(function (u) { return socialIcon(u, label); }).join("") + "</div>" : "";
   }
   function renderProfile(r) {
@@ -4030,6 +4036,11 @@
       MEDIALIST = r.items; renderMedia();
     }).catch(function (e) { $("#media-list").innerHTML = "<li class='muted small'>Couldn't load: " + esc(e.message || "") + "</li>"; });
   }
+  function mediaArea(a) {   // drop links typed into the area box; "pampanga, metro manila" -> "Pampanga, Metro Manila"
+    a = String(a || "").split(/[,·]/).map(function (x) { return x.trim(); })
+      .filter(function (x) { return x && !/https?:|www\.|\.(com|net|ph|me)\b|\//i.test(x); }).join(", ");
+    return a === a.toLowerCase() ? a.replace(/\b[a-z]/g, function (ch) { return ch.toUpperCase(); }) : a;
+  }
   function renderMedia() {
     // filters + search only once the list is big enough to need them (early on: just show everyone)
     var showTools = !!MEDIALIST && MEDIALIST.length >= MEDIA_TOOLS_AT;
@@ -4040,9 +4051,11 @@
     });
     $("#media-count").textContent = MEDIALIST && MEDIALIST.length ? MEDIALIST.length : "";
     $("#media-list").innerHTML = list.length ? list.map(function (m) {
-      return "<li class='media-row'><a href='#' data-profile='" + esc(m.id) + "'>" + mavHtml("", m.avatar, m.name, m.look) +
-        "<span class='media-who'><b>" + pnameHtml(m.media_name || m.name || "Media", m.look) + "</b><small>" + esc([m.media_name ? m.name : "", mediaKindsLabel(m.kinds), m.area].filter(Boolean).join(" · ")) + "</small></span></a>" +
-        "<div class='media-side'>" + bookBtn(m.links) + socialRow(m.links, m.media_name || m.name) + "</div></li>";
+      // Dec 21: cleaner row — name, what they shoot · area, small icons; Book on the right
+      return "<li class='media-row'><a href='#' class='media-av' data-profile='" + esc(m.id) + "'>" + mavHtml("", m.avatar, m.name, m.look) + "</a>" +
+        "<div class='media-mid'><a href='#' class='media-who' data-profile='" + esc(m.id) + "'><b>" + pnameHtml(m.media_name || m.name || "Media", m.look) + "</b>" +
+        "<small>" + esc([mediaKindsLabel(m.kinds), mediaArea(m.area)].filter(Boolean).join(" · ")) + "</small></a>" + socialRow(m.links, m.media_name || m.name, true) + "</div>" +
+        bookBtn(m.links) + "</li>";
     }).join("") : "<li class='muted small'>" + (MEDIALIST && MEDIALIST.length ? "No one matches." :
       "No featured media yet.") + "</li>";
     $("#media-list").innerHTML += "<li class='muted small media-hint'>Featured media are reviewed by Street Archive. Shoot meets? Apply in Edit profile → 📷 Apply as media.</li>";
