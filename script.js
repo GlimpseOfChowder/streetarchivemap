@@ -3791,8 +3791,8 @@
       var isMeet = fk.indexOf("welcome") > -1 && HANGOUT[xp.category];
       var what = isMeet ? "new meet spot · " + pc.label.toLowerCase() : "new " + pc.label.toLowerCase() + " on the map";
       var shown = fk.filter(function (k) { return !(isMeet && k === "welcome"); });
-      var chips = shown.slice(0, 4).map(function (k) { return "<span class='feed-chip feed-fchip'>" + FEAT[k].icon + " " + esc(featLabel(k, xp.category)) + "</span>"; }).join("") +
-        (shown.length > 4 ? "<span class='feed-chip feed-fchip'>+" + (shown.length - 4) + " more</span>" : "");
+      var chips = shown.map(function (k, j) { return "<span class='feed-chip feed-fchip'" + (j >= 4 ? " hidden" : "") + ">" + FEAT[k].icon + " " + esc(featLabel(k, xp.category)) + "</span>"; }).join("") +
+        (shown.length > 4 ? "<button type='button' class='feed-chip feed-fchip feed-more' data-chips-more>+" + (shown.length - 4) + " more</button>" : "");
       return "<li class='feed-item feed-new feed-person'><a href='#' data-goto-place='" + esc(it.ref) + "' class='feed-placeico' style='--c:" + pc.color + "'>" +
         (ph ? "<img src='" + esc(thumb(ph)) + "' alt='' loading='lazy'>" : "<svg viewBox='0 0 24 24' width='20' height='20'><path d='" + pc.icon + "'/></svg>") + "</a>" +
         "<div class='feed-txt'><span class='feed-line'><a href='#' data-goto-place='" + esc(it.ref) + "' class='feed-obj'>" + esc(it.title) + "</a> <span class='feed-act'>" + (isMeet ? "✅ " : "") + esc(what) + "</span></span>" +
@@ -3867,13 +3867,10 @@
       }
       if (!f || !f.ok) throw new Error((f && f.error) || "Couldn't load");
       var sug = (sg && sg.ok ? sg.items : []).filter(function (x) { return !MYFOLLOWS[x.user.id]; });
-      if (sug.length) h += "<div class='feed-h'>People you may know</div>" +
+      SUG_HTML = sug.length ? sug.map(function (x) { return sugCard(x.user, x.reason); }).join("") : "<p class='muted small sug-empty'>No suggestions right now. Search for someone above.</p>";
+      h += "<div class='feed-h sug-h'><span>People you may know</span><input type='search' id='people-q' class='people-q' placeholder='🔍 Find people' autocomplete='off' maxlength='40'></div>" +   // Dec 20: search
         (Object.keys(MYFOLLOWS).length ? "" : "<p class='sug-intro'>👥 <b>New:</b> follow people to see their rides, meets and crews right here in your Feed.</p>") +   // nobody followed yet (Dec 8)
-        "<div class='sug-row'>" + sug.map(function (x) {
-        return "<div class='sug-card'><a href='#' data-profile='" + esc(x.user.id) + "'>" + mavHtml("", x.user.avatar, x.user.name, x.user.look) +
-          "<b class='sug-name'>" + pnameHtml(x.user.name, x.user.look) + "</b></a><small>" + esc(x.reason) + "</small>" +
-          "<button type='button' class='btn sm btn-accent' data-sug-follow='" + esc(x.user.id) + "'>+ Follow</button></div>";
-      }).join("") + "</div>";
+        "<div class='sug-row' id='sug-row'>" + SUG_HTML + "</div>";
       h += "<div class='feed-h'>What's new</div>";
       var lines = groupFeed(f.items).map(feedLine).filter(Boolean);
       h += lines.length ? "<ul class='feed-list'>" + lines.join("") + "</ul>"
@@ -3913,6 +3910,34 @@
       if (d.moved) document.addEventListener("click", function stop(ev) { ev.stopPropagation(); ev.preventDefault(); document.removeEventListener("click", stop, true); }, true);
     });
   })();
+  var SUG_HTML = "", peopleT = null, peopleSeq = 0;
+  function sugCard(u, reason) {
+    var on = !!MYFOLLOWS[u.id] || (auth && auth.id === u.id);
+    return "<div class='sug-card'><a href='#' data-profile='" + esc(u.id) + "'>" + mavHtml("", u.avatar, u.name, u.look) +
+      "<b class='sug-name'>" + pnameHtml(u.name, u.look) + "</b></a><small>" + esc(reason || "") + "</small>" +
+      (on ? "<button type='button' class='btn sm' disabled>✓ Following</button>" : "<button type='button' class='btn sm btn-accent' data-sug-follow='" + esc(u.id) + "'>+ Follow</button>") + "</div>";
+  }
+  document.addEventListener("input", function (e) {   // Dec 20: search people by name (results replace the suggestions while typing)
+    if (e.target.id !== "people-q") return;
+    var q = e.target.value.trim(), row = $("#sug-row"); if (!row) return;
+    clearTimeout(peopleT);
+    if (q.length < 2) { row.innerHTML = SUG_HTML; return; }
+    peopleT = setTimeout(function () {
+      var my = ++peopleSeq;
+      row.innerHTML = "<p class='muted small sug-empty'>Searching…</p>";
+      api({ action: "people_search", q: q }).then(function (r) {
+        if (my !== peopleSeq) return;
+        var items = (r && r.ok && r.items) || [];
+        row.innerHTML = items.length ? items.map(function (u) { return sugCard(u, ""); }).join("") : "<p class='muted small sug-empty'>No one named “" + esc(q) + "” yet.</p>";
+      }).catch(function () { if (my === peopleSeq) row.innerHTML = "<p class='muted small sug-empty'>Couldn't search right now.</p>"; });
+    }, 350);
+  });
+  document.addEventListener("click", function (e) {   // Dec 20: "+N more" on a Feed place shows the rest of its features
+    var b = e.target.closest("[data-chips-more]"); if (!b) return;
+    e.preventDefault();
+    $$("span.feed-fchip[hidden]", b.parentNode).forEach(function (x) { x.hidden = false; });
+    b.remove();
+  });
   document.addEventListener("click", function (e) {   // one-tap Follow on a suggestion
     var b = e.target.closest("[data-sug-follow]"); if (!b) return;
     e.preventDefault(); b.disabled = true;

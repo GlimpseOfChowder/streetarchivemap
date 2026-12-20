@@ -1493,3 +1493,10 @@ body.lb-open { overflow: hidden; }
 
 /* Dec 20: feature chips on Feed "new place" items (no logo dot) */
 .feed-txt span.feed-fchip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 99px; background: #1a1f2a; border: 1px solid #2a303c; font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; }
+
+/* Dec 20: "+N more" chip + people search beside "People you may know" */
+.feed-txt .feed-more { cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; color: var(--accent, #ffd60a); }
+.feed-h.sug-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.people-q { flex: 0 1 170px; min-width: 0; padding: 6px 10px; border-radius: 99px; border: 1px solid var(--line); background: #11141b; color: var(--text); font: inherit; font-size: 13px; letter-spacing: 0; text-transform: none; font-weight: 500; }
+.people-q:focus { outline: none; border-color: #ffd60a; }
+.sug-empty { padding: 8px 2px; }
