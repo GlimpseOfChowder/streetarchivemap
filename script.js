@@ -224,6 +224,10 @@
     var n = Date.now();
     return /[?&]emerald=1\b/.test(location.search) || (n >= Date.parse("2026-12-16T00:00:00+08:00") && n < Date.parse("2026-12-21T06:00:00+08:00"));
   })();
+  // Event looks leave the shop when the event ends (Dec 21, 6 AM). Crews that own one still see and wear it.
+  // To sell them again later: move this date, or add ?evsale=1 to the address to test.
+  var EV_SALE = /[?&]evsale=1\b/.test(location.search) || Date.now() < Date.parse("2026-12-21T06:00:00+08:00");
+  function lookShown(k, c) { return !PREMIUM[k] || EV_SALE || !!(c && plusOwned(c.id).indexOf(k) > -1); }
   function sharedEvPicks(list) {   // the different event looks picked by the crews on a shared turf (none if anyone opted out)
     if (!list.every(function (c) { return !c.event_optout; })) return [];
     return list.map(function (c) { return EVENT_LOOKS.indexOf(c.event_look) > -1 ? c.event_look : null; }).filter(function (k, i, a) { return k && a.indexOf(k) === i; });
@@ -2643,7 +2647,7 @@
     if (ae && chip.contains(ae) && ae.matches("[data-plus-c2],[data-plus-c1]")) return;
     var oldRow = chip.querySelector(".pp-looks"), keepX = oldRow ? oldRow.scrollLeft : 0;   // phones: don't jump back to the first look (Dec 16)
     var short = { neon: "Neon", carbon: "Carbon", checker: "Checker", twotone: "Two-tone", burnout: "Burnout", smoke: "Smoke", tacho: "Tacho", stripes: "Stripes", underglow: "Underglow", chameleon: "Chameleon", emerald: "✦ Steel Sovereign", cosmic: "✦ Cosmic Blue", academy: "✦ Gold Academy", thunder: "✦ Thunder Strike", shield: "✦ Force Field", portal: "✦ Mystic Portal" };
-    chip.innerHTML = "<span class='pp-eye' title='Preview — only you see this'>👀</span><div class='pp-looks'>" + Object.keys(PLUS_STYLES).map(function (k) {
+    chip.innerHTML = "<span class='pp-eye' title='Preview — only you see this'>👀</span><div class='pp-looks'>" + Object.keys(PLUS_STYLES).filter(function (k) { return lookShown(k, crewById[PLUSPREV.crewId]); }).map(function (k) {
         return "<button type='button' class='pp-look" + (k === PLUSPREV.style ? " on" : "") + "' data-plus-prev-pick='" + k + "'>" + short[k] + "</button>";
       }).join("") + "</div>" +
       "<label class='pp-c2' title='Crew colour'><input type='color' data-plus-c1 value='" + esc(crewCol(crewById[PLUSPREV.crewId] || {})) + "' aria-label='Crew colour'></label>" +
@@ -2701,13 +2705,13 @@
         (idea && idea.n ? " <span class='muted small'>" + idea.n + (idea.n > 1 ? " members want" : " member wants") + " this</span>" : "");
   }
   function ideasLine(id, lead) {
-    var l = LOOKIDEAS[id] || []; if (!l.length) return "";
+    var l = (LOOKIDEAS[id] || []).filter(function (x) { return lookShown(x.style, crewById[id]); }); if (!l.length) return "";
     return "<p class='small plus-ideas'>💡 " + (lead ? "Your members want: " : "Members suggested: ") + l.slice(0, 4).map(function (x) {
       return "<button type='button' class='chip' data-plus-pick='" + esc(x.style) + "'>" + esc(PLUS_STYLES[x.style] || x.style) + " <b>" + x.n + "</b></button>";
     }).join(" ") + "</p>";
   }
   function plusSwatches(cur, c) {
-    return "<div class='plus-styles'>" + Object.keys(PLUS_STYLES).map(function (k) {
+    return "<div class='plus-styles'>" + Object.keys(PLUS_STYLES).filter(function (k) { return lookShown(k, c); }).map(function (k) {
       var own = (c.plus && c.plus.owned ? c.plus.owned : PLUS_OWNED[c.id] || []).indexOf(k) > -1, open = own || (c.plus && c.plus.monthly && !PREMIUM[k]);
       return "<button type='button' class='plus-sw plus-sw-" + k + (k === cur ? " on" : "") + (open ? "" : " locked") + (PREMIUM[k] ? " premium" : "") + "' data-plus-pick='" + k + "' style='--c:" + esc(crewCol(c)) + ";--c2:" + esc(plusPick.color2) + "'><i></i><span>" + esc(PLUS_STYLES[k]) +
         (own ? " <b class='plus-own'>✓</b>" : PREMIUM[k] ? " <b class='plus-prem'>✦ ₱" + PREMIUM[k] + "</b>" : "") + "</span></button>";
@@ -2739,7 +2743,7 @@
       var orders = r && r.ok ? r.items : [], pend = orders.filter(function (o) { return o.status === "pending"; });
       var h = "", tag;
       var owned = plusOwned(id), reg = regLooks(owned), monthly = !!(c.plus && c.plus.monthly), allOwned = reg.length >= LOOK_N;
-      var prem = Object.keys(PREMIUM).filter(function (k) { return owned.indexOf(k) < 0; });   // premium looks still for sale
+      var prem = EV_SALE ? Object.keys(PREMIUM).filter(function (k) { return owned.indexOf(k) < 0; }) : [];   // premium looks still for sale
       // fair upgrade (update-43): never more than ₱499 in total — the database charges ₱499 minus what was already paid for looks
       var paid = orders.filter(function (o) { return o.status === "confirmed" && (o.plan === "look" || o.plan === "bundle"); })
         .reduce(function (t, o) { return t + (+o.amount_php || 0); }, 0);
