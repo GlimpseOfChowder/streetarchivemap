@@ -1519,3 +1519,4 @@ body.lb-open { overflow: hidden; }
 /* Book button: dark chat icon instead of the 💬 emoji (Dec 21) */
 .book-btn { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; }
 .book-ic { width: 14px; height: 14px; fill: currentColor; flex: none; }
+.media-row > a.book-btn, a.btn-accent.book-btn { color: var(--acc-ink); }   /* Dec 21: the row link colour was turning Book white */
