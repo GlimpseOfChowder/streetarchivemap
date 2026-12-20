@@ -1500,3 +1500,7 @@ body.lb-open { overflow: hidden; }
 .people-q { flex: 0 1 170px; min-width: 0; padding: 6px 10px; border-radius: 99px; border: 1px solid var(--line); background: #11141b; color: var(--text); font: inherit; font-size: 13px; letter-spacing: 0; text-transform: none; font-weight: 500; }
 .people-q:focus { outline: none; border-color: #ffd60a; }
 .sug-empty { padding: 8px 2px; }
+
+/* Dec 20: first-visit hint — the 📍 button pulses */
+@keyframes hintPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,214,10,.7); } 50% { box-shadow: 0 0 0 10px rgba(255,214,10,0); } }
+#btn-locate.hint-pulse { animation: hintPulse 1.2s ease-out infinite; border-color: #ffd60a; }

@@ -397,6 +397,27 @@
   var map = L.map("map", { zoomControl: false, worldCopyJump: true })
     .setView(CFG.center || [15.1, 120.8], CFG.zoom || 9);
   L.control.zoom({ position: "bottomright" }).addTo(map);
+  // Dec 20: returning visitors open the map where they last looked (shared links still fly to their crew/meet/place).
+  var SAVED_VIEW = null;
+  try { SAVED_VIEW = JSON.parse(localStorage.getItem("sa:view") || "null"); } catch (e) {}
+  if (SAVED_VIEW && Array.isArray(SAVED_VIEW.c) && isFinite(SAVED_VIEW.c[0]) && isFinite(SAVED_VIEW.c[1]) && isFinite(SAVED_VIEW.z) &&
+      Math.abs(SAVED_VIEW.c[0] - 12) < 15 && Math.abs(SAVED_VIEW.c[1] - 122) < 15) {   // only views around the Philippines
+    map.setView(SAVED_VIEW.c, Math.max(5, Math.min(17, SAVED_VIEW.z)));
+  } else SAVED_VIEW = null;
+  var saveViewT = null;
+  map.on("moveend", function () {
+    clearTimeout(saveViewT);
+    saveViewT = setTimeout(function () {
+      var c = map.getCenter();
+      try { localStorage.setItem("sa:view", JSON.stringify({ c: [+c.lat.toFixed(4), +c.lng.toFixed(4)], z: map.getZoom() })); } catch (e) {}
+    }, 800);
+  });
+  // first visit (no saved view, not from a shared link): point new visitors outside Central Luzon to the 📍 button, once
+  if (!SAVED_VIEW && !location.hash) setTimeout(function () {
+    try { if (localStorage.getItem("sa:hintLocate")) return; localStorage.setItem("sa:hintLocate", "1"); } catch (e) { return; }
+    toast("📍 Not in Central Luzon?", "Tap the 📍 button to jump to your area. The map remembers where you left off.", 9000);
+    var lb = document.getElementById("btn-locate"); if (lb) { lb.classList.add("hint-pulse"); setTimeout(function () { lb.classList.remove("hint-pulse"); }, 9000); }
+  }, 6500);
 
   // Basemaps. Night = OpenFreeMap (openfreemap.org: free incl. commercial use, no key, no limits, no account),
   // drawn with MapLibre through the maplibre-gl-leaflet bridge and recoloured below to keep the old CARTO night look.
