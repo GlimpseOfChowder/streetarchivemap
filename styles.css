@@ -1515,3 +1515,7 @@ body.lb-open { overflow: hidden; }
 .media-mid .soc { width: 24px; height: 24px; font-size: 9px; }
 .media-mid .soc svg { width: 12px; height: 12px; }
 .media-row > .book-btn { flex: none; align-self: center; }
+
+/* Book button: dark chat icon instead of the 💬 emoji (Dec 21) */
+.book-btn { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; }
+.book-ic { width: 14px; height: 14px; fill: currentColor; flex: none; }

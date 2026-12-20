@@ -68,7 +68,7 @@
   } catch (e) {}
   // "Keep Street Archive alive" goal bar. Hidden for everyone until this is true (planned for January).
   // To preview it before then, open the site with #goaltest once, e.g. https://streetarchivemap.com/#goaltest (remembered in localStorage "sa-goaltest").
-  var GOAL_BAR_LIVE = false;
+  var GOAL_BAR_LIVE = Date.now() >= Date.parse("2027-01-01T00:00:00+08:00");   // Dec 21: turns itself on Jan 1, 2027 (Manila)
   // Media people + album links (update 34). Turn on ONLY after supabase/update-34-media.sql has been run.
   // Preview on one device first: open the site with #mediatest (remembered in localStorage "sa-mediatest"); #mediatestoff ends it.
   var MEDIA_LIVE = true;    // switched on Dec 4, 2026 (v20261204f)
@@ -2439,7 +2439,7 @@
       }
       $("#goal-raised").value = r.raised; $("#goal-goal").value = r.goal; $("#goal-save").disabled = false;
       $("#goal-sum").textContent = peso(r.raised) + " / " + peso(r.goal);
-      $("#goal-msg").textContent = (GOAL_BAR_LIVE ? "The bar is ON for everyone." : "The bar is still OFF for visitors (GOAL_BAR_LIVE = false). Preview it by opening the site with #goaltest.") +
+      $("#goal-msg").textContent = (GOAL_BAR_LIVE ? "The bar is ON for everyone." : "The bar turns ON for everyone by itself on Jan 1, 2027. Preview it now by opening the site with #goaltest. Only \"Raised this month\" is shown to visitors (no goal amount); it shows as ₱0 again from the 1st of each month until you update it here.") +
         " Type the new total when tips come in; start a new month by setting \u201cRaised\u201d back to 0.";
     }).catch(function () {});
   }
@@ -2450,8 +2450,8 @@
       if (!r.ok) { toast("Couldn't save the goal", r.error || ""); return; }
       $("#goal-raised").value = r.raised; $("#goal-goal").value = r.goal;
       $("#goal-sum").textContent = peso(r.raised) + " / " + peso(r.goal);
-      store.set("goal", { raised: r.raised, goal: r.goal, ts: Date.now() });
-      if (goalApply) goalApply({ raised: r.raised, goal: r.goal });
+      store.set("goal", { raised: r.raised, goal: r.goal, at: new Date().toISOString(), ts: Date.now() });
+      if (goalApply) goalApply({ raised: r.raised, goal: r.goal, at: new Date().toISOString() });
       toast("Goal saved", peso(r.raised) + " / " + peso(r.goal));
     }).catch(function (e) { btn.disabled = false; toast("Couldn't save the goal", (e && e.message) || ""); });
   };
@@ -4022,7 +4022,7 @@
   }
   function bookBtn(links, cls) {
     var b = bookLink(links);
-    return b ? "<a class='btn sm btn-accent book-btn " + (cls || "") + "' href='" + esc(b.url) + "' target='_blank' rel='noopener' title='Message them on " + b.via + " to book'>💬 Book</a>" : "";
+    return b ? "<a class='btn sm btn-accent book-btn " + (cls || "") + "' href='" + esc(b.url) + "' target='_blank' rel='noopener' title='Message them on " + b.via + " to book'><svg class='book-ic' viewBox='0 0 24 24' aria-hidden='true'><path d='M12 3C6.5 3 2 6.9 2 11.7c0 2.6 1.3 4.9 3.4 6.5L4.6 22l4.2-2.3c1 .3 2.1.4 3.2.4 5.5 0 10-3.9 10-8.7S17.5 3 12 3Z'/></svg>Book</a>" : "";
   }
   // Media tab: one small read when the tab is first opened (names, areas, links, 160 px avatars)
   var MEDIALIST = null, mediaKind = "";
@@ -5592,12 +5592,14 @@
     var TTL = 10 * 60 * 1000, HIDE_MS = 7 * 24 * 3600 * 1000;
     var fab = $("[data-goal-fab]");
     function paint(g) {
-      var raised = Math.max(0, Math.round(+g.raised || 0)), goal = Math.max(1, Math.round(+g.goal || 1500));
-      var pct = Math.min(100, Math.round(raised / goal * 100));
-      $$("[data-goal-raised]").forEach(function (e) { e.textContent = peso(raised); });
-      $$("[data-goal-goal]").forEach(function (e) { e.textContent = peso(goal); });
-      $$("[data-goal-fill]").forEach(function (e) { e.style.width = pct + "%"; });
-      $$(".goal-bar").forEach(function (e) { e.setAttribute("aria-valuenow", pct); });
+      // Dec 21: no goal amount and no bar — just what this month has raised. A total saved in an earlier month counts as ₱0
+      // (it starts fresh on the 1st, Manila time); update the month's total in Admin → Goal.
+      var raised = Math.max(0, Math.round(+g.raised || 0));
+      var mStart = Date.parse(new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 7) + "-01T00:00:00+08:00");
+      if (g.at && Date.parse(g.at) < mStart) raised = 0;
+      $$("[data-goal-line]").forEach(function (e) {
+        e.innerHTML = raised ? "<b>" + esc(peso(raised)) + "</b> raised this month" : "Be the first to chip in this month";
+      });
       $$("[data-goal]").forEach(function (e) { e.hidden = false; });
       if (fab) fab.hidden = false;
     }
@@ -5616,7 +5618,7 @@
     if (cached && Date.now() - (cached.ts || 0) < TTL) return;
     setTimeout(function () {
       BE.goalGet().then(function (r) {
-        if (r && r.ok) { var g = { raised: r.raised, goal: r.goal, ts: Date.now() }; store.set("goal", g); paint(g); }
+        if (r && r.ok) { var g = { raised: r.raised, goal: r.goal, at: r.at, ts: Date.now() }; store.set("goal", g); paint(g); }
         else if (!cached && !GOAL_BAR_LIVE) paint({ raised: 0, goal: 1500 });   // preview before update-30 is run: show the design with 0
       }).catch(function () {});
     }, 1500);
