@@ -1490,3 +1490,6 @@ body.lb-open { overflow: hidden; }
 .lf-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; border: 1px dashed rgba(255,214,10,.5); background: rgba(255,214,10,.06); font-size: 13px; line-height: 1.4; }
 .lf-note ul { margin: 6px 0 0; padding-left: 18px; }
 .lf-note li { margin: 2px 0; }
+
+/* Dec 20: feature chips on Feed "new place" items (no logo dot) */
+.feed-txt span.feed-fchip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 99px; background: #1a1f2a; border: 1px solid #2a303c; font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; }

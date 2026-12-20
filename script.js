@@ -960,6 +960,8 @@
     ["late", "🌙", "Open late"], ["guarded", "🛡️", "Guarded"], ["cr", "🚻", "Restrooms"], ["photo", "📸", "Photo spot"]];
   var FEAT = {}; SPOT_FEATS.forEach(function (f) { FEAT[f[0]] = { icon: f[1], label: f[2] }; });
   function featsOf(p) { return (p.feats || []).filter(function (k) { return FEAT[k]; }); }
+  var HANGOUT = { meetspot: 1, mall: 1, cafe: 1, food: 1, gas: 1 };   // Dec 20: places people hang out at (vs shops)
+  function featLabel(k, cat) { return k === "welcome" && !HANGOUT[cat] ? "Meets welcome" : FEAT[k].label; }   // a shop isn't a "meet spot", it just welcomes meets
   function catOf(p) { return PLACE_CATS[p.category] || PLACE_CATS.mechanic; }
   function placeSvg(p, size) { return "<svg viewBox='0 0 24 24' width='" + size + "' height='" + size + "'><path d='" + catOf(p).icon + "'/></svg>"; }
   var placeById = {};
@@ -1003,7 +1005,7 @@
       if (extra === 1) html = html.replace(" ptag-more'", "'");   // just one more: show it instead of a button
     }
     var fs = featsOf(p);
-    if (fs.length) html += "<div class='pfeats'><span class='pfeats-h'>Good for meets</span>" + fs.map(function (k) { return "<span class='tag tag-feat'>" + FEAT[k].icon + " " + esc(FEAT[k].label) + "</span>"; }).join("") + "</div>";
+    if (fs.length) html += "<div class='pfeats'><span class='pfeats-h'>Good for meets</span>" + fs.map(function (k) { return "<span class='tag tag-feat'>" + FEAT[k].icon + " " + esc(featLabel(k, p.category)) + "</span>"; }).join("") + "</div>";
     if (hours) html += "<p>🕒 " + esc(hours) + "</p>";
     if (p.details) html += "<p>" + esc(p.details) + "</p>";
     html += "<div class='actions'>";
@@ -1141,7 +1143,7 @@
           "<div class='meta'><h4>" + esc(p.name) + "</h4><p>" + esc(p.area || c.label) + (nb ? " · +" + nb + " branch" + (nb > 1 ? "es" : "") : "") +
           (myPos ? " · " + dist(p).toFixed(0) + " km" : "") + "</p>" +
           (p.tags.length ? "<p>" + esc(p.tags.slice(0, 3).join(" · ")) + (p.tags.length > 3 ? " · +" + (p.tags.length - 3) + " more" : "") + "</p>" : "") +
-          (featsOf(p).length ? "<p class='card-feats' title='" + esc(featsOf(p).map(function (k) { return FEAT[k].label; }).join(", ")) + "'>" + featsOf(p).map(function (k) { return FEAT[k].icon; }).join(" ") + "</p>" : "") + "</div></li>";
+          (featsOf(p).length ? "<p class='card-feats' title='" + esc(featsOf(p).map(function (k) { return featLabel(k, p.category); }).join(", ")) + "'>" + featsOf(p).map(function (k) { return FEAT[k].icon; }).join(" ") + "</p>" : "") + "</div></li>";
       }), open);
     }).join("") : "<li class='empty'>" + (PLACES.length ? "Nothing matches that filter." : "No places yet.<br>Know a good mechanic, car wash, coffee shop or meet spot? Tap <b>+</b> → <b>Add a place</b>.") + "</li>";
     bindGroups($("#place-list"));
@@ -1830,7 +1832,7 @@
       if (x.area && (c.name + " " + x.area).toLowerCase().indexOf(q) > -1 && (c.area || "").toLowerCase().indexOf(q) < 0)
         out.push({ kind: "Crew", label: c.name, sub: x.area, go: function () { map.flyTo([num(x.lat), num(x.lng)], 13); } });
     });
-    PLACES.forEach(function (p) { if ((p.name + " " + (p.area || "") + " " + p.tags.join(" ") + " " + featsOf(p).map(function (k) { return FEAT[k].label; }).join(" ") + " " + catOf(p).label).toLowerCase().indexOf(q) > -1) out.push({ kind: catOf(p).label, label: p.name, sub: p.area, go: function () { focusPlace(p.id); } }); });
+    PLACES.forEach(function (p) { if ((p.name + " " + (p.area || "") + " " + p.tags.join(" ") + " " + featsOf(p).map(function (k) { return featLabel(k, p.category) + " " + FEAT[k].label; }).join(" ") + " " + catOf(p).label).toLowerCase().indexOf(q) > -1) out.push({ kind: catOf(p).label, label: p.name, sub: p.area, go: function () { focusPlace(p.id); } }); });
     BRANCHES.forEach(function (b) {
       var p = placeById[b.place_id];
       if ((p.name + " " + b.area).toLowerCase().indexOf(q) > -1 && (p.area || "").toLowerCase().indexOf(q) < 0)
@@ -3783,14 +3785,19 @@
         "<div class='feed-txt'>🗺️ New crew on the map: <a href='#' data-goto-crew='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a>" +
         "<small>" + esc([x0.club === "motor" ? "Motor club" : x0.club === "mixed" ? "Car & motor club" : "Car club", x0.area, agoText(it.at)].filter(Boolean).join(" · ")) + "</small></div></li>";
     }
-    if (it.kind === "newplace") {   // a new place on the map, e.g. a meet spot (Dec 9, update-54)
+    if (it.kind === "newplace") {   // a new place on the map (Dec 9, update-54; Dec 20: sentence + feature chips, shops never called "meet spot")
       var xp = it.extra || {}, pc = PLACE_CATS[xp.category] || PLACE_CATS.mechanic, ph = xp.photo && /^https:\/\//i.test(xp.photo) ? xp.photo : "";
-      var ft = (xp.tags || []).filter(function (t) { return String(t).indexOf("spot:") === 0 && FEAT[String(t).slice(5)]; }).map(function (t) { return FEAT[String(t).slice(5)]; });
-      return "<li class='feed-item feed-new'><a href='#' data-goto-place='" + esc(it.ref) + "' class='feed-placeico' style='--c:" + pc.color + "'>" +
+      var fk = (xp.tags || []).map(String).filter(function (t) { return t.indexOf("spot:") === 0 && FEAT[t.slice(5)]; }).map(function (t) { return t.slice(5); });
+      var isMeet = fk.indexOf("welcome") > -1 && HANGOUT[xp.category];
+      var what = isMeet ? "new meet spot · " + pc.label.toLowerCase() : "new " + pc.label.toLowerCase() + " on the map";
+      var shown = fk.filter(function (k) { return !(isMeet && k === "welcome"); });
+      var chips = shown.slice(0, 4).map(function (k) { return "<span class='feed-chip feed-fchip'>" + FEAT[k].icon + " " + esc(featLabel(k, xp.category)) + "</span>"; }).join("") +
+        (shown.length > 4 ? "<span class='feed-chip feed-fchip'>+" + (shown.length - 4) + " more</span>" : "");
+      return "<li class='feed-item feed-new feed-person'><a href='#' data-goto-place='" + esc(it.ref) + "' class='feed-placeico' style='--c:" + pc.color + "'>" +
         (ph ? "<img src='" + esc(thumb(ph)) + "' alt='' loading='lazy'>" : "<svg viewBox='0 0 24 24' width='20' height='20'><path d='" + pc.icon + "'/></svg>") + "</a>" +
-        "<div class='feed-txt'>" + ((xp.tags || []).indexOf("spot:welcome") > -1 ? "✅ New meet spot" : "📍 New " + esc(pc.label.toLowerCase())) + " on the map: <a href='#' data-goto-place='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a>" +
-        (ft.length ? "<span class='feed-feats'>" + ft.map(function (f) { return f.icon + " " + esc(f.label); }).join(" · ") + "</span>" : "") +
-        "<small>" + esc([xp.area, agoText(it.at)].filter(Boolean).join(" · ")) + "</small></div></li>";
+        "<div class='feed-txt'><span class='feed-line'><a href='#' data-goto-place='" + esc(it.ref) + "' class='feed-obj'>" + esc(it.title) + "</a> <span class='feed-act'>" + (isMeet ? "✅ " : "") + esc(what) + "</span></span>" +
+        (chips ? "<span class='feed-chips'>" + chips + "</span>" : "") +
+        "<small class='feed-foot'>📍 " + esc([xp.area, agoText(it.at)].filter(Boolean).join(" · ")) + "</small></div></li>";
     }
     if (it.kind === "newmeet") {   // a new upcoming meet, shown to everyone (Dec 17, update-68)
       var xm = it.extra || {}, ml = goodLogo(xm.logo || ""), sd = xm.start ? new Date(xm.start) : null;
