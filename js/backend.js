@@ -618,6 +618,26 @@
       return { ok: true, items: (r.data || []).filter(function (p) { return p.id !== me && p.display_name; }).map(function (p) { return { id: p.id, name: p.display_name, avatar: p.avatar_url || "", look: lk(p) }; }) };
     });
   }
+  // ---- Crew chat (update-75, Dec 21) ----
+  function rpcJ(name, args) { return sb.rpc(name, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
+  function chatList() { return rpcJ("my_crew_chats").then(function (d) { return { ok: true, items: d || [] }; }); }
+  function chatPage(d) { return rpcJ("crew_chat_page", { p_crew: d.crew_id, p_before: d.before || null }); }
+  function chatSend(d) { return rpcJ("crew_chat_send", { p_crew: d.crew_id, p_body: d.body }); }
+  function chatRead(d) { return rpcJ("crew_chat_read", { p_crew: d.crew_id, p_id: d.id || 0 }).then(function () { return { ok: true }; }); }
+  function chatDelete(d) { return rpcJ("crew_chat_delete", { p_id: d.id }); }
+  function chatReport(d) { return rpcJ("crew_chat_report", { p_id: d.id, p_reason: d.reason || "" }); }
+  // live updates for one crew chat while it's open; returns a function that stops them
+  function chatSubscribe(crew, fn) {
+    var ch = sb.channel("chat-" + crew + "-" + Date.now())
+      .on("postgres_changes", { event: "*", schema: "public", table: "crew_messages", filter: "crew_id=eq." + crew }, function (p) { try { fn(p.eventType, p.new || {}); } catch (e) {} })
+      .subscribe();
+    return function () { try { sb.removeChannel(ch); } catch (e) {} };
+  }
+  function chatWho(id) {   // name + photo for someone whose message just arrived live
+    return sb.from("profiles").select("id,display_name,avatar_url").eq("id", id).maybeSingle().then(function (r) {
+      return r.data ? { name: r.data.display_name || "Member", avatar: r.data.avatar_url || "" } : { name: "Member", avatar: "" };
+    });
+  }
   function suggestions() {
     return sb.rpc("follow_suggestions").then(function (r) {
       if (r.error) throw r.error;
@@ -1086,7 +1106,7 @@
   // Actions that only read. Anything else may change what the map shows, so the saved map copy (script.js, 2 min) is marked stale.
   var READS = {}; ("admin_counts admin_list admin_stats alerts_get crew_panel crew_rankings digest_pings_get feed feed_newest feedback_list follow_list " +
     "follow_pings_get follow_state get goal_get join_requests media_requests mine my_basics my_crews my_follows my_rsvps plook_mine plus_admin plus_orders " +
-    "profile respect_counts rotw suggestions people_search updates_list whoami track_visit look_suggestions").split(" ").forEach(function (k) { READS[k] = 1; });
+    "profile respect_counts rotw suggestions people_search chat_list chat_page chat_send chat_read chat_delete chat_report updates_list whoami track_visit look_suggestions").split(" ").forEach(function (k) { READS[k] = 1; });
   function call(d) {
     if (d && !READS[d.action]) { MYD = null; ADC = null; try { localStorage.setItem("sa:dirty", "1"); } catch (e) {} }
     return ready.then(function () {
@@ -1117,6 +1137,12 @@
       if (d.action === "feed_newest") return mine_("feed_newest", feedNewest);
       if (d.action === "suggestions") return suggestions();
       if (d.action === "people_search") return peopleSearch(d.q);
+      if (d.action === "chat_list") return chatList();
+      if (d.action === "chat_page") return chatPage(d);
+      if (d.action === "chat_send") return chatSend(d);
+      if (d.action === "chat_read") return chatRead(d);
+      if (d.action === "chat_delete") return chatDelete(d);
+      if (d.action === "chat_report") return chatReport(d);
       if (d.action === "crew_rankings") return crewRankings();
       if (d.action === "respect_counts") return respectCounts(d.ids || []);
       if (d.action === "respect_give") return respectGive(d.id);
@@ -1227,6 +1253,8 @@
     memberCounts: memberCounts,
     goalGet: function () { return ready.then(goalGet).catch(function (e) { return { ok: false, error: friendly(e) }; }); },   // public: one tiny read for the goal bar
     call: call,
+    chatSubscribe: chatSubscribe,
+    chatWho: chatWho,
     user: user,
     isSignedIn: function () { return !!(session && session.user); },
     signInWithGoogle: signInWithGoogle,
