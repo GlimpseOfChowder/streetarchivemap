@@ -419,7 +419,7 @@
   // first visit (no saved view, not from a shared link): point new visitors outside Central Luzon to the 📍 button, once
   if (!SAVED_VIEW && !location.hash) setTimeout(function () {
     try { if (localStorage.getItem("sa:hintLocate")) return; localStorage.setItem("sa:hintLocate", "1"); } catch (e) { return; }
-    toast("📍 Not in Central Luzon?", "Tap the 📍 button to jump to your area. The map remembers where you left off.", 9000);
+    toast("Not in Central Luzon?", "Tap the locate button on the right (the glowing circle) to jump to your area. The map remembers where you left off.", 9000);
     var lb = document.getElementById("btn-locate"); if (lb) { lb.classList.add("hint-pulse"); setTimeout(function () { lb.classList.remove("hint-pulse"); }, 9000); }
   }, 6500);
 
@@ -3899,7 +3899,7 @@
       if (!f || !f.ok) throw new Error((f && f.error) || "Couldn't load");
       var sug = (sg && sg.ok ? sg.items : []).filter(function (x) { return !MYFOLLOWS[x.user.id]; });
       SUG_HTML = sug.length ? sug.map(function (x) { return sugCard(x.user, x.reason); }).join("") : "<p class='muted small sug-empty'>No suggestions right now. Search for someone above.</p>";
-      h += "<div class='feed-h sug-h'><span>People you may know</span><input type='search' id='people-q' class='people-q' placeholder='🔍 Find people' autocomplete='off' maxlength='40'></div>" +   // Dec 20: search
+      h += "<div class='feed-h sug-h'><span>People you may know</span><input type='search' id='people-q' class='people-q' placeholder='Find people' autocomplete='off' maxlength='40'></div>" +   // Dec 20: search
         (Object.keys(MYFOLLOWS).length ? "" : "<p class='sug-intro'>👥 <b>New:</b> follow people to see their rides, meets and crews right here in your Feed.</p>") +   // nobody followed yet (Dec 8)
         "<div class='sug-row' id='sug-row'>" + SUG_HTML + "</div>";
       h += "<div class='feed-h'>What's new</div>";
