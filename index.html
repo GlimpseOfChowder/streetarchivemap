@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&family=Audiowide&family=Orbitron:wght@700&family=Racing+Sans+One&family=Bungee&family=Rubik+Burned&family=Rubik+Dirt&family=Share+Tech+Mono&family=Russo+One&family=Righteous&family=Exo+2:ital,wght@1,800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=20261221f">
+  <link rel="stylesheet" href="styles.css?v=20261221g">
 </head>
 <body>
 
@@ -511,7 +511,12 @@
     <div class="modal-card admin-card" role="dialog" aria-modal="true" aria-labelledby="admin-title">
       <button class="modal-x" data-admin-close aria-label="Close">×</button>
       <h2 id="admin-title">Admin</h2>
-      <details id="upd-admin" class="goal-admin">
+      <div class="adm-tools">
+        <button type="button" class="btn sm" data-adm-tool="upd-admin">📣 Update <b id="upd-n-t" class="muted"></b></button>
+        <button type="button" class="btn sm" data-adm-tool="goal-admin">☕ Goal · <span id="goal-sum-t">…</span></button>
+        <button type="button" class="btn sm" data-adm-tool="stats">📊 Stats</button>
+      </div>
+      <details id="upd-admin" class="goal-admin adm-pane">
         <summary>📣 Post an update <b id="upd-n" class="muted"></b></summary>
         <p class="muted small" style="margin:8px 0 0">Shows at the top of everyone's Feed for 45 days, posted as the Street Archive account. Use it for new features, fixes and big meets.</p>
         <div class="upd-form">
@@ -522,31 +527,33 @@
         </div>
         <ul id="upd-list" class="admin-list upd-list"></ul>
       </details>
-      <details id="goal-admin" class="goal-admin">
+      <details id="goal-admin" class="goal-admin adm-pane">
         <summary>☕ Goal bar · <span id="goal-sum">loading…</span></summary>
         <div class="goal-admin-row">
           <label>Raised this month (₱)<input id="goal-raised" type="number" inputmode="numeric" min="0" step="1"></label>
-          <label>Monthly goal (₱)<input id="goal-goal" type="number" inputmode="numeric" min="1" step="1"></label>
+          <label hidden>Monthly goal (₱)<input id="goal-goal" type="number" inputmode="numeric" min="1" step="1"></label>
           <button id="goal-save" type="button" class="btn sm btn-accent" disabled>Save</button>
         </div>
         <p id="goal-msg" class="muted small"></p>
       </details>
       <div class="chips" id="admin-tabs">
-        <button class="chip active" data-t="pending">Pending <b>0</b></button>
-        <button class="chip" data-t="flagged">Reported <b>0</b></button>
+        <button class="chip active need" data-t="pending">Pending <b>0</b></button>
+        <button class="chip need" data-t="flagged">Reports <b>0</b></button>
+        <button class="chip need" data-t="requests">Joins <b>0</b></button>
+        <button class="chip need" data-t="feedback">Feedback <b>0</b></button>
+        <button class="chip need" data-t="payments">Payments <b>0</b></button>
+        <button class="chip need" data-t="media" hidden>Media <b>0</b></button>
+        <span class="adm-sep" aria-hidden="true"></span>
         <button class="chip" data-t="live">Live <b>0</b></button>
         <button class="chip" data-t="archived">Archived <b>0</b></button>
-        <button class="chip" data-t="requests">Join requests <b>0</b></button>
-        <button class="chip" data-t="feedback">Feedback <b>0</b></button>
-        <button class="chip" data-t="payments">Payments <b>0</b></button>
-        <button class="chip" data-t="media" hidden>Media <b>0</b></button>
-        <button class="chip" data-t="stats">📊 Stats</button>
+        <button class="chip" data-t="stats" hidden>Stats</button>
       </div>
       <div class="chips admin-kinds" id="admin-kinds">
         <button class="chip active" data-k="all">All <b>0</b></button>
         <button class="chip" data-k="meet">Meets <b>0</b></button>
         <button class="chip" data-k="crew">Crews <b>0</b></button>
         <button class="chip" data-k="place">Shops <b>0</b></button>
+        <button class="chip" data-k="past">Past meets <b>0</b></button>
         <button class="chip" data-k="edited">Edited <b>0</b></button>
       </div>
       <ul id="admin-list" class="admin-list"></ul>
@@ -572,10 +579,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261221f"></script>
-  <script src="js/backend.js?v=20261221f"></script>
-  <script src="data/crews.js?v=20261221f"></script>
-  <script src="data/events.js?v=20261221f"></script>
+  <script src="js/config.js?v=20261221g"></script>
+  <script src="js/backend.js?v=20261221g"></script>
+  <script src="data/crews.js?v=20261221g"></script>
+  <script src="data/events.js?v=20261221g"></script>
   <div id="tip-panel" class="modal" hidden>
     <div class="modal-card tip-card" role="dialog" aria-modal="true" aria-labelledby="tip-title">
       <button class="modal-x" data-tip-close aria-label="Close">×</button>
@@ -624,7 +631,7 @@
     </div>
   </div>
   <datalist id="ph-areas"></datalist>
-  <script src="data/ph-places.js?v=20261221f"></script>
-  <script src="script.js?v=20261221f"></script>
+  <script src="data/ph-places.js?v=20261221g"></script>
+  <script src="script.js?v=20261221g"></script>
 </body>
 </html>

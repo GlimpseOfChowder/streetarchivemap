@@ -1520,3 +1520,31 @@ body.lb-open { overflow: hidden; }
 .book-btn { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; }
 .book-ic { width: 14px; height: 14px; fill: currentColor; flex: none; }
 .media-row > a.book-btn, a.btn-accent.book-btn { color: var(--acc-ink); }   /* Dec 21: the row link colour was turning Book white */
+
+/* ===== Admin panel, tidier (Dec 21) ===== */
+.adm-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.adm-tools .btn.on { border-color: var(--acc); color: var(--acc); }
+.adm-tools .btn b { margin-left: 2px; }
+.adm-pane > summary { display: none; }
+.adm-pane:not([open]) { display: none; }
+.adm-pane { margin-bottom: 12px; }
+#admin-tabs { align-items: center; }
+#admin-tabs .chip.need.zero { opacity: .55; }
+#admin-tabs .chip.need.zero b { display: none; }
+#admin-tabs .chip.need.has b { background: var(--acc); color: var(--acc-ink); border-radius: 999px; padding: 0 6px; font-size: 12px; }
+#admin-tabs .chip.need.has { border-color: rgba(255,212,0,.55); }
+.adm-sep { width: 1px; height: 22px; background: var(--line); margin: 0 2px; flex: none; }
+.admin-item { padding: 8px 10px; }
+.admin-item .ai-main .muted { font-size: 13px; }
+.admin-item .ai-btns { align-items: center; }
+.ai-more { position: relative; }
+.ai-more > summary { list-style: none; cursor: pointer; width: 32px; height: 30px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-weight: 800; user-select: none; }
+.ai-more > summary::-webkit-details-marker { display: none; }
+.ai-more[open] > summary { color: var(--text); border-color: var(--muted); }
+.ai-more-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; display: grid; gap: 6px; padding: 6px; min-width: 110px; background: #10131a; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+@media (max-width: 720px) {
+  #admin-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  #admin-tabs::-webkit-scrollbar { display: none; }
+  .admin-item .ai-btns { justify-content: flex-start; }
+  .ai-more-menu { right: auto; left: 0; }
+}

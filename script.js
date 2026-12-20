@@ -2280,8 +2280,10 @@
     counts.media = mediaAdmin.waiting.length;
     $$("#admin-tabs .chip").forEach(function (c) {
       c.classList.toggle("active", c.dataset.t === adminTab);
-      var cb = c.querySelector("b"); if (cb) cb.textContent = counts[c.dataset.t] || 0;
+      var n = counts[c.dataset.t] || 0, cb = c.querySelector("b"); if (cb) cb.textContent = n;
+      if (c.classList.contains("need")) { c.classList.toggle("has", n > 0); c.classList.toggle("zero", !n); }   // Dec 21: yellow = waiting on you
     });
+    $$("[data-adm-tool='stats']").forEach(function (b) { b.classList.toggle("on", adminTab === "stats"); });
     $("#admin-kinds").hidden = adminTab === "requests" || adminTab === "feedback" || adminTab === "payments" || adminTab === "media" || adminTab === "stats";
     if (adminTab === "stats") { renderStats(); return; }
     if (adminTab === "media") {   // media applications: check their work (socials), then Approve
@@ -2347,23 +2349,32 @@
     }
     // second row: what kind of post (counts are for the selected status)
     var inTab = adminItems.filter(function (i) { return i.status === adminTab; });
-    var kc = { all: inTab.length, meet: 0, crew: 0, place: 0, edited: 0 };
-    inTab.forEach(function (i) { kc[i.kind]++; if (i.edited) kc.edited++; });
+    // Dec 21: in Live, meets that already happened (12+ hours ago) sit under "Past meets" instead of crowding All / Meets
+    var pastCut = Date.now() - 12 * 3600e3;
+    var isPast = function (i) { if (adminTab !== "live" || i.kind !== "meet" || !i.start) return false; var d = parseDate(i.start); return !!d && d.getTime() < pastCut; };
+    var kc = { all: 0, meet: 0, crew: 0, place: 0, edited: 0, past: 0 };
+    inTab.forEach(function (i) { if (isPast(i)) { kc.past++; return; } kc.all++; kc[i.kind]++; if (i.edited) kc.edited++; });
     if (adminKind !== "all" && !kc[adminKind]) adminKind = "all";
     $$("#admin-kinds .chip").forEach(function (c) {
       var k = c.dataset.k;
       c.classList.toggle("active", k === adminKind);
       c.querySelector("b").textContent = kc[k];
-      c.hidden = k === "edited" && !kc.edited;
+      c.hidden = (k === "edited" && !kc.edited) || (k === "past" && !kc.past);
     });
-    var items = inTab.filter(function (i) { return adminKind === "all" || (adminKind === "edited" ? !!i.edited : i.kind === adminKind); });
+    var items = inTab.filter(function (i) {
+      if (adminKind === "past") return isPast(i);
+      if (isPast(i)) return false;
+      return adminKind === "all" || (adminKind === "edited" ? !!i.edited : i.kind === adminKind);
+    });
     $("#admin-list").innerHTML = items.length ? items.map(function (i) {
       var btns = [];
       if (i.status === "pending") btns.push(["admin_approve", "Approve", "btn-accent"], ["admin_archive", "Archive", ""]);
-      if (i.status === "live") btns.push(["admin_archive", "Archive", ""]);
+      var more = [];   // Dec 21: tucked behind ⋯ so Delete isn't on every row
+      if (i.status === "live") more.push(["admin_archive", "Archive", ""]);
       if (i.status === "archived") btns.push(["admin_restore", "Restore", ""]);
       if (i.status === "flagged") btns.push(["admin_restore", "Keep it", "btn-accent"], ["admin_archive", "Take down", ""]);
-      btns.push(["admin_delete", "Delete", "btn-danger"]);
+      more.push(["admin_delete", "Delete", "btn-danger"]);
+      var review = i.status === "pending" || i.status === "flagged";   // links only matter while reviewing
       var editBtn = (i.kind === "meet" && i.status === "archived")
         ? "<button class='btn sm btn-accent' data-edit='" + esc(i.id) + "' data-kind='meet' data-repost='1' title='Change the date and put it back on the map'>Repost…</button>"
         : "<button class='btn sm' data-edit='" + esc(i.id) + "' data-kind='" + esc(i.kind) + "'>Edit</button>";
@@ -2375,16 +2386,18 @@
         (i.reports && i.reports.length ? "<div class='ai-reports'>⚑ " + i.reports.length + " report" + (i.reports.length > 1 ? "s" : "") + ": " +
           esc(i.reports.join(" · ")) + "</div>" : "") +
         "<div class='muted'>" + esc([when, i.where].filter(Boolean).join(" · ")) + "</div>" + editChanges(i) +
-        (i.links && i.links.length ? "<div class='ai-links'>" + (i.logo ? "<img class='ai-logo' src='" + esc(thumb(i.logo)) + "' alt=''>" : "") + i.links.map(function (u) {
+        (!review ? "" : i.links && i.links.length ? "<div class='ai-links'>" + (i.logo ? "<img class='ai-logo' src='" + esc(thumb(i.logo)) + "' alt=''>" : "") + i.links.map(function (u) {
           var s = safeUrl(u); if (!s) return "";
           var host = s.replace(/^https?:\/\/(www\.|m\.)?/i, "").split(/[\/?#]/)[0];
           return "<a class='btn sm' href='" + esc(s) + "' target='_blank' rel='noopener'>🔗 " + esc(host) + " ↗</a>";
         }).join("") + "</div>" : (i.kind === "crew" ? "<div class='ai-links muted small'>" + (i.logo ? "<img class='ai-logo' src='" + esc(thumb(i.logo)) + "' alt=''>" : "") + "⚠ No crew page link</div>" : "")) +
         "<div class='muted small'>by " + (i.by_id ? "<a href='#' data-profile='" + esc(i.by_id) + "'>" + esc(i.by || "—") + "</a>" : esc(i.by || "—")) + " · " + esc(i.submitted_at) +
         (i.lat !== "" && i.lat != null ? " · <a href='https://www.google.com/maps?q=" + esc(i.lat) + "," + esc(i.lng) + "' target='_blank' rel='noopener'>map</a>" : "") + "</div></div>" +
-        "<div class='ai-btns'>" + editBtn + btns.map(function (b) {
-          return "<button class='btn sm " + b[2] + "' data-admin-act='" + b[0] + "' data-kind='" + esc(i.kind) + "' data-id='" + esc(i.id) + "' data-label='" + esc(i.label) + "'>" + b[1] + "</button>";
-        }).join("") + "</div></li>";
+        "<div class='ai-btns'>" + editBtn + btns.map(aBtn).join("") +
+        "<details class='ai-more'><summary aria-label='More'>⋯</summary><div class='ai-more-menu'>" + more.map(aBtn).join("") + "</div></details></div></li>";
+      function aBtn(b) {
+        return "<button class='btn sm " + b[2] + "' data-admin-act='" + b[0] + "' data-kind='" + esc(i.kind) + "' data-id='" + esc(i.id) + "' data-label='" + esc(i.label) + "'>" + b[1] + "</button>";
+      }
     }).join("") : "<li class='muted'>Nothing " + adminTab + (adminKind === "all" ? "" : " here") + ".</li>";
   }
   function openAdmin() {
@@ -2402,7 +2415,7 @@
     var ul = $("#upd-list"); if (!ul) return;
     api({ action: "updates_list" }).then(function (r) {
       if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't load");
-      $("#upd-n").textContent = r.items.length ? r.items.length : "";
+      $("#upd-n").textContent = r.items.length ? r.items.length : ""; if ($("#upd-n-t")) $("#upd-n-t").textContent = r.items.length ? r.items.length : "";
       ul.innerHTML = r.items.length ? r.items.map(function (u) {
         return "<li class='admin-item'><div class='ai-main'><b>" + esc(u.title) + "</b><div class='muted small'>" + esc(new Date(u.created_at).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })) +
           (u.link ? " · " + esc(u.link) : "") + "</div></div><div class='ai-btns'><button type='button' class='btn sm btn-danger' data-upd-del='" + esc(u.id) + "'>Delete</button></div></li>";
@@ -2438,7 +2451,7 @@
         return;
       }
       $("#goal-raised").value = r.raised; $("#goal-goal").value = r.goal; $("#goal-save").disabled = false;
-      $("#goal-sum").textContent = peso(r.raised) + " / " + peso(r.goal);
+      $("#goal-sum").textContent = peso(r.raised) + " raised"; if ($("#goal-sum-t")) $("#goal-sum-t").textContent = peso(r.raised);
       $("#goal-msg").textContent = (GOAL_BAR_LIVE ? "The bar is ON for everyone." : "The bar turns ON for everyone by itself on Jan 1, 2027. Preview it now by opening the site with #goaltest. Only \"Raised this month\" is shown to visitors (no goal amount); it shows as ₱0 again from the 1st of each month until you update it here.") +
         " Type the new total when tips come in; start a new month by setting \u201cRaised\u201d back to 0.";
     }).catch(function () {});
@@ -2449,10 +2462,10 @@
       btn.disabled = false;
       if (!r.ok) { toast("Couldn't save the goal", r.error || ""); return; }
       $("#goal-raised").value = r.raised; $("#goal-goal").value = r.goal;
-      $("#goal-sum").textContent = peso(r.raised) + " / " + peso(r.goal);
+      $("#goal-sum").textContent = peso(r.raised) + " raised"; if ($("#goal-sum-t")) $("#goal-sum-t").textContent = peso(r.raised);
       store.set("goal", { raised: r.raised, goal: r.goal, at: new Date().toISOString(), ts: Date.now() });
       if (goalApply) goalApply({ raised: r.raised, goal: r.goal, at: new Date().toISOString() });
-      toast("Goal saved", peso(r.raised) + " / " + peso(r.goal));
+      toast("Saved", peso(r.raised) + " raised this month");
     }).catch(function (e) { btn.disabled = false; toast("Couldn't save the goal", (e && e.message) || ""); });
   };
 
@@ -2460,6 +2473,18 @@
     $("#acct-admin").onclick = openAdmin;
     $$("[data-admin-close]").forEach(function (b) { b.onclick = closeAdmin; });
     $("#admin-panel").addEventListener("click", function (e) { if (e.target.id === "admin-panel") closeAdmin(); });
+    document.addEventListener("click", function (e) {   // Dec 21: close any open ⋯ menu when tapping elsewhere (or picking an action)
+      $$(".ai-more[open]").forEach(function (d) { if (!d.contains(e.target) || e.target.closest("[data-admin-act]")) d.open = false; });
+    });
+    $$("[data-adm-tool]").forEach(function (b) {   // Dec 21: Update / Goal / Stats as one row of buttons
+      b.onclick = function () {
+        var t = b.dataset.admTool;
+        if (t === "stats") { adminTab = adminTab === "stats" ? "pending" : "stats"; if (adminTab === "stats") adminStats = null; renderAdmin(); return; }
+        $$(".adm-pane").forEach(function (d) { if (d.id !== t) d.open = false; });
+        var d = $("#" + t); if (d) d.open = !d.open;
+        $$("[data-adm-tool]").forEach(function (x) { if (x.dataset.admTool !== "stats") x.classList.toggle("on", !!($("#" + x.dataset.admTool) || {}).open); });
+      };
+    });
     $$("#admin-tabs .chip").forEach(function (c) { c.onclick = function () { adminTab = c.dataset.t; if (adminTab === "stats") adminStats = null; renderAdmin(); }; });
     $$("#admin-kinds .chip").forEach(function (c) { c.onclick = function () { adminKind = c.dataset.k; renderAdmin(); }; });
     document.addEventListener("click", function (e) {
