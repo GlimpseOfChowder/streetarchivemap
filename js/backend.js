@@ -35,20 +35,21 @@
      Before leaving for Facebook we leave a short-lived note in localStorage, so only OUR sign-in
      return is handled (a stray ?code= or ?fbclid= on a normal visit is ignored). The address bar
      is cleaned straight away and the #meet= / #crew= link the person was on is put back. */
-  var FB_KEY = "sa-fb-pending";
+  var FB_KEY = "sa-fb-pending", oauthVia = "facebook";
   var oauthCode = "";
   var oauthResult = null;   // { ok } or { ok:false, error:"no_email"|"cancelled"|"failed" } - script.js shows it once
   (function readReturn() {
     var pend = null;
     try { pend = JSON.parse(localStorage.getItem(FB_KEY) || "null"); localStorage.removeItem(FB_KEY); } catch (e) {}
     if (!pend || !pend.ts || Date.now() - pend.ts > 10 * 60 * 1000) return;
+    oauthVia = pend.via || "facebook";
     var q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.replace(/^#/, ""));
     var code = q.get("code"), err = q.get("error") || h.get("error");
     if (!code && !err) return;
     var desc = q.get("error_description") || h.get("error_description") || "";
     if (err) {
       var low = (err + " " + desc).toLowerCase();
-      oauthResult = { ok: false, error: /access_denied/.test(low) ? "cancelled" : /email/.test(low) ? "no_email" : "failed", detail: desc };
+      oauthResult = { via: oauthVia, ok: false, error: /access_denied/.test(low) ? "cancelled" : /email/.test(low) ? "no_email" : "failed", detail: desc };
     } else {
       oauthCode = code;
     }
@@ -60,7 +61,7 @@
 
   var ready = (oauthCode
       ? sb.auth.exchangeCodeForSession(oauthCode).then(function (r) {
-          oauthResult = r.error ? { ok: false, error: /email/i.test(r.error.message || "") ? "no_email" : "failed", detail: r.error.message || "" } : { ok: true };
+          oauthResult = r.error ? { via: oauthVia, ok: false, error: /email/i.test(r.error.message || "") ? "no_email" : "failed", detail: r.error.message || "" } : { ok: true };
         }).catch(function (e) { oauthResult = { ok: false, error: "failed", detail: (e && e.message) || "" }; })
       : Promise.resolve())
     .then(function () { return sb.auth.getSession(); })
@@ -1232,6 +1233,13 @@
     return sb.auth.signInWithOAuth({ provider: "facebook", options: { redirectTo: location.origin + location.pathname, scopes: "email" } })
       .then(function (r) { if (r.error) throw r.error; });
   }
+  // Google, full-page (Dec 22): for browsers where Google's pop-up fails (Brave Shields, in-app browsers).
+  // Same return path as Facebook (readReturn). Needs the Google client secret set in Supabase → Auth → Providers → Google.
+  function signInWithGoogleRedirect() {
+    try { localStorage.setItem(FB_KEY, JSON.stringify({ ts: Date.now(), hash: location.hash || "", via: "google" })); } catch (e) {}
+    return sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: "select_account" } } })
+      .then(function (r) { if (r.error) throw r.error; });
+  }
   function takeOAuthResult() { var r = oauthResult; oauthResult = null; return r; }
   function signOut() { return sb.auth.signOut().then(function () { session = null; }); }
   function user() {
@@ -1261,6 +1269,7 @@
     isSignedIn: function () { return !!(session && session.user); },
     signInWithGoogle: signInWithGoogle,
     signInFacebook: signInWithFacebook,
+    signInGoogleRedirect: signInWithGoogleRedirect,
     takeOAuthResult: takeOAuthResult,
     signOut: signOut,
     googleNonce: function () { return hashedNonce; },
