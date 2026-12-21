@@ -2093,7 +2093,8 @@
       if (r.ok) {
         toast("Signed in", "Welcome, " + ((auth && auth.name) || "").split(" ")[0] + "!");
         BE.load().then(function (d) { cacheSet(d); }).catch(function () {});
-      } else if (r.error === "no_email") toast("Facebook sign-in failed", "Your Facebook has no email \u2014 use Google instead, or add an email to Facebook.", 9000);
+      } else if (r.via === "google") toast(r.error === "cancelled" ? "Google sign-in cancelled" : "Google sign-in failed", r.error === "cancelled" ? "" : "Please try again.", 6000);
+      else if (r.error === "no_email") toast("Facebook sign-in failed", "Your Facebook has no email \u2014 use Google instead, or add an email to Facebook.", 9000);
       else if (r.error === "cancelled") toast("Facebook sign-in cancelled");
       else toast("Facebook sign-in failed", "Please try again, or use Google.", 6000);
     });
@@ -2115,6 +2116,11 @@
       var done = function () { toast("Link copied", "Open Chrome or Safari and paste it in the address bar."); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(done, function () { prompt("Copy this link:", u); });
       else prompt("Copy this link:", u);
+    });
+    document.addEventListener("click", function (e) {   // Dec 22: full-page Google sign-in (when the pop-up fails)
+      var b = e.target.closest("[data-gfull]"); if (!b) return;
+      e.preventDefault(); b.disabled = true; b.textContent = "Opening Google\u2026";
+      BE.signInGoogleRedirect().catch(function (err) { b.disabled = false; b.textContent = "Trouble signing in? Use full-page Google sign-in"; toast("Google sign-in failed", (err && err.message) || "Please try again."); });
     });
     document.addEventListener("click", function (e) {
       var b = e.target.closest("[data-fblogin]"); if (!b) return;
