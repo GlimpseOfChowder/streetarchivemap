@@ -2280,6 +2280,7 @@
     counts.feedback = feedbackItems.filter(function (f) { return f.status === "new"; }).length;
     counts.payments = plusItems.filter(function (o) { return o.status === "pending"; }).length;
     counts.media = mediaAdmin.waiting.length;
+    counts.edits = adminItems.filter(function (i) { return i.status === "live" && i.edited; }).length;   // Dec 21: edits to live posts get their own tab
     $$("#admin-tabs .chip").forEach(function (c) {
       c.classList.toggle("active", c.dataset.t === adminTab);
       var n = counts[c.dataset.t] || 0, cb = c.querySelector("b"); if (cb) cb.textContent = n;
@@ -2350,7 +2351,7 @@
       return;
     }
     // second row: what kind of post (counts are for the selected status)
-    var inTab = adminItems.filter(function (i) { return i.status === adminTab; });
+    var inTab = adminItems.filter(function (i) { return adminTab === "edits" ? i.status === "live" && !!i.edited : i.status === adminTab; });
     // Dec 21: in Live, meets that already happened (12+ hours ago) sit under "Past meets" instead of crowding All / Meets
     var pastCut = Date.now() - 12 * 3600e3;
     var isPast = function (i) { if (adminTab !== "live" || i.kind !== "meet" || !i.start) return false; var d = parseDate(i.start); return !!d && d.getTime() < pastCut; };
@@ -2402,6 +2403,11 @@
         return "<button class='btn sm " + b[2] + "' data-admin-act='" + b[0] + "' data-kind='" + esc(i.kind) + "' data-id='" + esc(i.id) + "' data-label='" + esc(i.label) + "'>" + b[1] + "</button>";
       }
     };
+    if (adminTab === "edits") {   // Dec 21: posts the poster changed after they went live — check, then "Looks OK"
+      $("#admin-kinds").hidden = true;
+      $("#admin-list").innerHTML = inTab.length ? inTab.map(rowHtml).join("") : "<li class='muted'>No edits to check.</li>";
+      return;
+    }
     // Dec 21: Live = folding sections (Edited, Meets, Crews, Shops, Past meets) instead of one long mixed list
     if (adminTab === "live") {
       $("#admin-kinds").hidden = true;
@@ -5932,7 +5938,7 @@
     if (location.hash === "#admin" || location.hash === "#admin=payments" || location.hash === "#admin=media" || location.hash === "#admin=edited" || /^#manage=/.test(location.hash)) {   // from a phone notification
       if (location.hash === "#admin=payments") adminTab = "payments";
       if (location.hash === "#admin=media") adminTab = "media";
-      if (location.hash === "#admin=edited") { adminTab = "live"; adminKind = "edited"; }
+      if (location.hash === "#admin=edited") { adminTab = "edits"; adminKind = "all"; }
       var mid = /^#admin/.test(location.hash) ? "" : decodeURIComponent(location.hash.slice(8));
       var tries = 0;
       (function go() {

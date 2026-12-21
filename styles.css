@@ -1623,3 +1623,4 @@ body.lb-open { overflow: hidden; }
 .cm-av .mav b { color: var(--text); font-size: 10px; }
 .cm-b { overflow: hidden; }   /* glitchy "zalgo" text can't spill out of its bubble */
 .pick-msg.warn { color: #ffcc4d; font-weight: 600; }   /* odd-pin warning (Dec 21) */
+.admin-card { width: min(750px, 100%); }   /* room for the Edits tab (Dec 21) */
