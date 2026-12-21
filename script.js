@@ -2384,7 +2384,8 @@
       var when = i.kind === "meet" && i.start ? (function () { var d = parseDate(i.start); return d ? fmtFull.format(d) : i.start; })() : "";
       return "<li class='admin-item'>" +
         "<div class='ai-main'><span class='tag tag-type'>" + esc(KIND_NAME[i.kind] || i.kind) + "</span>" + (i.crewOnly ? "<span class='tag tag-crewonly'>🔒 Crew only</span>" : "") +
-        (i.edited ? "<span class='tag tag-edited' title='Changed by the poster'>Edited " + esc(i.edited) + "</span>" : "") + "<b>" + esc(i.label) + "</b>" +
+        (i.edited ? "<span class='tag tag-edited' title='Changed by the poster'>Edited " + esc(i.edited) + "</span>" : "") +
+        (i.pin_flag ? "<span class='tag tag-edited' title='The poster kept a pin the site thought was wrong'>📍 Check pin: " + esc({ water: "in the water", empty: "nothing nearby", area: "whole-town spot" }[i.pin_flag] || i.pin_flag) + "</span>" : "") + "<b>" + esc(i.label) + "</b>" +
         (i.reports && i.reports.length ? "<div class='ai-reports'>⚑ " + i.reports.length + " report" + (i.reports.length > 1 ? "s" : "") + ": " +
           esc(i.reports.join(" · ")) + "</div>" : "") +
         "<div class='muted'>" + esc([when, i.where].filter(Boolean).join(" · ")) + "</div>" + editChanges(i) +
@@ -5200,8 +5201,41 @@
   // Picking a spot: tap the map, drag the pin, search a place/address, paste
   // coordinates or a Google Maps link, or use the phone's GPS.
   var pickBefore = null, pickHost = null;
+  // ---- Odd-pin check (update-76, Dec 21): warn when a pin is in the water, has nothing real nearby,
+  // or came from a whole-town search result. If they keep it anyway, the post goes to Pending for an admin.
+  var PIN_AREA = null, PIN_CHK = { key: "", flag: null, name: "", wait: null }, PIN_OK = false;
+  var WATERY = { bay: 1, water: 1, strait: 1, sea: 1, ocean: 1, coastline: 1, reef: 1, lake: 1, river: 1, lagoon: 1 };
+  function pinCheck(ll) {
+    var key = ll[0].toFixed(4) + "," + ll[1].toFixed(4);
+    if (PIN_CHK.key === key) return PIN_CHK.wait || Promise.resolve();
+    PIN_CHK = { key: key, flag: null, name: "", wait: null };
+    var mine = PIN_CHK;
+    mine.wait = fetch("https://photon.komoot.io/reverse?lat=" + ll[0] + "&lon=" + ll[1] + "&radius=0.3&limit=1&lang=en")
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) {
+        if (PIN_CHK !== mine) return;
+        var f = (j.features || [])[0], pr = f ? f.properties || {} : null;
+        if (!pr) mine.flag = "empty";
+        else if (((pr.osm_key === "natural" || pr.osm_key === "place") && WATERY[pr.osm_value]) || pr.osm_key === "water" || pr.osm_key === "waterway") { mine.flag = "water"; mine.name = pr.name || ""; }
+        pinWarn();
+      })
+      .catch(function () {})   // check unavailable: don't get in the way
+      .then(function () { mine.wait = null; });
+    return mine.wait;
+  }
+  function pinOdd() { return PIN_CHK.flag || (PIN_AREA ? "area" : null); }
+  function pinWarn() {
+    var odd = pinOdd(), m = $("#pick-msg"); if (!m || routing) return;
+    m.classList.toggle("warn", !!odd);
+    if (!odd) return;
+    m.textContent = odd === "water" ? "⚠ This pin is in the water" + (PIN_CHK.name ? " (" + PIN_CHK.name + ")" : "") + ". Drag it to the exact meet spot."
+      : odd === "area" ? "⚠ That's the middle of " + PIN_AREA + ", not an exact spot. Zoom in and tap where people should go."
+      : "⚠ Nothing's mapped near this pin. Double-check it's the exact spot.";
+  }
+  function setPinFrom(ll, area) { setPin(ll, true); PIN_AREA = area || null; pinWarn(); }
   function setPin(ll, fly) {
     if (routing) { addRoutePt(ll, fly); return; }
+    PIN_AREA = null; PIN_OK = false; $("#pick-done").textContent = "Use this spot";
     picked = [+(+ll[0]).toFixed(6), +(+ll[1]).toFixed(6)];
     if (pickMarker) pickMarker.setLatLng(picked);
     else {
@@ -5211,7 +5245,8 @@
     $(pickHost && pickHost.id === "turf-panel" ? "#turf-coords" : "#pick-coords").textContent = picked.join(", ");
     if (fly) map.flyTo(picked, Math.max(map.getZoom(), 17));
     $("#pick-done").hidden = false;
-    $("#pick-msg").textContent = "Pin set — drag it or tap the map to adjust";
+    $("#pick-msg").textContent = "Pin set — drag it or tap the map to adjust"; $("#pick-msg").classList.remove("warn");
+    pinCheck(picked);
   }
   function startPick(host) {
     pickHost = host && host.nodeType ? host : modal;
@@ -5261,7 +5296,7 @@
         var parts = p.display_name.split(","), b = document.createElement("button");
         b.type = "button";
         b.innerHTML = "<b>" + esc(parts[0]) + "</b><span>" + esc(parts.slice(1, 4).join(",").trim()) + "</span>";
-        b.onclick = function () { box.hidden = true; setPin([+p.lat, +p.lon], true); };
+        b.onclick = function () { box.hidden = true; setPinFrom([+p.lat, +p.lon], (p.class === "boundary" || p.class === "place") ? parts[0] : null); };
         box.appendChild(b);
       });
       box.hidden = false;
@@ -5275,7 +5310,7 @@
       var b = document.createElement("button");
       b.type = "button";
       b.innerHTML = "<b>" + esc(p.name) + "</b><span>" + esc(p.sub) + "</span>";
-      b.onclick = function () { box.hidden = true; setPin([p.lat, p.lng], true); };
+      b.onclick = function () { box.hidden = true; setPinFrom([p.lat, p.lng], p.area ? p.name : null); };
       box.appendChild(b);
     });
     box.hidden = !res.length;
@@ -5302,7 +5337,17 @@
       { enableHighAccuracy: true, timeout: 10000 });
   };
   $("#btn-pick").onclick = startPick;
-  $("#pick-done").onclick = function () { if (routing) endRoute(false); else { endPick(); if ($("#route-info").classList.contains("warn")) routeInfo(); } };
+  $("#pick-done").onclick = function () {
+    if (routing) { endRoute(false); return; }
+    var finish = function () { endPick(); if ($("#route-info").classList.contains("warn")) routeInfo(); };
+    if (PIN_CHK.wait && picked) { $("#pick-msg").textContent = "Checking the spot…"; PIN_CHK.wait.then(function () { $("#pick-done").onclick(); }); return; }
+    if (picked && pinOdd() && !PIN_OK && pickHost === modal) {   // odd pin: ask once, then let them keep it
+      PIN_OK = true; pinWarn(); $("#pick-done").textContent = "It's correct, use it";
+      $("#pick-msg").textContent += " If it's right, tap again — an admin will check it before it goes live.";
+      return;
+    }
+    finish();
+  };
   $("#pick-cancel").onclick = function () {
     if (routing) { endRoute(true); return; }
     if (pickBefore) setPin(pickBefore);
@@ -5544,6 +5589,7 @@
       var btn = $("#submit-go"); btn.disabled = true; btn.textContent = "Sending…";
       var payload = payloadFor(kind); payload.contact = f.contact; payload.website = f.website;
       payload.action = "submit";
+      if (picked && PIN_OK && pinOdd()) payload.pin_flag = pinOdd();   // update-76: kept an odd pin → admin checks it first
       if (AUTH_ON && !authValid()) { sending = false; btn.disabled = false; btn.textContent = "Submit for approval"; updateGate(); toast("Please sign in again", "Your session expired."); return; }
       BE.call(payload)
         .then(function (res) {

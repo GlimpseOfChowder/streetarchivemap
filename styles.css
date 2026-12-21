@@ -1622,3 +1622,4 @@ body.lb-open { overflow: hidden; }
 .cm-av a { color: var(--text); text-decoration: none; }   /* chat: initials avatars were blue link text */
 .cm-av .mav b { color: var(--text); font-size: 10px; }
 .cm-b { overflow: hidden; }   /* glitchy "zalgo" text can't spill out of its bubble */
+.pick-msg.warn { color: #ffcc4d; font-weight: 600; }   /* odd-pin warning (Dec 21) */
