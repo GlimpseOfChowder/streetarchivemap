@@ -260,6 +260,7 @@
     var b = buildRow(d);
     if (b.error) return Promise.resolve({ ok: false, error: b.error });
     if (d.kind === "meet" && b.row.visibility == null) b.row.visibility = "public";
+    if (d.pin_flag === "water" || d.pin_flag === "empty" || d.pin_flag === "area") b.row.pin_flag = d.pin_flag;   // update-76
     return insertWithUniqueId(table(d.kind), b.row, b.base).then(function (r) { return { ok: true, live: r.status === "live" }; });
   }
 
@@ -1029,9 +1030,9 @@
   /* ---------- admin ---------- */
   function adminList() {
     var cols = {
-      meets: "id,title,type,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,status,created_at,edited_at,edit_changes,created_by,author:created_by(display_name)",
-      crews: "id,name,area,lat,lng,tags,link,links,logo_url,status,created_at,edited_at,edit_changes,created_by,author:created_by(display_name)",
-      places: "id,name,category,area,tags,lat,lng,link,status,created_at,edited_at,edit_changes,created_by,author:created_by(display_name)"
+      meets: "id,title,type,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,status,created_at,edited_at,edit_changes,pin_flag,created_by,author:created_by(display_name)",
+      crews: "id,name,area,lat,lng,tags,link,links,logo_url,status,created_at,edited_at,edit_changes,pin_flag,created_by,author:created_by(display_name)",
+      places: "id,name,category,area,tags,lat,lng,link,status,created_at,edited_at,edit_changes,pin_flag,created_by,author:created_by(display_name)"
     };
     var qs = Object.keys(cols).map(function (t) { return sb.from(t).select(cols[t]).order("created_at", { ascending: false }); });
     qs.push(sb.from("reports").select("kind,item_id,reason,created_at"));
@@ -1050,7 +1051,8 @@
             links: (c.links && c.links.length ? c.links : (c.link ? [c.link] : [])), logo: c.logo_url || "", by_id: c.created_by || "", by: by(c), submitted_at: at(c), lat: c.lat, lng: c.lng, status: c.status, edited: ed(c), changes: c.edit_changes || null }; }))
           .concat(res[2].data.map(function (p) { return { kind: "place", id: p.id, label: p.name, where: p.area, start: "", type: p.category, tags: (p.tags || []).map(function (t) { return t.replace(/^spot:/, "✓ "); }).join(", "),
             links: p.link ? [p.link] : [], by_id: p.created_by || "", by: by(p), submitted_at: at(p), lat: p.lat, lng: p.lng, status: p.status, edited: ed(p), changes: p.edit_changes || null }; }));
-        items.forEach(function (i) { i.reports = reps[i.kind + ":" + i.id] || []; });
+        var pf = {}; res.slice(0, 3).forEach(function (r, n) { r.data.forEach(function (x) { if (x.pin_flag) pf[["meet", "crew", "place"][n] + ":" + x.id] = x.pin_flag; }); });
+        items.forEach(function (i) { i.reports = reps[i.kind + ":" + i.id] || []; i.pin_flag = pf[i.kind + ":" + i.id] || null; });
         items.sort(function (a, b) { return a.submitted_at < b.submitted_at ? 1 : -1; });
         return { ok: true, items: items };
       });
