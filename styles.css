@@ -1628,3 +1628,5 @@ body.lb-open { overflow: hidden; }
 /* full-page Google sign-in link (Dec 22) */
 .gfull-link { background: none; border: 0; padding: 2px 4px; margin-top: 2px; font: inherit; font-size: 12px; color: var(--muted, #9aa3b2); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .gfull-link:hover { color: var(--text); }
+.feed-txt button.feed-more { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 99px; background: #1a1f2a; border: 1px solid #2a303c; font-size: 12px; font-weight: 700; color: var(--acc); white-space: nowrap; line-height: inherit; }   /* Dec 22: was a plain white button */
+.feed-txt button.feed-more:hover { border-color: var(--acc); }
