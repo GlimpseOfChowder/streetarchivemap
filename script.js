@@ -3515,7 +3515,29 @@
   }
   function loadMyBasics() {
     if (!AUTH_ON || !authValid()) { MYBASICS = null; return Promise.resolve(); }
-    return api({ action: "my_basics" }).then(function (r) { if (r && r.ok) { MYBASICS = r; applyBasics(); } }).catch(function () {});
+    return api({ action: "my_basics" }).then(function (r) { if (r && r.ok) { MYBASICS = r; applyBasics(); setTimeout(carPhotoNudge, 6000); } }).catch(function () {});
+  }
+  // Dec 23: reminder to add a photo to a ride that has none (photo uploads were broken Dec 22-23).
+  // At most once a day, each ride at most 3 times, "Later" waits 3 days. One tiny read per visit (signed in only).
+  var carNudged = false;
+  function carPhotoNudge() {
+    if (carNudged || !BE || !BE.carsNoPhoto || !authValid()) return;
+    carNudged = true;
+    var day = new Date().toISOString().slice(0, 10), seen = store.get("carNudge", {});
+    if (seen.day === day || (seen.until && Date.now() < seen.until)) return;
+    BE.carsNoPhoto().then(function (r) {
+      var car = r && r.ok ? (r.items || []).filter(function (c) { return ((seen.n || {})[c.id] || 0) < 3; })[0] : null;
+      if (!car || $("#car-nudge")) return;
+      seen.n = seen.n || {}; seen.n[car.id] = (seen.n[car.id] || 0) + 1; seen.day = day; store.set("carNudge", seen);
+      var name = nickOf(car) || [car.year, car.make, car.model].filter(Boolean).join(" ") || "your ride";
+      var el = document.createElement("div"); el.id = "car-nudge"; el.className = "toast car-nudge";
+      el.innerHTML = "<b>📸 Add a photo of " + esc(name) + "?</b><span class='muted'>Rides with photos get way more 🔥 respect. Sorry if uploading didn't work earlier, it's fixed now.</span>" +
+        "<div class='cn-btns'><button type='button' class='btn sm btn-accent' data-cn-add>📷 Add photo</button><button type='button' class='btn sm' data-cn-later>Later</button></div>";
+      $("#toasts").appendChild(el);
+      el.querySelector("[data-cn-add]").onclick = function () { el.remove(); openCarForm(car); $("#car-photo").click(); };
+      el.querySelector("[data-cn-later]").onclick = function () { el.remove(); seen.until = Date.now() + 3 * 864e5; store.set("carNudge", seen); };
+      setTimeout(function () { if (el.isConnected) el.remove(); }, 20000);
+    }).catch(function () {});
   }
   function loadMyRsvps() {
     if (!AUTH_ON || !authValid()) { MYRSVP = {}; return Promise.resolve(); }

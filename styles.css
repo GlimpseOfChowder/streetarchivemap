@@ -1680,3 +1680,6 @@ body.lb-open { overflow: hidden; }
 .media-post input { margin-top: 3px; width: 18px; height: 18px; accent-color: #ffd400; flex: none; }
 .media-post span { display: flex; flex-direction: column; gap: 2px; }
 .media-post b { color: #ffd400; }
+/* Dec 23: "add a photo of your ride" reminder */
+.car-nudge .cn-btns { display: flex; gap: 8px; margin-top: 10px; }
+.car-nudge span { display: block; margin-top: 2px; }
