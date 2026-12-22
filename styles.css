@@ -1653,3 +1653,15 @@ body.lb-open { overflow: hidden; }
 .skin-gold #btn-skin.active, body:has(.skin-gold) #btn-skin.active { box-shadow: 0 0 0 2px #f5c542, 0 0 12px rgba(245,197,66,.6); }
 /* Dec 22: glow filters are costly to redraw every frame — drop them while the map is being dragged or zoomed */
 .map-moving .turf-path, .map-moving .turf-ember { filter: none !important; }
+/* Dec 22: Ember pack card — its own section under Crew Plus */
+.ember-pack { margin-top: 12px; padding: 14px; border-radius: 14px; border: 1px solid rgba(255,106,0,.45);
+  background: radial-gradient(120% 140% at 0% 0%, rgba(255,106,0,.16), rgba(26,10,5,.55) 55%, rgba(11,13,18,.9)); box-shadow: 0 0 18px rgba(255,106,0,.12) inset; }
+.ep-head { display: flex; align-items: center; gap: 10px; }
+.ep-flame { font-size: 26px; filter: drop-shadow(0 0 8px rgba(255,106,0,.7)); }
+.ep-t { flex: 1; display: flex; flex-direction: column; line-height: 1.15; }
+.ep-t b { font-size: 17px; color: #ffd27a; letter-spacing: .02em; }
+.ep-t small { color: #b9a58a; font-size: 12.5px; }
+.ep-price { font-weight: 700; color: #1a0a05; background: linear-gradient(135deg, #fbbf24, #ff6a00); border-radius: 999px; padding: 3px 12px; font-size: 14px; }
+.ep-list { margin: 10px 0 6px 18px; padding: 0; color: #d8dde6; }
+.ep-list li { margin: 4px 0; }
+.ep-prev { flex-wrap: wrap; }

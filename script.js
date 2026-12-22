@@ -232,7 +232,7 @@
   // Event looks leave the shop when the event ends (Dec 21, 6 AM). Crews that own one still see and wear it.
   // To sell them again later: move this date, or add ?evsale=1 to the address to test.
   var EV_SALE = /[?&]evsale=1\b/.test(location.search) || Date.now() < Date.parse("2026-12-21T06:00:00+08:00");
-  function lookShown(k, c) { return !PREMIUM[k] || (k === "ember" ? EMBER_SALE : EV_SALE) || !!(c && plusOwned(c.id).indexOf(k) > -1); }
+  function lookShown(k, c) { return !PREMIUM[k] || (k === "ember" ? false : EV_SALE) || !!(c && plusOwned(c.id).indexOf(k) > -1); }
   function sharedEvPicks(list) {   // the different event looks picked by the crews on a shared turf (none if anyone opted out)
     if (!list.every(function (c) { return !c.event_optout; })) return [];
     return list.map(function (c) { return EVENT_LOOKS.indexOf(c.event_look) > -1 ? c.event_look : null; }).filter(function (k, i, a) { return k && a.indexOf(k) === i; });
@@ -485,9 +485,9 @@
         building: "#1d1b15", highway_path: "#3a3426", highway_minor: "#3a3426", highway_major_casing: "#1a1711", highway_major_inner: "#9a8148", highway_major_subtle: "#9a8148",
         highway_motorway_casing: "#6b5a2a", highway_motorway_subtle: "#fffaf0", highway_motorway_inner: "#fffaf0" } }
   };
-  var NIGHT_GL = null, NIGHT_RAW = null, skinShown = null;
+  var NIGHT_GL = null, NIGHT_RAW = null, skinShown = null, SKIN_TRY = false;   // SKIN_TRY: "Preview the map" in the Ember pack card
   function skinAvail() {
-    if (SKIN_FREE) return true;
+    if (SKIN_FREE || SKIN_TRY) return true;
     return Object.keys(MY || {}).some(function (id) { return memberOf(id) && plusOwned(id).indexOf("ember") > -1; });
   }
   function skinPick() { var v = store.get("skin", 1); return SKINS[v] ? v : v === 0 ? 0 : 1; }   // 1, 2, or 0 = off
@@ -2885,7 +2885,6 @@
       var h = "", tag;
       var owned = plusOwned(id), reg = regLooks(owned), monthly = !!(c.plus && c.plus.monthly), allOwned = reg.length >= LOOK_N;
       var prem = EV_SALE ? EVENT_LOOKS.filter(function (k) { return owned.indexOf(k) < 0; }) : [];   // premium looks still for sale
-      var emberBuy = EMBER_SALE && owned.indexOf("ember") < 0;   // update-77
       // fair upgrade (update-43): never more than ₱499 in total — the database charges ₱499 minus what was already paid for looks
       var paid = orders.filter(function (o) { return o.status === "confirmed" && (o.plan === "look" || o.plan === "bundle"); })
         .reduce(function (t, o) { return t + (+o.amount_php || 0); }, 0);
@@ -2905,25 +2904,23 @@
           "<li><b>₱" + PLUS_PRICE + "</b> · try the " + LOOK_N + " looks for 30 days</li></ul>";
       if (prem.length) h += "<p class='small plus-prem-note'>✦ <b>Event looks:</b> " + prem.map(function (k) { return esc(PLUS_STYLES[k]); }).join(", ") +
         " · ₱299 each, or <b>all 6 for ₱" + evBundle + "</b>" + (EV_BUNDLE() === 499 ? " (event price)" : "") + ". Own them forever. Not part of the " + LOOK_N + "-look deal or the 30 days. Tap one to preview.</p>";
-      if (emberBuy) h += "<p class='small plus-prem-note plus-ember-note'>🔥 <b>Ember pack</b> · ₱299, yours forever: the glowing Ember turf look that everyone sees, plus both Shattered World maps (Before and After) for your crew's members. Tap Ember to preview it.</p>";
       h += "<p class='muted small'>" + (c.plus ? "Tap a look to preview it on the map — ✓ = yours." : "Tap a look to preview it on your crew's turf:") + "</p>" + plusSwatches(plusPick.style, c) +
         "<div class='plus-prev-note'" + (PLUSPREV && PLUSPREV.crewId === id ? "" : " hidden") + ">👀 Previewing <b>" + (PLUSPREV && PLUSPREV.crewId === id ? esc(PLUS_STYLES[PLUSPREV.style]) : "") + "</b> on your turf — only you see this. " +
         "<button type='button' class='btn sm' data-plus-prev-go>See it on the map</button> <button type='button' class='btn sm' data-plus-prev-stop>Stop preview</button></div>";
       if (lead && c.plus) h += "<div class='crew-actions'><button class='btn sm btn-accent' data-plus-save='" + esc(id) + "'>Save look</button></div>" + turfLooksBox(c);
       if (!lead) h += "<div class='crew-actions plus-macts' data-plus-macts='" + esc(id) + "'>" + memberActs(id) + "</div>" +
         "<p class='small' data-plus-prof-row" + (PREMIUM[plusPick.style] ? " hidden" : "") + "><button type='button' class='btn sm' data-plus-to-profile>👤 Wear this look on my profile</button></p>";
-      if (canBuy && (!allOwned || prem.length || emberBuy) && !pend.length) {
+      if (canBuy && (!allOwned || prem.length) && !pend.length) {
         var lt = plusLookBtnText(id), g = lead ? "♾ " : "🎁 Gift ";
         h += (lead ? "" : "<p class='small plus-gift-note'>🎁 <b>Gifts</b> go to " + esc(c.name) + ": they unlock looks for the crew, and its leaders choose which look the crew wears. No refunds once confirmed.</p>") +
           "<label class='plus-gname'>Your GCash name (so we can match the payment)<input data-plus-gname maxlength='60' placeholder='e.g. Juan D.'></label>" +
           "<div class='crew-actions plus-buys'>" +
-          (emberBuy ? "<button class='btn sm btn-accent plus-buy-ember' data-ember data-plus-buy='" + esc(id) + "' data-plan='premium' data-style='ember' data-price='299'>" + (lead ? "🔥 Get the Ember pack" : "🎁 Gift the Ember pack") + " · ₱299</button>" : "") +
           (prem.length ? "<button class='btn sm btn-accent plus-buy-prem' data-plus-buy='" + esc(id) + "' data-plan='ev_bundle' data-style='emerald' data-price='" + evBundle + "'>" + (lead ? "✦ All 6 event looks" : "🎁 Gift all 6 event looks") + " · ₱" + evBundle + (EV_BUNDLE() === 499 ? " · event price" : "") + "</button>" : "") +
           (prem.length ? "<button class='btn sm btn-accent plus-buy-prem' data-plus-buy='" + esc(id) + "' data-plan='premium' data-style='" + esc(premBtnStyle(id)) + "' data-price='299'" + (premBtnStyle(id) ? "" : " hidden") + ">" + esc(premBtnText(id)) + "</button>" : "") +
           (allOwned ? "" : (reg.length ? "" : "<button class='btn sm btn-accent' data-plus-buy='" + esc(id) + "' data-plan='look' data-price='" + PLUS_LOOK + "'" + (lt ? "" : " hidden") + ">" + esc(lt) + "</button>") +
           "<button class='btn sm btn-accent' data-plus-buy='" + esc(id) + "' data-plan='bundle' data-price='" + bundlePrice + "'>" + g + (reg.length ? "Unlock all " + LOOK_N : (lead ? "All " : "all ") + LOOK_N + " looks") + " · ₱" + bundlePrice + "</button>" +
           (owned.length ? "" : "<button class='btn sm' data-plus-buy='" + esc(id) + "' data-plan='monthly' data-price='" + PLUS_PRICE + "'>" + (lead ? "" : "🎁 Gift ") + "30 days · ₱" + PLUS_PRICE + "</button>")) + "</div>";
-      } else if (!canBuy && (!allOwned || prem.length || emberBuy)) h += "<p class='muted small'>Get Crew Plus on the website: streetarchivemap.com</p>";
+      } else if (!canBuy && (!allOwned || prem.length)) h += "<p class='muted small'>Get Crew Plus on the website: streetarchivemap.com</p>";
       if (pend.length) h += pend.map(plusOrderCard).join("");
       tag = pend.length ? "<span class='plus-tag wait'>Waiting for payment</span>"
         : allOwned ? "<span class='plus-tag on'>♾ All looks" + (owned.length > reg.length ? " ✦" : "") + "</span>" : owned.length ? "<span class='plus-tag on'>♾ " + owned.length + " look" + (owned.length > 1 ? "s" : "") + "</span>"
@@ -2933,9 +2930,37 @@
         "<div class='ev-picks'>" + EVENT_LOOKS.map(function (k) {
           return "<button type='button' class='ev-pick plus-sw-" + k + (k === evCur ? " on" : "") + "' data-ev-look='" + k + "' data-ev-crew='" + esc(id) + "'><i></i>" + esc(PLUS_STYLES[k]) + "</button>";
         }).join("") + "<button type='button' class='ev-pick ev-normal" + (evCur ? "" : " on") + "' data-ev-look='normal' data-ev-crew='" + esc(id) + "'><i></i>Our normal look</button></div></div>" : "";
-      box.innerHTML = ev + wrap(tag, h, PLUSOPEN[id] != null ? PLUSOPEN[id] : pend.length > 0);
+      box.innerHTML = ev + wrap(tag, h, PLUSOPEN[id] != null ? PLUSOPEN[id] : pend.length > 0) + emberCard(id, owned, lead, canBuy, pend);
     }).catch(function () { box.innerHTML = wrap("", "<p class='muted small'>Couldn't load Crew Plus right now.</p>", false); });
   }
+  // 🔥 Ember pack card (Dec 22): its own section under Crew Plus — turf look + both Shattered World maps, ₱299, own forever.
+  // Shows from Mon Dec 28, 6 AM (EMBER_SALE), or any time for crews that already own it. No announcements.
+  function emberCard(id, owned, lead, canBuy, pend) {
+    var own = owned.indexOf("ember") > -1;
+    if (!EMBER_SALE && !own) return "";
+    var wait = pend.some(function (o) { return o.plan === "premium" && o.style === "ember"; });
+    var h = "<div class='ember-pack'><div class='ep-head'><span class='ep-flame'>🔥</span><div class='ep-t'><b>Ember pack</b><small>Turf look + map skins · yours forever</small></div>" +
+      (own ? "<span class='plus-tag on'>✓ Owned</span>" : "<span class='ep-price'>₱299</span>") + "</div>" +
+      "<ul class='ep-list small'><li><b>Ember turf</b> · charred centre, molten edge, embers rising. Everyone on the map sees it.</li>" +
+      "<li><b>Shattered World maps</b> · Before and After, for every member of your crew. Each member can switch it on or off.</li></ul>" +
+      "<div class='crew-actions ep-prev'><button type='button' class='btn sm' data-plus-pick='ember'>👀 Preview the turf</button><button type='button' class='btn sm' data-skin-try>🗺 Preview the map</button></div>";
+    if (own) h += "<p class='small muted'>" + (lead ? "To wear it, pick Ember in the looks above and tap Save look." : "Your crew's leaders can switch your turf to Ember.") + " Members get the maps with the 🔥 button on the right of the map.</p>";
+    else if (wait) h += "<p class='small'>⏳ Your Ember order is waiting for payment. The details are in Crew Plus above.</p>";
+    else if (canBuy) h += "<label class='plus-gname'>Your GCash name (so we can match the payment)<input data-ember-gname maxlength='60' placeholder='e.g. Juan D.'></label>" +
+      "<div class='crew-actions'><button class='btn sm plus-buy-ember' data-ember data-plus-buy='" + esc(id) + "' data-plan='premium' data-style='ember' data-price='299'>" +
+      (lead ? "🔥 Get the Ember pack · ₱299" : "🎁 Gift the Ember pack · ₱299") + "</button></div>" +
+      (lead ? "" : "<p class='small muted'>A gift unlocks it for the whole crew. No refunds once confirmed.</p>");
+    else h += "<p class='muted small'>Get it on the website: streetarchivemap.com</p>";
+    return h + "</div>";
+  }
+  document.addEventListener("click", function (e) {   // Ember pack: try the map skin on this device until the next reload
+    var t = e.target.closest("[data-skin-try]"); if (!t) return;
+    e.preventDefault(); SKIN_TRY = true;
+    if (!skinPick()) store.set("skin", 1);
+    if (BASEMAPS[baseIdx].cls !== "style-night") setBase(0);
+    skinSync();
+    toast("Previewing the Shattered World map", "Tap 🔥 on the right of the map to see After. It goes back to normal when you reload.", 7000);
+  });
   // Looks per turf (update-44): main turf wears the look above; each extra turf can pick any unlocked look
   function turfLooksBox(c) {
     var mine = turfs.filter(function (t) { return t.tid && t.crews.length === 1 && t.crews[0] === c; });
@@ -3172,7 +3197,7 @@
     var buy = e.target.closest("[data-plus-buy]");
     if (buy) {
       e.preventDefault();
-      var gn = $("[data-plus-gname]");
+      var gn = buy.hasAttribute("data-ember") ? $("[data-ember-gname]") : $("[data-plus-gname]");
       if (gn && !gn.value.trim()) { toast("Add your GCash name first", "So we can match your payment to your crew."); gn.focus(); return; }
       if (!buy.classList.contains("confirm")) {   // second tap needed, so a stray tap doesn't create an order
         var was = buy.textContent; buy.classList.add("confirm"); buy.textContent = "Tap again to order · ₱" + (buy.dataset.price || PLUS_PRICE);
