@@ -1665,3 +1665,8 @@ body.lb-open { overflow: hidden; }
 .ep-list { margin: 10px 0 6px 18px; padding: 0; color: #d8dde6; }
 .ep-list li { margin: 4px 0; }
 .ep-prev { flex-wrap: wrap; }
+.ember-pack > summary { list-style: none; cursor: pointer; }
+.ember-pack > summary::-webkit-details-marker { display: none; }
+.ember-pack .chev { color: #ffb347; font-size: 20px; transition: transform .2s; margin-left: 2px; }
+.ember-pack[open] > summary .chev { transform: rotate(90deg); }
+.ember-pack:not([open]) { padding: 10px 14px; }

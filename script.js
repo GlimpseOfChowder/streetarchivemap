@@ -2865,9 +2865,18 @@
   function crewCol(c) { return plusPick.color1 && plusPick.c1crew === c.id ? plusPick.color1 : c.color; }
   var PLUSOPEN = {};   // remembers if the Crew Plus box was opened/closed per crew (kept across re-renders)
   document.addEventListener("toggle", function (e) {
-    var d = e.target; if (!d.matches || !d.matches("[data-plus-acc]")) return;
-    var box = d.closest("[data-plus-crew]"); if (box) PLUSOPEN[box.dataset.plusCrew] = d.open;
+    var d = e.target; if (!d.matches) return;
+    var box = d.closest("[data-plus-crew]"), cid = box && box.dataset.plusCrew;
+    if (d.matches("[data-ember-acc]")) { if (cid) EMBEROPEN[cid] = d.open; return; }
+    if (!d.matches("[data-plus-acc]")) return;
+    if (cid) {
+      if (!d.open) {   // Dec 22: closing Crew Plus after opening it folds the Ember pack card too
+        EMBEROPEN[cid] = false; var ea = box.querySelector("[data-ember-acc]"); if (ea) ea.open = false;
+      }
+      PLUSOPEN[cid] = d.open;
+    }
   }, true);
+  var EMBEROPEN = {};   // Ember pack card open/closed per crew (open the first time)
   function renderPlusBox(id) {
     var box = $("#plus-box"), c = crewById[id]; if (!box || !c) return;
     var canBuy = TIP_SHOWN && !!CFG.gcashQr;   // not inside the Play app (Google's rules); needs the GCash QR
@@ -2939,8 +2948,8 @@
     var own = owned.indexOf("ember") > -1;
     if (!EMBER_SALE && !own) return "";
     var wait = pend.some(function (o) { return o.plan === "premium" && o.style === "ember"; });
-    var h = "<div class='ember-pack'><div class='ep-head'><span class='ep-flame'>🔥</span><div class='ep-t'><b>Ember pack</b><small>Turf look + map skins · yours forever</small></div>" +
-      (own ? "<span class='plus-tag on'>✓ Owned</span>" : "<span class='ep-price'>₱299</span>") + "</div>" +
+    var h = "<details class='ember-pack' data-ember-acc" + (EMBEROPEN[id] === false ? "" : " open") + "><summary class='ep-head'><span class='ep-flame'>🔥</span><div class='ep-t'><b>Ember pack</b><small>Turf look + map skins · yours forever</small></div>" +
+      (own ? "<span class='plus-tag on'>✓ Owned</span>" : "<span class='ep-price'>₱299</span>") + "<span class='chev'>›</span></summary>" +
       "<ul class='ep-list small'><li><b>Ember turf</b> · charred centre, molten edge, embers rising. Everyone on the map sees it.</li>" +
       "<li><b>Shattered World maps</b> · Before and After, for every member of your crew. Each member can switch it on or off.</li></ul>" +
       "<div class='crew-actions ep-prev'><button type='button' class='btn sm' data-plus-pick='ember'>👀 Preview the turf</button><button type='button' class='btn sm' data-skin-try>🗺 Preview the map</button></div>";
@@ -2951,7 +2960,7 @@
       (lead ? "🔥 Get the Ember pack · ₱299" : "🎁 Gift the Ember pack · ₱299") + "</button></div>" +
       (lead ? "" : "<p class='small muted'>A gift unlocks it for the whole crew. No refunds once confirmed.</p>");
     else h += "<p class='muted small'>Get it on the website: streetarchivemap.com</p>";
-    return h + "</div>";
+    return h + "</details>";
   }
   document.addEventListener("click", function (e) {   // Ember pack: try the map skin on this device until the next reload
     var t = e.target.closest("[data-skin-try]"); if (!t) return;
