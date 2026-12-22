@@ -5945,38 +5945,46 @@
   // ===== Dec 22: weather on meets · QR codes · shareable meet cards (no Supabase use) =====
   var SITE_URL = "https://streetarchivemap.com/";
   function meetById(id) { return ALL_EVENTS.filter(function (x) { return x.id === id; })[0] || null; }
-  // --- Weather (Open-Meteo, free, no key). Only for meets in the next 7 days. Cached 2 hours per meet. ---
-  var WX = {}, WX_ICON = function (c) {
-    return c === 0 ? "☀️" : c <= 2 ? "🌤" : c === 3 ? "☁️" : c <= 48 ? "🌫" : c <= 57 ? "🌦" : c <= 67 ? "🌧" : c <= 77 ? "🌨" : c <= 82 ? "🌧" : c <= 99 ? "⛈" : "🌡";
-  };
-  function manilaDay(d) { return new Date(d.getTime() + 8 * 3600e3).toISOString().slice(0, 10); }
+  // --- Weather (MET Norway / yr.no: free, also for commercial use, credit "MET Norway"). Only for meets in the next 7 days. Cached 2 hours per meet. ---
+  // (Was Open-Meteo, whose free tier is non-commercial only.) The browser's Origin header identifies the site to MET.
+  var WX = {};
+  function wxInfo(code) {   // MET symbol_code -> [emoji, words]
+    var c = String(code || "").replace(/_(day|night|polartwilight)$/, ""), night = /_night$/.test(code || "");
+    if (/thunder/.test(c)) return ["⛈", "Thunderstorms"];
+    if (/sleet|snow/.test(c)) return ["🌨", "Wintry showers"];
+    if (/^heavyrain/.test(c)) return ["🌧", "Heavy rain"];
+    if (/^lightrain/.test(c)) return ["🌦", "Light rain"];
+    if (c === "rainshowers") return ["🌦", "Rain showers"];
+    if (/rain/.test(c)) return ["🌧", "Rain"];
+    return ({ clearsky: [night ? "🌙" : "☀️", "Clear"], fair: [night ? "🌙" : "🌤", "Fair"], partlycloudy: ["⛅", "Partly cloudy"], cloudy: ["☁️", "Cloudy"], fog: ["🌫", "Fog"] })[c] || ["🌡", ""];
+  }
   function meetWeather(e) {
     if (!e || !e.startD || meetOver(e) || !e.coords) return Promise.resolve(null);
     var ahead = e.startD.getTime() - Date.now();
     if (ahead > 7 * 86400e3) return Promise.resolve({ far: true });
-    var key = "wx:" + e.id, c = WX[e.id] || store.get(key, null);
+    var key = "wx2:" + e.id, c = WX[e.id] || store.get(key, null);
     if (c && Date.now() - c.ts < 2 * 3600e3) return Promise.resolve(c);
-    var day = manilaDay(e.startD);
-    return fetch("https://api.open-meteo.com/v1/forecast?latitude=" + (+e.coords[0]).toFixed(3) + "&longitude=" + (+e.coords[1]).toFixed(3) +
-      "&hourly=temperature_2m,precipitation_probability,weather_code&timezone=Asia%2FManila&start_date=" + day + "&end_date=" + day)
+    return fetch("https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=" + (+e.coords[0]).toFixed(3) + "&lon=" + (+e.coords[1]).toFixed(3))
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (j) {
-        var h = j.hourly || {}, hr = new Date(e.startD.getTime() + 8 * 3600e3).getUTCHours();
-        if (!h.time || h.time[hr] == null) return null;
-        var w = { ts: Date.now(), t: Math.round(h.temperature_2m[hr]), p: h.precipitation_probability ? h.precipitation_probability[hr] : null, c: h.weather_code ? h.weather_code[hr] : null };
+        var ts = (j.properties && j.properties.timeseries) || [], at = e.startD.getTime(), best = null;
+        ts.forEach(function (x) { var t = Date.parse(x.time); if (t <= at + 30 * 60e3 && (!best || t > Date.parse(best.time))) best = x; });
+        if (!best || at - Date.parse(best.time) > 6 * 3600e3) return null;
+        var d = best.data || {}, nx = d.next_1_hours || d.next_6_hours || {};
+        var w = { ts: Date.now(), t: Math.round(d.instant.details.air_temperature), s: (nx.summary || {}).symbol_code || "", mm: (nx.details || {}).precipitation_amount };
         WX[e.id] = w; store.set(key, w); return w;
       }).catch(function () { return null; });
   }
   function wxText(w) {
     if (!w || w.far) return "";
-    return WX_ICON(w.c) + " " + w.t + "°C" + (w.p != null ? " · " + w.p + "% chance of rain" : "");
+    var i = wxInfo(w.s); return i[0] + " " + w.t + "°C" + (i[1] ? " · " + i[1] : "");
   }
   map.on("popupopen", function (ev) {
     var el = ev.popup && ev.popup.getElement && ev.popup.getElement(), box = el && el.querySelector("[data-wx]"); if (!box) return;
     var e = meetById(box.dataset.wx); if (!e) return;
     meetWeather(e).then(function (w) {
       if (!w) return;
-      box.innerHTML = w.far ? "<span class='muted'>🌤 Forecast shows up a week before the meet</span>" : wxText(w) + " <span class='muted'>at start time</span>";
+      box.innerHTML = w.far ? "<span class='muted'>🌤 Forecast shows up a week before the meet</span>" : wxText(w) + " <span class='muted'>at start time · <a href='https://www.yr.no/' target='_blank' rel='noopener'>MET Norway</a></span>";
       box.hidden = false;
       var pp = map._popup; if (pp && pp.isOpen() && pp._updateLayout) { pp._updateLayout(); pp._updatePosition(); }
     });
@@ -6082,7 +6090,7 @@
       }
       row("📅", fmtFull.format(e.startD), countdown(e));
       if (e.place) row("📍", e.place.split(" · ")[0], e.place.split(" · ").slice(1).join(" · "));
-      if (w && !w.far) row(WX_ICON(w.c), w.t + "°C" + (w.p != null ? " · " + w.p + "% rain" : ""), "Forecast at start time");
+      if (w && !w.far) { var wi = wxInfo(w.s); row(wi[0], w.t + "°C" + (wi[1] ? " · " + wi[1] : ""), "Forecast at start time · MET Norway"); }
       // host
       if (host) {
         var hy = Math.max(y + 20, 1010);
