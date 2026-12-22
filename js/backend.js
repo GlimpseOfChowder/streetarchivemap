@@ -705,6 +705,15 @@
       return { ok: true, items: r.data.map(function (a) { return { id: a.id, user_id: a.user_id, url: a.url, name: ((a.profile || {}).is_media && (a.profile || {}).media_name) || (a.profile || {}).display_name || "Someone" }; }) };
     });
   }
+  function albumCounts(d) {   // Dec 22: how many album links each past meet has (one small read, for the 📸 badges)
+    var ids = (d && d.ids || []).slice(0, 100);
+    if (!ids.length) return Promise.resolve({ ok: true, counts: {} });
+    return ready.then(function () { return sb.from("meet_albums").select("meet_id").in("meet_id", ids).limit(1000); }).then(function (r) {
+      if (r.error) throw r.error;
+      var c = {}; r.data.forEach(function (a) { c[a.meet_id] = (c[a.meet_id] || 0) + 1; });
+      return { ok: true, counts: c };
+    });
+  }
   function albumSave(d) {
     var u = String(d.url || "").trim();
     if (/^http:\/\//i.test(u)) u = "https://" + u.slice(7);
@@ -1260,6 +1269,7 @@
     going: function (d) { return going(d).catch(function (e) { return { ok: false, error: friendly(e) }; }); },
     mediaList: function () { return mediaList().catch(function (e) { return { ok: false, error: friendly(e) }; }); },
     albums: function (d) { return albums(d).catch(function (e) { return { ok: false, error: friendly(e) }; }); },
+    albumCounts: function (d) { return albumCounts(d).catch(function (e) { return { ok: false, error: friendly(e) }; }); },
     memberCounts: memberCounts,
     goalGet: function () { return ready.then(goalGet).catch(function (e) { return { ok: false, error: friendly(e) }; }); },   // public: one tiny read for the goal bar
     call: call,
