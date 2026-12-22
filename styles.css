@@ -1638,3 +1638,16 @@ body.lb-open { overflow: hidden; }
 .qr-modal .qr-name { margin: -6px 0 10px; font-weight: 700; font-size: 17px; }
 .qr-modal .qr-canvas { width: 100%; max-width: 300px; height: auto; border-radius: 14px; background: #fff; }
 .qr-modal .crew-actions { justify-content: center; }
+
+/* Dec 22: Ember pack (crew look) + Shattered World map skin */
+.plus-sw-ember i { border-color: #fb923c; background: radial-gradient(circle, rgba(26,10,5,.4) 25%, rgba(234,88,12,.55) 70%, rgba(251,191,36,.85)); box-shadow: 0 0 8px rgba(255,106,0,.85); }
+.turf-ember { filter: drop-shadow(0 0 6px rgba(255,106,0,.85)); }
+.turf-anim .turf-ember { animation: emberFlick 2.2s ease-in-out infinite; }
+@keyframes emberFlick { 0%, 100% { stroke-opacity: 1; } 40% { stroke-opacity: .7; } 55% { stroke-opacity: .95; } 70% { stroke-opacity: .6; } }
+.skin-on .turf-path:not(.turf-plus) { filter: drop-shadow(0 0 4px rgba(255,106,0,.8)); }
+#btn-skin.active { box-shadow: 0 0 0 2px #ff6a00, 0 0 12px rgba(255,106,0,.6); }
+#btn-skin:not(.active) span { filter: grayscale(1); opacity: .55; }
+.plus-buy-ember { background: linear-gradient(135deg, #fbbf24, #ff6a00 55%, #dc2626); color: #1a0a05; }
+@media (prefers-reduced-motion: reduce) { .turf-anim .turf-ember { animation: none !important; } }
+.skin-gold .turf-path:not(.turf-plus) { filter: drop-shadow(0 0 4px rgba(245,197,66,.85)); }
+.skin-gold #btn-skin.active, body:has(.skin-gold) #btn-skin.active { box-shadow: 0 0 0 2px #f5c542, 0 0 12px rgba(245,197,66,.6); }

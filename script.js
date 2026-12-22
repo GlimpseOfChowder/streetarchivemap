@@ -215,6 +215,11 @@
   PLUS_STYLES.cosmic = "Cosmic Blue"; PLUS_STYLES.academy = "Gold Academy";   // update-69/70 event looks
   PLUS_STYLES.thunder = "Thunder Strike"; PLUS_STYLES.shield = "Force Field"; PLUS_STYLES.portal = "Mystic Portal";
   var EVENT_LOOKS = ["emerald", "cosmic", "academy", "thunder", "shield", "portal"];
+  // 🔥 Ember pack (update-77, Dec 22): premium crew look 'ember' (₱299, own forever), on sale from Mon Dec 28, 6 AM Manila.
+  // Members of a crew that owns it also get the Shattered World map skin. Not an event look, not in the event bundle.
+  // Add ?embersale=1 to the address to test the shop before then.
+  PREMIUM.ember = 299; PLUS_STYLES.ember = "Ember";
+  var EMBER_SALE = /[?&]embersale=1\b/.test(location.search) || Date.now() >= Date.parse("2026-12-28T06:00:00+08:00");
   var EV_BUNDLE = function () { return Date.now() < Date.parse("2026-12-21T06:00:00+08:00") ? 499 : 999; };   // all 6 event looks (update-70)   // renamed from "Iron Emerald" (Dec 17); the id stays "emerald"
   function regLooks(l) { return (l || []).filter(function (k) { return !PREMIUM[k]; }); }
   function lookOpen(c, k) { return !!(c && c.plus && ((c.plus.monthly && !PREMIUM[k]) || (c.plus.owned || PLUS_OWNED[c.id] || []).indexOf(k) > -1)); }
@@ -227,7 +232,7 @@
   // Event looks leave the shop when the event ends (Dec 21, 6 AM). Crews that own one still see and wear it.
   // To sell them again later: move this date, or add ?evsale=1 to the address to test.
   var EV_SALE = /[?&]evsale=1\b/.test(location.search) || Date.now() < Date.parse("2026-12-21T06:00:00+08:00");
-  function lookShown(k, c) { return !PREMIUM[k] || EV_SALE || !!(c && plusOwned(c.id).indexOf(k) > -1); }
+  function lookShown(k, c) { return !PREMIUM[k] || (k === "ember" ? EMBER_SALE : EV_SALE) || !!(c && plusOwned(c.id).indexOf(k) > -1); }
   function sharedEvPicks(list) {   // the different event looks picked by the crews on a shared turf (none if anyone opted out)
     if (!list.every(function (c) { return !c.event_optout; })) return [];
     return list.map(function (c) { return EVENT_LOOKS.indexOf(c.event_look) > -1 ? c.event_look : null; }).filter(function (k, i, a) { return k && a.indexOf(k) === i; });
@@ -463,7 +468,56 @@
         p["text-color"] = l.id === "water_name" ? "#4d6a78" : "#8d939c"; p["text-halo-color"] = "#0d0e11";
       }
     });
+    return skinOn() ? skinTune(st) : st;
+  }
+  // 🔥 Shattered World map skin (Dec 22): free for everyone until Mon Dec 28, 6 AM Manila; after that, members of crews
+  // that own the Ember pack. Night map only. Anyone can switch it off with the 🔥 button (saved on the device).
+  // Add ?skin=1 to the address to preview it any time.
+  var SKIN_FREE = /[?&]skin=1\b/.test(location.search) || Date.now() < Date.parse("2026-12-28T06:00:00+08:00");
+  // Two skins: 1 = Shattered World · Before (indigo sea, cyan expressways, orange fault lines), 2 = Shattered World · After (black and gold, white expressways)
+  var SKINS = {
+    1: { name: "Shattered World · Before", icon: "🔥", label: "#d6f6ff", halo: "#071020", waterLabel: "#b9a6ff", seam: "#ff6a00", line: "#ffd24a", country: "#ff6a00",
+      tune: { background: "#0b1020", water: "#1a0f3d", waterway: "#3b2a8a", landuse_residential: "#111a2e", landcover_wood: "#111a2e", landuse_park: "#111a2e",
+        building: "#18223a", highway_path: "#1f3550", highway_minor: "#1f3550", highway_major_casing: "#0d1a2a", highway_major_inner: "#2f6f8f", highway_major_subtle: "#2f6f8f",
+        highway_motorway_casing: "#0d3a4a", highway_motorway_subtle: "#7df9ff", highway_motorway_inner: "#7df9ff" } },
+    2: { name: "Shattered World · After", icon: "👑", label: "#f3ead2", halo: "#0b0a07", waterLabel: "#c9a94e", seam: "#f5c542", line: "#fffbea", country: "#f5c542",
+      tune: { background: "#0b0a07", water: "#2b2414", waterway: "#3a3220", landuse_residential: "#100f0b", landcover_wood: "#100f0b", landuse_park: "#100f0b",
+        building: "#1d1b15", highway_path: "#3a3426", highway_minor: "#3a3426", highway_major_casing: "#1a1711", highway_major_inner: "#9a8148", highway_major_subtle: "#9a8148",
+        highway_motorway_casing: "#6b5a2a", highway_motorway_subtle: "#fffaf0", highway_motorway_inner: "#fffaf0" } }
+  };
+  var NIGHT_GL = null, NIGHT_RAW = null, skinShown = null;
+  function skinAvail() {
+    if (SKIN_FREE) return true;
+    return Object.keys(MY || {}).some(function (id) { return memberOf(id) && plusOwned(id).indexOf("ember") > -1; });
+  }
+  function skinPick() { var v = store.get("skin", 1); return SKINS[v] ? v : v === 0 ? 0 : 1; }   // 1, 2, or 0 = off
+  function skinOn() { return skinAvail() ? skinPick() : 0; }
+  function skinTune(st) {   // recolour the night map; province borders become glowing seams
+    var K = SKINS[skinOn()], ls = st.layers || [], bi = -1;
+    ls.forEach(function (l, i) {
+      var p = l.paint || (l.paint = {}), c = K.tune[l.id];
+      if (c) p[l.type === "background" ? "background-color" : l.type === "fill" ? "fill-color" : "line-color"] = c;
+      if (l.type === "symbol" && p["text-color"] !== undefined) { p["text-color"] = l.id === "water_name" ? K.waterLabel : K.label; p["text-halo-color"] = K.halo; }
+      if (l.id === "boundary_state") { bi = i; p["line-color"] = K.line; p["line-width"] = ["interpolate", ["linear"], ["zoom"], 5, 1.5, 10, 3, 14, 4]; p["line-dasharray"] = [3, 1.5]; p["line-opacity"] = 1; }
+      if (/^boundary_country/.test(l.id)) { p["line-color"] = K.country; p["line-width"] = 3; }
+    });
+    if (bi > -1) {
+      var b = ls[bi], seam = { id: "seam_glow", type: "line", source: b.source, "source-layer": b["source-layer"], layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": K.seam, "line-width": ["interpolate", ["linear"], ["zoom"], 5, 6, 10, 16, 14, 24], "line-blur": ["interpolate", ["linear"], ["zoom"], 5, 5, 10, 12], "line-opacity": 0.6 } };
+      if (b.filter) seam.filter = b.filter; if (b.minzoom != null) seam.minzoom = b.minzoom;
+      ls.splice(bi, 0, seam);
+    }
     return st;
+  }
+  function skinSync() {
+    var avail = skinAvail(), on = avail ? skinPick() : 0, b = $("#btn-skin");
+    if (b) { b.hidden = !avail; b.classList.toggle("active", !!on); b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.title = "Map look: " + (on ? SKINS[on].name : "normal") + " (tap to change)"; b.firstElementChild.textContent = SKINS[on || 1].icon; }
+    var night = BASEMAPS[baseIdx] && BASEMAPS[baseIdx].cls === "style-night", ct = map.getContainer();
+    ct.classList.toggle("skin-on", !!on && night); ct.classList.toggle("skin-gold", on === 2 && night);
+    if (NIGHT_GL && NIGHT_RAW && skinShown !== on) {
+      try { var mm = NIGHT_GL.getMaplibreMap(); if (mm) { mm.setStyle(tuneNight(JSON.parse(NIGHT_RAW))); skinShown = on; } } catch (e) {}
+    }
   }
   function nightLayer() {
     var g = L.layerGroup(), done = false;
@@ -476,9 +530,10 @@
         return fetch("https://tiles.openfreemap.org/styles/dark").then(function (r) { if (!r.ok) throw new Error("style"); return r.json(); });
       }).then(function (st) {
         if (done) return;
+        NIGHT_RAW = JSON.stringify(st); skinShown = skinOn();
         var gl = L.maplibreGL({ style: tuneNight(st), attribution: OFM_ATTR });
         g.addLayer(gl);   // throws here if the device has no WebGL
-        done = true;
+        NIGHT_GL = gl; done = true; skinSync();
       }).catch(function () { glLibs = null; fallback(); }).then(function () { g._busy = false; });
     });
     return g;
@@ -504,7 +559,21 @@
     }
   }
   setBase(baseIdx);
-  $("#btn-layer").onclick = function () { setBase((baseIdx + 1) % BASEMAPS.length, true); };
+  $("#btn-layer").onclick = function () { setBase((baseIdx + 1) % BASEMAPS.length, true); skinSync(); };
+  $("#btn-skin").onclick = function () {
+    var nightNow = BASEMAPS[baseIdx].cls === "style-night", cur = skinPick();
+    var next = !nightNow && cur ? cur : cur === 1 ? 2 : cur === 2 ? 0 : 1;   // Before -> After -> off
+    store.set("skin", next);
+    if (next && !nightNow) setBase(0);
+    skinSync();
+    var n = $("#layer-name"); n.textContent = next ? SKINS[next].name : "Normal map"; n.classList.add("show");
+    clearTimeout(setBase.t); setBase.t = setTimeout(function () { n.classList.remove("show"); }, 1400);
+  };
+  skinSync();
+  if (SKIN_FREE && !store.get("skinHint", 0)) setTimeout(function () {
+    store.set("skinHint", 1);
+    toast("🔥 Shattered World is here", "The map wears a free event look for everyone until Monday. Tap 🔥 on the right to see the world After, or go back to the normal map.", 9000);
+  }, 7000);
 
   // Dec 17 (perf): the event looks' SVG animations run on our own ~12 fps clock instead of 60 fps, only when zoomed in,
   // and stop while the map is being dragged/zoomed or the app is in the background.
@@ -660,6 +729,19 @@
       }
       return { fillColor: "url(#" + id + ")", color: "#fdba74", weight: 3, opacity: 0.95, dashArray: "8 6", className: "turf-plus turf-portal" };
     }
+    if (st === "ember") {   // 🔥 Ember (update-77): charred centre, glowing rim, cracked molten edge, embers drifting up
+      stops(svgEl("radialGradient", { id: id + "-g" }, defs), [["0", "#1a0a05", 0.18], ["0.6", "#7c2d12", 0.28], ["0.86", "#ea580c", 0.5], ["0.96", "#fbbf24", 0.7], ["1", "#dc2626", 0.75]]);
+      var ep = bboxPat(); svgEl("rect", { width: 1, height: 1, fill: "url(#" + id + "-g)" }, ep);
+      for (var ei = 0; ei < 14; ei++) {
+        var ex = (0.2 + ((ei * 0.379) % 0.6)).toFixed(3), ey = 0.62 + ((ei * 0.211) % 0.28);
+        var es = svgEl("circle", { cx: ex, cy: ey.toFixed(3), r: (0.006 + (ei % 3) * 0.003).toFixed(3), fill: ei % 2 ? "#fbbf24" : "#ff6a00", opacity: "0" }, ep);
+        var edur = (2.6 + (ei % 5) * 0.5) + "s", ebg = ((ei * 0.53) % 3).toFixed(2) + "s";
+        anim(es, { attributeName: "cy", values: ey.toFixed(3) + ";" + (ey - 0.4).toFixed(3), dur: edur, begin: ebg });
+        anim(es, { attributeName: "opacity", values: "0;0.95;0", dur: edur, begin: ebg });
+      }
+      stops(svgEl("linearGradient", { id: id + "-s", x1: "0", y1: "0", x2: "1", y2: "1" }, defs), [["0", "#fbbf24"], ["0.5", "#ff6a00"], ["1", "#dc2626"]]);
+      return { fillColor: "url(#" + id + ")", color: "url(#" + id + "-s)", weight: 4, opacity: 1, dashArray: "18 3 5 3", className: "turf-plus turf-ember" };
+    }
     if (st === "smoke") {
       if (!document.getElementById("sa-smoke-1")) {   // shared filters: wavy, blurred edge like tire smoke — 3 strengths, picked by on-screen size (fitSmoke)
         [["0.05", 10, 2.2], ["0.025", 22, 3], ["0.013", 42, 4.5]].forEach(function (v, i) {
@@ -767,6 +849,7 @@
       turfLayer.addLayer(t._base);
     }
     turfLayer.addLayer(shape);
+    if (shape._path) shape._path.classList.add("turf-path");   // Dec 22: Shattered World gives plain turfs an ember glow
     if (evStyles) evCycleAdd(shape, evStyles);
     if (solo && solo.plus && shape._path) { shape._path.style.setProperty("--c", solo.color); shape._path.style.setProperty("--c2", solo.plus.color2 || solo.color); }
 
@@ -2568,11 +2651,11 @@
     }).catch(function () {});
   }
   function loadMyCrews() {
-    if (!AUTH_ON || !authValid()) { MY = {}; renderMyCrews(); return Promise.resolve(); }
+    if (!AUTH_ON || !authValid()) { MY = {}; skinSync(); renderMyCrews(); return Promise.resolve(); }
     return api({ action: "my_crews" }).then(function (r) {
       if (!r.ok) return;
       MY = {}; (r.items || []).forEach(function (x) { MY[x.crew_id] = x; });
-      renderMyCrews(); if (!editing) renderHostOptions(); updateVisibilityField();
+      skinSync(); renderMyCrews(); if (!editing) renderHostOptions(); updateVisibilityField();
     }).catch(function () {});
   }
   var ROLE_LABEL = { owner: "Owner", admin: "Crew admin", member: "Member" };
@@ -2704,7 +2787,7 @@
     var ae = document.activeElement;   // don't rebuild while they're dragging the colour picker in the bar
     if (ae && chip.contains(ae) && ae.matches("[data-plus-c2],[data-plus-c1]")) return;
     var oldRow = chip.querySelector(".pp-looks"), keepX = oldRow ? oldRow.scrollLeft : 0;   // phones: don't jump back to the first look (Dec 16)
-    var short = { neon: "Neon", carbon: "Carbon", checker: "Checker", twotone: "Two-tone", burnout: "Burnout", smoke: "Smoke", tacho: "Tacho", stripes: "Stripes", underglow: "Underglow", chameleon: "Chameleon", emerald: "✦ Steel Sovereign", cosmic: "✦ Cosmic Blue", academy: "✦ Gold Academy", thunder: "✦ Thunder Strike", shield: "✦ Force Field", portal: "✦ Mystic Portal" };
+    var short = { neon: "Neon", carbon: "Carbon", checker: "Checker", twotone: "Two-tone", burnout: "Burnout", smoke: "Smoke", tacho: "Tacho", stripes: "Stripes", underglow: "Underglow", chameleon: "Chameleon", emerald: "✦ Steel Sovereign", cosmic: "✦ Cosmic Blue", academy: "✦ Gold Academy", thunder: "✦ Thunder Strike", shield: "✦ Force Field", portal: "✦ Mystic Portal", ember: "🔥 Ember" };
     chip.innerHTML = "<span class='pp-eye' title='Preview — only you see this'>👀</span><div class='pp-looks'>" + Object.keys(PLUS_STYLES).filter(function (k) { return lookShown(k, crewById[PLUSPREV.crewId]); }).map(function (k) {
         return "<button type='button' class='pp-look" + (k === PLUSPREV.style ? " on" : "") + "' data-plus-prev-pick='" + k + "'>" + short[k] + "</button>";
       }).join("") + "</div>" +
@@ -2750,7 +2833,7 @@
     if (c && c._pos) map.flyTo(c._pos, Math.max(map.getZoom(), 12));
   });
   function plusLead(id) { return runsCrew(id) || ROLE.admin; }   // owner / crew admin / site admin; other members preview, suggest and gift (update-64)
-  function premBtnStyle(id) { var k = plusPick.style; return PREMIUM[k] && plusOwned(id).indexOf(k) < 0 ? k : ""; }   // update-69
+  function premBtnStyle(id) { var k = plusPick.style; return PREMIUM[k] && k !== "ember" && plusOwned(id).indexOf(k) < 0 ? k : ""; }   // update-69
   function premBtnText(id) { var k = premBtnStyle(id); return k ? (plusLead(id) ? "✦ Own " : "🎁 Gift ") + PLUS_STYLES[k] + " · ₱" + PREMIUM[k] : ""; }
   function plusLookBtnText(id) { return plusOwned(id).indexOf(plusPick.style) > -1 || PREMIUM[plusPick.style] ? "" : (plusLead(id) ? "♾ Own " : "🎁 Gift ") + (PLUS_STYLES[plusPick.style] || "this look") + " · ₱" + PLUS_LOOK; }
   var LOOKIDEAS = {};   // crew id -> [{ style, n, last_name, mine }]
@@ -2801,7 +2884,8 @@
       var orders = r && r.ok ? r.items : [], pend = orders.filter(function (o) { return o.status === "pending"; });
       var h = "", tag;
       var owned = plusOwned(id), reg = regLooks(owned), monthly = !!(c.plus && c.plus.monthly), allOwned = reg.length >= LOOK_N;
-      var prem = EV_SALE ? Object.keys(PREMIUM).filter(function (k) { return owned.indexOf(k) < 0; }) : [];   // premium looks still for sale
+      var prem = EV_SALE ? EVENT_LOOKS.filter(function (k) { return owned.indexOf(k) < 0; }) : [];   // premium looks still for sale
+      var emberBuy = EMBER_SALE && owned.indexOf("ember") < 0;   // update-77
       // fair upgrade (update-43): never more than ₱499 in total — the database charges ₱499 minus what was already paid for looks
       var paid = orders.filter(function (o) { return o.status === "confirmed" && (o.plan === "look" || o.plan === "bundle"); })
         .reduce(function (t, o) { return t + (+o.amount_php || 0); }, 0);
@@ -2821,23 +2905,25 @@
           "<li><b>₱" + PLUS_PRICE + "</b> · try the " + LOOK_N + " looks for 30 days</li></ul>";
       if (prem.length) h += "<p class='small plus-prem-note'>✦ <b>Event looks:</b> " + prem.map(function (k) { return esc(PLUS_STYLES[k]); }).join(", ") +
         " · ₱299 each, or <b>all 6 for ₱" + evBundle + "</b>" + (EV_BUNDLE() === 499 ? " (event price)" : "") + ". Own them forever. Not part of the " + LOOK_N + "-look deal or the 30 days. Tap one to preview.</p>";
+      if (emberBuy) h += "<p class='small plus-prem-note plus-ember-note'>🔥 <b>Ember pack</b> · ₱299, yours forever: the glowing Ember turf look that everyone sees, plus both Shattered World maps (Before and After) for your crew's members. Tap Ember to preview it.</p>";
       h += "<p class='muted small'>" + (c.plus ? "Tap a look to preview it on the map — ✓ = yours." : "Tap a look to preview it on your crew's turf:") + "</p>" + plusSwatches(plusPick.style, c) +
         "<div class='plus-prev-note'" + (PLUSPREV && PLUSPREV.crewId === id ? "" : " hidden") + ">👀 Previewing <b>" + (PLUSPREV && PLUSPREV.crewId === id ? esc(PLUS_STYLES[PLUSPREV.style]) : "") + "</b> on your turf — only you see this. " +
         "<button type='button' class='btn sm' data-plus-prev-go>See it on the map</button> <button type='button' class='btn sm' data-plus-prev-stop>Stop preview</button></div>";
       if (lead && c.plus) h += "<div class='crew-actions'><button class='btn sm btn-accent' data-plus-save='" + esc(id) + "'>Save look</button></div>" + turfLooksBox(c);
       if (!lead) h += "<div class='crew-actions plus-macts' data-plus-macts='" + esc(id) + "'>" + memberActs(id) + "</div>" +
         "<p class='small' data-plus-prof-row" + (PREMIUM[plusPick.style] ? " hidden" : "") + "><button type='button' class='btn sm' data-plus-to-profile>👤 Wear this look on my profile</button></p>";
-      if (canBuy && (!allOwned || prem.length) && !pend.length) {
+      if (canBuy && (!allOwned || prem.length || emberBuy) && !pend.length) {
         var lt = plusLookBtnText(id), g = lead ? "♾ " : "🎁 Gift ";
         h += (lead ? "" : "<p class='small plus-gift-note'>🎁 <b>Gifts</b> go to " + esc(c.name) + ": they unlock looks for the crew, and its leaders choose which look the crew wears. No refunds once confirmed.</p>") +
           "<label class='plus-gname'>Your GCash name (so we can match the payment)<input data-plus-gname maxlength='60' placeholder='e.g. Juan D.'></label>" +
           "<div class='crew-actions plus-buys'>" +
+          (emberBuy ? "<button class='btn sm btn-accent plus-buy-ember' data-ember data-plus-buy='" + esc(id) + "' data-plan='premium' data-style='ember' data-price='299'>" + (lead ? "🔥 Get the Ember pack" : "🎁 Gift the Ember pack") + " · ₱299</button>" : "") +
           (prem.length ? "<button class='btn sm btn-accent plus-buy-prem' data-plus-buy='" + esc(id) + "' data-plan='ev_bundle' data-style='emerald' data-price='" + evBundle + "'>" + (lead ? "✦ All 6 event looks" : "🎁 Gift all 6 event looks") + " · ₱" + evBundle + (EV_BUNDLE() === 499 ? " · event price" : "") + "</button>" : "") +
           (prem.length ? "<button class='btn sm btn-accent plus-buy-prem' data-plus-buy='" + esc(id) + "' data-plan='premium' data-style='" + esc(premBtnStyle(id)) + "' data-price='299'" + (premBtnStyle(id) ? "" : " hidden") + ">" + esc(premBtnText(id)) + "</button>" : "") +
           (allOwned ? "" : (reg.length ? "" : "<button class='btn sm btn-accent' data-plus-buy='" + esc(id) + "' data-plan='look' data-price='" + PLUS_LOOK + "'" + (lt ? "" : " hidden") + ">" + esc(lt) + "</button>") +
           "<button class='btn sm btn-accent' data-plus-buy='" + esc(id) + "' data-plan='bundle' data-price='" + bundlePrice + "'>" + g + (reg.length ? "Unlock all " + LOOK_N : (lead ? "All " : "all ") + LOOK_N + " looks") + " · ₱" + bundlePrice + "</button>" +
           (owned.length ? "" : "<button class='btn sm' data-plus-buy='" + esc(id) + "' data-plan='monthly' data-price='" + PLUS_PRICE + "'>" + (lead ? "" : "🎁 Gift ") + "30 days · ₱" + PLUS_PRICE + "</button>")) + "</div>";
-      } else if (!canBuy && (!allOwned || prem.length)) h += "<p class='muted small'>Get Crew Plus on the website: streetarchivemap.com</p>";
+      } else if (!canBuy && (!allOwned || prem.length || emberBuy)) h += "<p class='muted small'>Get Crew Plus on the website: streetarchivemap.com</p>";
       if (pend.length) h += pend.map(plusOrderCard).join("");
       tag = pend.length ? "<span class='plus-tag wait'>Waiting for payment</span>"
         : allOwned ? "<span class='plus-tag on'>♾ All looks" + (owned.length > reg.length ? " ✦" : "") + "</span>" : owned.length ? "<span class='plus-tag on'>♾ " + owned.length + " look" + (owned.length > 1 ? "s" : "") + "</span>"
@@ -3036,7 +3122,7 @@
       }
       var lb = $("[data-plus-buy][data-plan='look']");
       if (lb) { var t = plusLookBtnText(lb.dataset.plusBuy); lb.textContent = t; lb.hidden = !t; lb.classList.remove("confirm"); }
-      var pb = $("[data-plus-buy][data-plan='premium']");
+      var pb = $("[data-plus-buy][data-plan='premium']:not([data-ember])");
       if (pb) { var pk = premBtnStyle(pb.dataset.plusBuy); pb.dataset.style = pk; pb.textContent = premBtnText(pb.dataset.plusBuy); pb.hidden = !pk; pb.classList.remove("confirm"); }
       var ma = $("[data-plus-macts]"); if (ma) ma.innerHTML = memberActs(ma.dataset.plusMacts);
       var pr = $("[data-plus-prof-row]"); if (pr) pr.hidden = !!PREMIUM[plusPick.style];
