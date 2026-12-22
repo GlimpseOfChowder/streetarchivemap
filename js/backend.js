@@ -690,7 +690,7 @@
   var ALBUM_HOST = /^https:\/\/([a-z0-9-]+\.)*(facebook\.com|fb\.com|fb\.watch|instagram\.com|drive\.google\.com|photos\.google\.com|photos\.app\.goo\.gl|youtube\.com|youtu\.be|tiktok\.com)(\/[^\s"'<>]*)?$/i;
   function mediaList() {   // the Media tab: everyone with the tag (small rows, tiny avatars)
     return ready.then(function () {
-      return sb.from("profiles").select("id,display_name,avatar_url,links,link,media_area,media_kinds,media_name,look_style,look_color,look_color2,look_plain").eq("is_media", true).order("display_name").limit(300);
+      return sb.from("profiles").select("id,display_name,avatar_url,links,link,media_area,media_kinds,media_name,look_style,look_color,look_color2,look_plain").eq("is_media", true).eq("media_hidden", false).order("display_name").limit(300);   // update-78: hidden test accounts stay out of the Media tab
     }).then(function (r) {
       if (r.error) throw r.error;
       return { ok: true, items: r.data.map(function (p) {
