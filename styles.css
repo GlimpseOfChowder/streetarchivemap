@@ -1651,3 +1651,5 @@ body.lb-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .turf-anim .turf-ember { animation: none !important; } }
 .skin-gold .turf-path:not(.turf-plus) { filter: drop-shadow(0 0 4px rgba(245,197,66,.85)); }
 .skin-gold #btn-skin.active, body:has(.skin-gold) #btn-skin.active { box-shadow: 0 0 0 2px #f5c542, 0 0 12px rgba(245,197,66,.6); }
+/* Dec 22: glow filters are costly to redraw every frame — drop them while the map is being dragged or zoomed */
+.map-moving .turf-path, .map-moving .turf-ember { filter: none !important; }

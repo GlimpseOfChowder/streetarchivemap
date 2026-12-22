@@ -588,8 +588,8 @@
       if (!on && smilTimer) { clearInterval(smilTimer); smilTimer = null; }
     } catch (e) {}
   }
-  map.on("movestart zoomstart", function () { mapMoving = true; smilSet(); });
-  map.on("moveend", function () { mapMoving = false; smilSet(); });
+  map.on("movestart zoomstart", function () { mapMoving = true; map.getContainer().classList.add("map-moving"); smilSet(); });   // Dec 22: glows off while moving (smoother)
+  map.on("moveend", function () { mapMoving = false; map.getContainer().classList.remove("map-moving"); smilSet(); });
   document.addEventListener("visibilitychange", smilSet);
   function updateLabels() {
     map.getContainer().classList.toggle("show-labels", map.getZoom() >= LABEL_ZOOM);
