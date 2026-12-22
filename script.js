@@ -2389,7 +2389,7 @@
           (waiting ? "<button class='btn sm btn-accent' data-media-decide='" + esc(m.id) + "' data-ok='1'>Approve</button><button class='btn sm' data-media-decide='" + esc(m.id) + "' data-ok='0'>Decline</button>"
                    : "<button class='btn sm btn-danger' data-media-decide='" + esc(m.id) + "' data-ok='0'>Remove</button>") + "</div></li>";
       };
-      $("#admin-list").innerHTML = "<li class='muted small'>Check their socials first. Approved media get the 📷 badge, a spot in the Media tab and can add album links to meets they pulled up to.</li>" +
+      $("#admin-list").innerHTML = "<li class='muted small'>Check their socials first. Approved media get the 📷 badge, a spot in the Media tab and can add album links to meets they pulled up to, or to any public meet up to 30 days after it.</li>" +
         (mediaAdmin.waiting.length ? mediaAdmin.waiting.map(function (m) { return mrow(m, true); }).join("") : "<li class='muted'>No applications waiting.</li>") +
         (mediaAdmin.approved.length ? "<li class='admin-acc-li'><details class='admin-acc' data-media-acc" + (mediaAccOpen ? " open" : "") + "><summary>Featured media <b>" + mediaAdmin.approved.length + "</b></summary>" +
           "<ul class='admin-acc-list'>" + mediaAdmin.approved.map(function (m) { return mrow(m, false); }).join("") + "</ul></details></li>" : "");
@@ -4290,7 +4290,10 @@
   }
   function canAddAlbum(e) {
     if (!authValid() || !auth) return false;
-    return e.by_id === auth.id || (!!(MYBASICS && MYBASICS.media) && MYRSVP[e.id] !== undefined);
+    if (e.by_id === auth.id) return true;
+    if (!(MYBASICS && MYBASICS.media)) return false;
+    // update-79: media who pulled up, or any public meet that started within the last 30 days
+    return MYRSVP[e.id] !== undefined || (e.visibility !== "crew" && e.startD && e.startD.getTime() > Date.now() - 30 * 864e5);
   }
   function albumInner(e) {
     var items = ALBUMS[e.id], me = auth && authValid() ? auth.id : "";
