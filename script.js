@@ -6166,7 +6166,7 @@
     ctx.fillStyle = light; ctx.fillRect(x, y, size, size); ctx.fillStyle = dark;
     for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect(Math.floor(x + (c + pad) * cell), Math.floor(y + (r + pad) * cell), Math.ceil(cell), Math.ceil(cell));
   }
-  function loadImg(src) {   // images for canvas without "tainting" it (logos come from Supabase storage)
+  function loadCardImg(src) {   // share card: images for canvas without "tainting" it (logos come from Supabase storage). Dec 23: renamed — it used to share the name loadImg with the photo cropper's loader and replaced it, which broke every photo upload
     return fetch(src, { mode: "cors" }).then(function (r) { if (!r.ok) throw 0; return r.blob(); })
       .then(function (b) { return createImageBitmap(b); }).catch(function () { return null; });
   }
@@ -6219,7 +6219,7 @@
     toast("Making the card…", "", 2000);
     var host = crewById[e.host], cv = document.createElement("canvas"); cv.width = 1080; cv.height = 1350;
     var ctx = cv.getContext("2d"), Y = "#ffd400";
-    Promise.all([loadQR(), loadImg("club_logos/site_logo.png"), host && host.logo ? loadImg(thumb(host.logo)) : Promise.resolve(null), meetWeather(e),
+    Promise.all([loadQR(), loadCardImg("club_logos/site_logo.png"), host && host.logo ? loadCardImg(thumb(host.logo)) : Promise.resolve(null), meetWeather(e),
                  document.fonts && document.fonts.load ? document.fonts.load("700 80px Rajdhani").catch(function () {}) : null]).then(function (r) {
       var logo = r[1], hlogo = r[2], w = r[3];
       // background
