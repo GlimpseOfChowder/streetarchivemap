@@ -144,10 +144,19 @@
     return { id: c.id, name: c.name, area: c.area, color: c.color, radius_km: c.radius_km, turf_fixed_km: c.turf_fixed_km, lat: c.lat, lng: c.lng,
              logo: c.logo_url, link: c.link, links: linksOf(c), tags: (c.tags || []).join(", "), verified: !!c.verified, club: c.club_type || "car", event_optout: !!c.event_optout, event_look: c.event_look || null };
   }
+  // update-82: media can post a meet under their media name. map_data() already swaps the name; the fallback
+  // queries below do the same here (only when the poster is approved media and has a media name).
+  function authorOf(m) {
+    var a = m.author || {};
+    if (a.as_media) return { name: a.display_name || "", media: true };
+    if (m.post_as_media && a.is_media && a.media_name) return { name: a.media_name, media: true };
+    return { name: a.display_name || "", media: false };
+  }
   function mapMeet(m) {
+    var au = authorOf(m);
     return { id: m.id, title: m.title, type: m.type, audience: m.audience || "all", route: Array.isArray(m.route) ? m.route : null, host: m.host_crew || "", visibility: m.visibility,
              start: toLocal(m.start_at), end: toLocal(m.end_at), place: m.place, lat: m.lat, lng: m.lng,
-             details: m.details, link: m.link, by_id: m.created_by || "", by: m.author && m.author.display_name ? m.author.display_name : "" };
+             details: m.details, link: m.link, by_id: m.created_by || "", by: au.name, by_media: au.media, post_as_media: !!m.post_as_media };
   }
   function mapPlace(p) {
     return { id: p.id, name: p.name, category: p.category, tags: (p.tags || []).join(", "), area: p.area,
@@ -169,7 +178,7 @@
         sb.from("crews").select("id,name,area,color,radius_km,turf_fixed_km,lat,lng,logo_url,link,links,tags,verified,club_type,event_optout,event_look").eq("status", "live").then(function (r) {   // turf_fixed_km = update-57
           return r.error ? sb.from("crews").select("id,name,area,color,radius_km,lat,lng,logo_url,link,links,tags,verified,club_type").eq("status", "live") : r;
         }),
-        sb.from("meets").select("id,title,type,audience,route,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,created_by,author:created_by(display_name)").eq("status", "live")
+        sb.from("meets").select("id,title,type,audience,route,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,created_by,post_as_media,author:created_by(display_name,is_media,media_name)").eq("status", "live")
           .gte("start_at", new Date(Date.now() - 16 * 864e5).toISOString()),   // Dec 15: only meets the app can still show (past meets list = 14 days); older ones stay in the database
         sb.from("places").select("id,name,category,tags,area,lat,lng,phone,hours,link,details,photo_url").eq("status", "live"),
         sb.rpc("rsvp_counts"),
@@ -234,6 +243,7 @@
               start_at: start, end_at: fromLocal(d.end), place: clean(d.place, 120),
               lat: lat, lng: lng, details: clean(d.details, 500), link: url(d.link) };
       if (d.visibility != null) row.visibility = d.visibility === "crew" ? "crew" : "public";
+      if (d.post_as_media !== undefined) row.post_as_media = !!d.post_as_media;   // update-82
       row.audience = ["car", "motor", "all"].indexOf(d.audience) > -1 ? d.audience : "all";
       if (d.route !== undefined) row.route = cleanRoute(d.route);
       base = (slug(d.title) + "-" + d.start.slice(0, 10)).slice(0, 70);
@@ -302,7 +312,7 @@
       var it = { kind: d.kind, id: x.id, status: x.status, coords: [x.lat, x.lng] };
       if (d.kind === "meet") {
         it.title = x.title; it.type = x.type; it.audience = x.audience || "all"; it.route = Array.isArray(x.route) ? x.route : null; it.host = x.host_crew || ""; it.visibility = x.visibility;
-        it.start = toLocal(x.start_at); it.end = toLocal(x.end_at); it.place = x.place; it.details = x.details; it.link = x.link;
+        it.start = toLocal(x.start_at); it.end = toLocal(x.end_at); it.place = x.place; it.details = x.details; it.link = x.link; it.post_as_media = !!x.post_as_media; it.by_id = x.created_by || "";
       } else if (d.kind === "crew") {
         it.name = x.name; it.area = x.area; it.color = x.color; it.radius = x.radius_km; it.logo = x.logo_url;
         it.link = x.link; it.links = linksOf(x); it.tags = (x.tags || []).join(", "); it.club = x.club_type || "car";
@@ -468,9 +478,9 @@
   }
   // Your name + photo as saved in your profile (may differ from Google's).
   function myBasics() {
-    return sb.from("profiles").select("display_name,avatar_url" + (mediaOn() ? ",is_media" : "")).eq("id", uid()).maybeSingle().then(function (r) {
+    return sb.from("profiles").select("display_name,avatar_url" + (mediaOn() ? ",is_media,media_name" : "")).eq("id", uid()).maybeSingle().then(function (r) {
       if (r.error) throw r.error;
-      return { ok: true, name: r.data ? r.data.display_name : "", avatar: r.data ? r.data.avatar_url : "", media: !!(r.data && r.data.is_media) };
+      return { ok: true, name: r.data ? r.data.display_name : "", avatar: r.data ? r.data.avatar_url : "", media: !!(r.data && r.data.is_media), media_name: (r.data && r.data.media_name) || "" };
     });
   }
   function uploadCarPhoto(d) {
@@ -944,7 +954,7 @@
   function crewPanel(d) {
     return Promise.all([
       sb.from("crew_members").select("user_id,role,status,created_at,profile:user_id(display_name,avatar_url,look_style,look_color,look_color2,look_plain)").eq("crew_id", d.crew_id).order("created_at"),
-      sb.from("meets").select("id,title,start_at,end_at,status,visibility,created_by,author:created_by(display_name)").eq("host_crew", d.crew_id).order("start_at", { ascending: false }).limit(30)
+      sb.from("meets").select("id,title,start_at,end_at,status,visibility,created_by,post_as_media,author:created_by(display_name,is_media,media_name)").eq("host_crew", d.crew_id).order("start_at", { ascending: false }).limit(30)
     ]).then(function (res) {
       res.forEach(function (r) { if (r.error) throw r.error; });
       var ids = res[0].data.filter(function (m) { return m.status === "active"; }).map(function (m) { return m.user_id; });
@@ -959,7 +969,7 @@
         }),
         meets: res[1].data.map(function (m) {
           return { id: m.id, title: m.title, start: toLocal(m.start_at), end: m.end_at ? toLocal(m.end_at) : "", status: m.status, visibility: m.visibility,
-                   by: m.author && m.author.display_name ? m.author.display_name : "", mine: m.created_by === uid() };
+                   by: authorOf(m).name, by_media: authorOf(m).media, mine: m.created_by === uid() };
         }) };
     });
   }
@@ -1106,7 +1116,7 @@
     my_crews: function (d) { return { ok: true, items: (d.crews || []).map(function (x) {
       return { crew_id: x.crew_id, role: x.role, status: x.status, name: x.name || x.crew_id, logo: x.logo_url || "", color: x.color || "", crew_status: x.crew_status || "", requests: Number(x.requests) || 0 }; }) }; },
     my_rsvps: function (d) { return { ok: true, items: d.rsvps || {} }; },
-    my_basics: function (d) { var b = d.basics || {}; return { ok: true, name: b.display_name || "", avatar: b.avatar_url || "", media: mediaOn() && !!b.is_media }; },
+    my_basics: function (d) { var b = d.basics || {}; return { ok: true, name: b.display_name || "", avatar: b.avatar_url || "", media: mediaOn() && !!b.is_media, media_name: b.media_name || "" }; },
     mine: function (d) { return { ok: true, items: (d.mine || []).slice(0, 50).map(function (x) {
       return { kind: x.kind, id: x.id, label: x.label, approved: x.status === "live", archived: x.status === "archived", flagged: x.status === "flagged", submitted_at: x.submitted_at }; }) }; },
     my_follows: function (d) { return { ok: true, ids: d.follows || [] }; },
