@@ -5945,7 +5945,7 @@
   // ===== Dec 22: weather on meets · QR codes · shareable meet cards (no Supabase use) =====
   var SITE_URL = "https://streetarchivemap.com/";
   function meetById(id) { return ALL_EVENTS.filter(function (x) { return x.id === id; })[0] || null; }
-  // --- Weather (Open-Meteo, free, no key). Only for meets in the next 14 days. Cached 2 hours per meet. ---
+  // --- Weather (Open-Meteo, free, no key). Only for meets in the next 7 days. Cached 2 hours per meet. ---
   var WX = {}, WX_ICON = function (c) {
     return c === 0 ? "☀️" : c <= 2 ? "🌤" : c === 3 ? "☁️" : c <= 48 ? "🌫" : c <= 57 ? "🌦" : c <= 67 ? "🌧" : c <= 77 ? "🌨" : c <= 82 ? "🌧" : c <= 99 ? "⛈" : "🌡";
   };
@@ -5953,7 +5953,7 @@
   function meetWeather(e) {
     if (!e || !e.startD || meetOver(e) || !e.coords) return Promise.resolve(null);
     var ahead = e.startD.getTime() - Date.now();
-    if (ahead > 14 * 86400e3) return Promise.resolve({ far: true });
+    if (ahead > 7 * 86400e3) return Promise.resolve({ far: true });
     var key = "wx:" + e.id, c = WX[e.id] || store.get(key, null);
     if (c && Date.now() - c.ts < 2 * 3600e3) return Promise.resolve(c);
     var day = manilaDay(e.startD);
@@ -5976,7 +5976,7 @@
     var e = meetById(box.dataset.wx); if (!e) return;
     meetWeather(e).then(function (w) {
       if (!w) return;
-      box.innerHTML = w.far ? "<span class='muted'>🌤 Forecast shows up 2 weeks before the meet</span>" : wxText(w) + " <span class='muted'>at start time</span>";
+      box.innerHTML = w.far ? "<span class='muted'>🌤 Forecast shows up a week before the meet</span>" : wxText(w) + " <span class='muted'>at start time</span>";
       box.hidden = false;
       var pp = map._popup; if (pp && pp.isOpen() && pp._updateLayout) { pp._updateLayout(); pp._updatePosition(); }
     });
@@ -6052,7 +6052,7 @@
     toast("Making the card…", "", 2000);
     var host = crewById[e.host], cv = document.createElement("canvas"); cv.width = 1080; cv.height = 1350;
     var ctx = cv.getContext("2d"), Y = "#ffd400";
-    Promise.all([loadQR(), loadImg("logo.png"), host && host.logo ? loadImg(thumb(host.logo)) : Promise.resolve(null), meetWeather(e),
+    Promise.all([loadQR(), loadImg("club_logos/site_logo.png"), host && host.logo ? loadImg(thumb(host.logo)) : Promise.resolve(null), meetWeather(e),
                  document.fonts && document.fonts.load ? document.fonts.load("700 80px Rajdhani").catch(function () {}) : null]).then(function (r) {
       var logo = r[1], hlogo = r[2], w = r[3];
       // background
