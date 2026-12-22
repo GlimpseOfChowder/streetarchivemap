@@ -1756,10 +1756,11 @@
     setTimeout(function () { $("#new-badge").hidden = true; }, 4000);
   }
 
-  // Dec 22: 📸 badges on past meets that have album links (one small read; refreshed at most every 10 min)
+  // Dec 22: 📸 badges on past meets that have album links (one small read; refreshed at most once an hour,
+  // or straight away after this person adds / removes an album)
   var ALBUMN = {}, albumNAt = 0;
   function loadAlbumN() {
-    if (!MEDIA_ON || !BE || !BE.albumCounts || Date.now() - albumNAt < 6e5) return;
+    if (!MEDIA_ON || !BE || !BE.albumCounts || Date.now() - albumNAt < 36e5) return;
     albumNAt = Date.now();
     BE.albumCounts({ ids: PAST.map(function (e) { return e.id; }) }).then(function (r) {
       if (!r || !r.ok) return;
@@ -4339,7 +4340,7 @@
       save.disabled = true; save.textContent = "Saving…";
       api({ action: "album_save", meet_id: mid, url: inp.value }).then(function (r) {
         if (!r.ok) throw new Error(r.error);
-        toast("Album added 📸"); delete ALBUMS[mid]; loadAlbums(mid);
+        toast("Album added 📸"); delete ALBUMS[mid]; loadAlbums(mid); albumNAt = 0; loadAlbumN();
       }).catch(function (err) { save.disabled = false; save.textContent = "Save"; toast("Couldn't save", err.message); });
       return;
     }
@@ -4351,7 +4352,7 @@
     var meetId = del.dataset.meet;
     api({ action: "album_delete", id: del.dataset.albumDel }).then(function (r) {
       if (!r.ok) throw new Error(r.error);
-      toast("Album removed"); delete ALBUMS[meetId]; loadAlbums(meetId);
+      toast("Album removed"); delete ALBUMS[meetId]; loadAlbums(meetId); albumNAt = 0; loadAlbumN();
     }).catch(function (err) { toast("Couldn't remove", err.message); });
   });
 
