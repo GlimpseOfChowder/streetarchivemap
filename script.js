@@ -2333,9 +2333,10 @@
     if (!b.classList.contains("confirm")) { b.classList.add("confirm"); var was = b.textContent; b.textContent = "Tap again";
       setTimeout(function () { if (b.isConnected) { b.classList.remove("confirm"); b.textContent = was; } }, 4000); return; }
     b.disabled = true;
-    api({ action: "media_decide", user_id: b.dataset.mediaDecide, ok: ok }).then(function (r) {
+    var listed = b.dataset.listed !== "0";
+    api({ action: "media_decide", user_id: b.dataset.mediaDecide, ok: ok, listed: listed }).then(function (r) {
       if (!r.ok) throw new Error(r.error);
-      toast(ok ? "Approved 📷" : "Done"); MEDIALIST = null; loadAdmin();
+      toast(ok ? (listed ? "Approved 📷 · in the Media tab" : "Approved 📷 · unlisted") : "Done"); MEDIALIST = null; loadAdmin();
     }).catch(function (err) { b.disabled = false; toast("Couldn't save", err.message); });
   });
   // 📊 Stats (update-50): visits + active users per day, plus sign-ups / joins / rides / pull-ups / follows
@@ -2403,13 +2404,21 @@
         return "<li class='admin-item'><div class='ai-main'><span class='tag tag-type'>📷 Media</span><a href='#' data-profile='" + esc(m.id) + "'><b>" + esc(m.media_name || m.name) + "</b></a>" +
           (m.media_name ? " · " + esc(m.name) : "") + "<div class='muted'>" + esc([mediaKindsLabel(m.kinds), m.area].filter(Boolean).join(" · ") || "—") + "</div>" +
           socialRow(m.links, m.media_name || m.name) + (m.at ? "<div class='muted small'>applied " + esc(m.at) + "</div>" : "") + "</div><div class='ai-btns'>" +
-          (waiting ? "<button class='btn sm btn-accent' data-media-decide='" + esc(m.id) + "' data-ok='1'>Approve</button><button class='btn sm' data-media-decide='" + esc(m.id) + "' data-ok='0'>Decline</button>"
-                   : "<button class='btn sm btn-danger' data-media-decide='" + esc(m.id) + "' data-ok='0'>Remove</button>") + "</div></li>";
+          (waiting === true ? "<button class='btn sm btn-accent' data-media-decide='" + esc(m.id) + "' data-ok='1'>Approve</button>" +
+              "<button class='btn sm' data-media-decide='" + esc(m.id) + "' data-ok='1' data-listed='0' title='Album rights, but not in the Media tab'>Approve, unlisted</button>" +
+              "<button class='btn sm' data-media-decide='" + esc(m.id) + "' data-ok='0'>Decline</button>"
+            : waiting === "unlisted" ? "<button class='btn sm btn-accent' data-media-decide='" + esc(m.id) + "' data-ok='1'>List in Media tab</button>" +
+              "<button class='btn sm btn-danger' data-media-decide='" + esc(m.id) + "' data-ok='0'>Remove</button>"
+            : "<button class='btn sm' data-media-decide='" + esc(m.id) + "' data-ok='1' data-listed='0'>Unlist</button>" +
+              "<button class='btn sm btn-danger' data-media-decide='" + esc(m.id) + "' data-ok='0'>Remove</button>") + "</div></li>";
       };
-      $("#admin-list").innerHTML = "<li class='muted small'>Check their socials first. Approved media get the 📷 badge, a spot in the Media tab and can add album links to meets they pulled up to, or to any public meet up to 30 days after it.</li>" +
+      var unl = mediaAdmin.unlisted || [];
+      $("#admin-list").innerHTML = "<li class='muted small'>Check their socials first. Approve = 📷 badge + a spot in the Media tab. Approve, unlisted = for people just starting out: badge and albums, but not in the Media tab (list them later). Both can add album links to meets they pulled up to, or to any public meet up to 30 days after it.</li>" +
         (mediaAdmin.waiting.length ? mediaAdmin.waiting.map(function (m) { return mrow(m, true); }).join("") : "<li class='muted'>No applications waiting.</li>") +
         (mediaAdmin.approved.length ? "<li class='admin-acc-li'><details class='admin-acc' data-media-acc" + (mediaAccOpen ? " open" : "") + "><summary>Featured media <b>" + mediaAdmin.approved.length + "</b></summary>" +
-          "<ul class='admin-acc-list'>" + mediaAdmin.approved.map(function (m) { return mrow(m, false); }).join("") + "</ul></details></li>" : "");
+          "<ul class='admin-acc-list'>" + mediaAdmin.approved.map(function (m) { return mrow(m, false); }).join("") + "</ul></details></li>" : "") +
+        (unl.length ? "<li class='admin-acc-li'><details class='admin-acc'><summary>Unlisted media <b>" + unl.length + "</b> <span class='muted small'>· albums only, not in the Media tab</span></summary>" +
+          "<ul class='admin-acc-list'>" + unl.map(function (m) { return mrow(m, "unlisted"); }).join("") + "</ul></details></li>" : "");
       return;
     }
     if (adminTab === "payments") {   // Crew Plus orders: match the GCash message code, then Confirm
@@ -3814,7 +3823,7 @@
     fitProfileName();
     if (r.me) renderPlookBox(r);
     $("#profile-body").dataset.json = JSON.stringify({ name: p.name, bio: p.bio, link: p.link, links: p.links && p.links.length ? p.links : (p.link ? [p.link] : []), avatar: p.avatar,
-      media: !!p.media, media_area: p.media_area || "", media_kinds: p.media_kinds || [], media_name: p.media_name || "", media_request: !!p.media_request });
+      media: !!p.media, media_area: p.media_area || "", media_kinds: p.media_kinds || [], media_name: p.media_name || "", media_request: !!p.media_request, media_hidden: !!p.media_hidden });
   }
   /* ---------- followers / following + block (update-45) ---------- */
   var MYFOLLOWS = {};   // user id -> true, people I follow (for "people you follow are pulling up")
@@ -4377,7 +4386,8 @@
         [0, 1, 2].map(function (i) { var l = (cur.links || [])[i] || (i === 0 ? cur.link || "" : "");
           return "<input name='link" + (i + 1) + "' maxlength='200' class='" + (i ? "link-more" : "") + "' placeholder='" + ["@yourhandle or https://…", "https://facebook.com/… (optional)", "https://tiktok.com/@… (optional)"][i] + "' value='" + esc(l) + "'>"; }).join("") + "</label>" +
         (MEDIA_ON ? "<fieldset class='media-edit'>" + (cur.media
-            ? "<div class='media-status'>📷 You're a featured media person</div>"
+            ? (cur.media_hidden ? "<div class='media-status'>📷 You're approved as media. You can add album links to meets. You'll show in the Media tab once you're featured.</div>"
+                               : "<div class='media-status'>📷 You're a featured media person</div>")
             : (cur.media_request ? "<div class='media-status wait'>⏳ Your media application is waiting for review</div>" : "") +
               "<label class='media-switch'><input type='checkbox' name='media_request'" + (cur.media_request ? " checked" : "") + "> 📷 Apply as media (I shoot meets)</label>") +
           "<div class='media-fields'" + (cur.media || cur.media_request ? "" : " hidden") + ">" +
@@ -4385,7 +4395,7 @@
           "<label>Area <span class='muted'>(where you're based / usually shoot)</span><input name='media_area' maxlength='60' list='ph-areas' autocomplete='off' placeholder='Pick a city or province, e.g. Tarlac City, Tarlac' value='" + esc(cur.media_area || "") + "'></label>" +
           "<div class='muted small'>What you shoot</div><div class='chips media-kinds'>" + MEDIA_KINDS.map(function (k) {
             return "<label class='chip chip-check'><input type='checkbox' name='media_kind' value='" + k[0] + "'" + ((cur.media_kinds || []).indexOf(k[0]) > -1 ? " checked" : "") + "><span>" + k[1] + "</span></label>";
-          }).join("") + "</div><p class='muted small'>" + (cur.media ? "Your socials above are shown in the Media tab. When you pull up to a meet you can add your album link after." :
+          }).join("") + "</div><p class='muted small'>" + (cur.media ? (cur.media_hidden ? "You can add your album link to any public meet up to 30 days after it." : "Your socials above are shown in the Media tab. You can add your album link to any public meet up to 30 days after it.") :
             "Media are reviewed by Street Archive before they're listed. Add your socials above so we can see your work.") + "</p>" +
           (cur.media ? "<button type='button' class='btn sm media-leave' data-media-leave>Stop being listed as media</button>" : "") + "</div></fieldset>" : "") +
         "<p class='muted small'>Your email is never shown.</p>" +
