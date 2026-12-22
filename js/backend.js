@@ -715,6 +715,13 @@
       return { ok: true, items: r.data.map(function (a) { return { id: a.id, user_id: a.user_id, url: a.url, name: ((a.profile || {}).is_media && (a.profile || {}).media_name) || (a.profile || {}).display_name || "Someone" }; }) };
     });
   }
+  function carsNoPhoto() {   // Dec 23: your rides without a photo (for the "add a photo" reminder; one tiny read)
+    if (!uid()) return Promise.resolve({ ok: true, items: [] });
+    return sb.from("cars").select("id,year,make,model,nickname,kind,mods,vehicle,crew_ids,photo_url").eq("owner", uid())
+      .or("photo_url.is.null,photo_url.eq.").order("created_at", { ascending: false }).limit(3).then(function (r) {
+        if (r.error) throw r.error; return { ok: true, items: r.data || [] };
+      });
+  }
   function albumCounts(d) {   // Dec 22: how many album links each past meet has (one small read, for the 📸 badges)
     var ids = (d && d.ids || []).slice(0, 100);
     if (!ids.length) return Promise.resolve({ ok: true, counts: {} });
@@ -1280,6 +1287,7 @@
     going: function (d) { return going(d).catch(function (e) { return { ok: false, error: friendly(e) }; }); },
     mediaList: function () { return mediaList().catch(function (e) { return { ok: false, error: friendly(e) }; }); },
     albums: function (d) { return albums(d).catch(function (e) { return { ok: false, error: friendly(e) }; }); },
+    carsNoPhoto: function () { return ready.then(carsNoPhoto).catch(function (e) { return { ok: false, error: friendly(e) }; }); },
     albumCounts: function (d) { return albumCounts(d).catch(function (e) { return { ok: false, error: friendly(e) }; }); },
     memberCounts: memberCounts,
     goalGet: function () { return ready.then(goalGet).catch(function (e) { return { ok: false, error: friendly(e) }; }); },   // public: one tiny read for the goal bar
