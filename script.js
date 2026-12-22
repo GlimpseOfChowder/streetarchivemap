@@ -843,7 +843,7 @@
       });
       html += "</div>";
     }
-    html += "<div class='actions'><button class='btn sm' data-share='crew=" + esc(t.crews[0].id) + "'>Share</button></div>";
+    html += "<div class='actions'><button class='btn sm' data-share='crew=" + esc(t.crews[0].id) + "'>Share</button><button class='btn sm' data-qr='crew=" + esc(t.crews[0].id) + "'>QR code</button></div>";
     if (!many) html += reportLink("crew", t.crews[0], "");
     return html + "</div>";
   }
@@ -1218,6 +1218,7 @@
     html += "<span class='tag tag-type'>" + esc(TYPE_LABEL[e.type] || "Meet") + "</span>" + "<span class='tag tag-aud'>" + audOf(e).icon + " " + esc(audOf(e).label) + "</span>" + (e.sample ? "<span class='tag tag-sample'>Sample</span>" : "") + (e.visibility === "crew" ? "<span class='tag tag-sample'>Crew only</span>" : "") + (isLive(e) ? "<span class='tag tag-live'>Live</span>" : "");
     html += "<h3>" + esc(e.title) + "</h3>";
     html += "<div class='sub'><span class='when'>" + esc(fmtFull.format(e.startD)) + (e.end ? " – " + esc(fmtTime.format(e.endD)) : "") + "</span> · <span class='countdown'>" + esc(countdown(e)) + "</span></div>";
+    if (!meetOver(e)) html += "<div class='pop-wx' data-wx='" + esc(e.id) + "' hidden></div>";   // Dec 22: weather (filled when the popup opens)
     if (host) html += "<div class='crew-row' style='--c:" + esc(host.color) + "'>" + (host.logo ? "<img src='" + esc(thumb(host.logo)) + "' alt=''>" : "") + "<div>Hosted by <a data-goto-crew='" + esc(host.id) + "' href='#'>" + esc(host.name) + "</a></div></div>";
     if (e.place) html += "<p>📍 " + esc(e.place) + "</p>";
     if (e.route) html += "<p class='route-sum' data-route-for='" + esc(e.id) + "'>🏁 Convoy route: " + esc(routeSummary(e)) + "</p>";
@@ -1238,6 +1239,8 @@
       html += "<button class='btn sm' data-route-fit='" + esc(e.id) + "'>🗺 Show route</button>";
     }
     html += "<button class='btn sm' data-share='meet=" + esc(e.id) + "'>Share</button>";
+    if (!meetOver(e) && e.visibility !== "crew") html += "<button class='btn sm' data-card='" + esc(e.id) + "'>🖼 Share card</button>";   // Dec 22
+    html += "<button class='btn sm' data-qr='meet=" + esc(e.id) + "'>QR code</button>";
     if (link) html += "<a class='btn sm' target='_blank' rel='noopener' href='" + esc(link) + "'>Event page ↗</a>";
     html += dirMenu(dest);
     html += "</div>" + adminButtons("meet", e) + crewAdminRow(e) + reportLink("meet", e) + "<div>";
@@ -5939,6 +5942,170 @@
     (function go() { if (authValid()) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} openChat(id); return; } if (++tries < 20) setTimeout(go, 500); })();
   }, 1200);
 
+  // ===== Dec 22: weather on meets · QR codes · shareable meet cards (no Supabase use) =====
+  var SITE_URL = "https://streetarchivemap.com/";
+  function meetById(id) { return ALL_EVENTS.filter(function (x) { return x.id === id; })[0] || null; }
+  // --- Weather (Open-Meteo, free, no key). Only for meets in the next 14 days. Cached 2 hours per meet. ---
+  var WX = {}, WX_ICON = function (c) {
+    return c === 0 ? "☀️" : c <= 2 ? "🌤" : c === 3 ? "☁️" : c <= 48 ? "🌫" : c <= 57 ? "🌦" : c <= 67 ? "🌧" : c <= 77 ? "🌨" : c <= 82 ? "🌧" : c <= 99 ? "⛈" : "🌡";
+  };
+  function manilaDay(d) { return new Date(d.getTime() + 8 * 3600e3).toISOString().slice(0, 10); }
+  function meetWeather(e) {
+    if (!e || !e.startD || meetOver(e) || !e.coords) return Promise.resolve(null);
+    var ahead = e.startD.getTime() - Date.now();
+    if (ahead > 14 * 86400e3) return Promise.resolve({ far: true });
+    var key = "wx:" + e.id, c = WX[e.id] || store.get(key, null);
+    if (c && Date.now() - c.ts < 2 * 3600e3) return Promise.resolve(c);
+    var day = manilaDay(e.startD);
+    return fetch("https://api.open-meteo.com/v1/forecast?latitude=" + (+e.coords[0]).toFixed(3) + "&longitude=" + (+e.coords[1]).toFixed(3) +
+      "&hourly=temperature_2m,precipitation_probability,weather_code&timezone=Asia%2FManila&start_date=" + day + "&end_date=" + day)
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) {
+        var h = j.hourly || {}, hr = new Date(e.startD.getTime() + 8 * 3600e3).getUTCHours();
+        if (!h.time || h.time[hr] == null) return null;
+        var w = { ts: Date.now(), t: Math.round(h.temperature_2m[hr]), p: h.precipitation_probability ? h.precipitation_probability[hr] : null, c: h.weather_code ? h.weather_code[hr] : null };
+        WX[e.id] = w; store.set(key, w); return w;
+      }).catch(function () { return null; });
+  }
+  function wxText(w) {
+    if (!w || w.far) return "";
+    return WX_ICON(w.c) + " " + w.t + "°C" + (w.p != null ? " · " + w.p + "% chance of rain" : "");
+  }
+  map.on("popupopen", function (ev) {
+    var el = ev.popup && ev.popup.getElement && ev.popup.getElement(), box = el && el.querySelector("[data-wx]"); if (!box) return;
+    var e = meetById(box.dataset.wx); if (!e) return;
+    meetWeather(e).then(function (w) {
+      if (!w) return;
+      box.innerHTML = w.far ? "<span class='muted'>🌤 Forecast shows up 2 weeks before the meet</span>" : wxText(w) + " <span class='muted'>at start time</span>";
+      box.hidden = false;
+      var pp = map._popup; if (pp && pp.isOpen() && pp._updateLayout) { pp._updateLayout(); pp._updatePosition(); }
+    });
+  });
+  // --- QR codes (small library loaded only when someone opens a QR) ---
+  var qrLib = null;
+  function loadQR() {
+    if (qrLib) return qrLib;
+    qrLib = new Promise(function (ok, no) {
+      if (window.qrcode) { ok(window.qrcode); return; }
+      var s = document.createElement("script"); s.src = "https://unpkg.com/qrcode-generator@1.4.4/qrcode.js";
+      s.onload = function () { window.qrcode ? ok(window.qrcode) : no(new Error("QR")); }; s.onerror = function () { qrLib = null; no(new Error("QR")); };
+      document.head.appendChild(s);
+    });
+    return qrLib;
+  }
+  function drawQR(ctx, text, x, y, size, dark, light) {   // draws a QR code with a quiet border
+    var q = window.qrcode(0, "M"); q.addData(text); q.make();
+    var n = q.getModuleCount(), pad = 2, cell = size / (n + pad * 2);
+    ctx.fillStyle = light; ctx.fillRect(x, y, size, size); ctx.fillStyle = dark;
+    for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect(Math.floor(x + (c + pad) * cell), Math.floor(y + (r + pad) * cell), Math.ceil(cell), Math.ceil(cell));
+  }
+  function loadImg(src) {   // images for canvas without "tainting" it (logos come from Supabase storage)
+    return fetch(src, { mode: "cors" }).then(function (r) { if (!r.ok) throw 0; return r.blob(); })
+      .then(function (b) { return createImageBitmap(b); }).catch(function () { return null; });
+  }
+  function sharePng(canvas, name, title) {
+    return new Promise(function (done) { canvas.toBlob(done, "image/png"); }).then(function (blob) {
+      var file = new File([blob], name, { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: title }).catch(function () {});
+      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      toast("Image saved", "Post it on FB, IG or your GC.");
+    });
+  }
+  function qrSheet(kind, id) {
+    var item = kind === "meet" ? meetById(id) : crewById[id]; if (!item) return;
+    var name = kind === "meet" ? item.title : item.name, url = SITE_URL + "#" + kind + "=" + encodeURIComponent(id);
+    var o = $("#qr-sheet");
+    if (!o) {
+      o = document.createElement("div"); o.id = "qr-sheet"; o.className = "modal qr-modal";
+      o.innerHTML = "<div class='modal-card qr-card'><button class='modal-x' data-qr-close aria-label='Close'>×</button><h2>Scan to open</h2><p class='qr-name'></p>" +
+        "<canvas class='qr-canvas' width='720' height='860'></canvas><p class='muted small qr-hint'>Print it, put it on your banner, or show it at the meet.</p>" +
+        "<div class='crew-actions'><button class='btn sm btn-accent' data-qr-save>⬇ Save QR image</button></div></div>";
+      document.body.appendChild(o);
+      o.addEventListener("click", function (e) { if (e.target === o || e.target.closest("[data-qr-close]")) o.hidden = true; });
+    }
+    o.querySelector(".qr-name").textContent = name;
+    o.hidden = false;
+    var cv = o.querySelector("canvas"), ctx = cv.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 720, 860); ctx.fillStyle = "#111"; ctx.font = "700 34px Rajdhani, sans-serif"; ctx.textAlign = "center"; ctx.fillText("Loading…", 360, 380);
+    loadQR().then(function () {
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 720, 860);
+      drawQR(ctx, url, 60, 40, 600, "#0b0d12", "#ffffff");
+      ctx.fillStyle = "#0b0d12"; ctx.textAlign = "center"; ctx.font = "700 40px Rajdhani, sans-serif";
+      ctx.fillText(fitText(ctx, name, 640), 360, 710);
+      ctx.font = "600 30px Rajdhani, sans-serif"; ctx.fillStyle = "#555"; ctx.fillText("streetarchivemap.com", 360, 760);
+      ctx.fillStyle = "#e0b000"; ctx.fillRect(250, 795, 220, 6);
+      o.querySelector("[data-qr-save]").onclick = function () { sharePng(cv, "street-archive-qr-" + id + ".png", name); };
+    }).catch(function () { toast("Couldn't load the QR maker", "Check your connection and try again."); o.hidden = true; });
+  }
+  function fitText(ctx, t, w) { t = String(t || ""); if (ctx.measureText(t).width <= w) return t; while (t.length > 3 && ctx.measureText(t + "…").width > w) t = t.slice(0, -1); return t + "…"; }
+  function wrapText(ctx, t, w, maxLines) {
+    var words = String(t || "").split(/\s+/), lines = [], cur = "";
+    words.forEach(function (wd) { var test = cur ? cur + " " + wd : wd; if (ctx.measureText(test).width > w && cur) { lines.push(cur); cur = wd; } else cur = test; });
+    if (cur) lines.push(cur);
+    if (lines.length > maxLines) { lines = lines.slice(0, maxLines); lines[maxLines - 1] = fitText(ctx, lines[maxLines - 1] + "…", w); }
+    return lines.map(function (l) { return ctx.measureText(l).width > w ? fitText(ctx, l, w) : l; });
+  }
+  // --- Shareable meet card: 1080×1350 image for FB / IG posts and stories ---
+  function meetCard(id) {
+    var e = meetById(id); if (!e) return;
+    toast("Making the card…", "", 2000);
+    var host = crewById[e.host], cv = document.createElement("canvas"); cv.width = 1080; cv.height = 1350;
+    var ctx = cv.getContext("2d"), Y = "#ffd400";
+    Promise.all([loadQR(), loadImg("logo.png"), host && host.logo ? loadImg(thumb(host.logo)) : Promise.resolve(null), meetWeather(e),
+                 document.fonts && document.fonts.load ? document.fonts.load("700 80px Rajdhani").catch(function () {}) : null]).then(function (r) {
+      var logo = r[1], hlogo = r[2], w = r[3];
+      // background
+      var g = ctx.createRadialGradient(540, 420, 80, 540, 520, 900); g.addColorStop(0, "#161c29"); g.addColorStop(1, "#07090d");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1350);
+      ctx.strokeStyle = "rgba(255,255,255,.035)"; ctx.lineWidth = 2;
+      for (var i = -1350; i < 1080; i += 60) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 1350, 1350); ctx.stroke(); }
+      ctx.fillStyle = Y; ctx.fillRect(0, 0, 1080, 10);
+      if (logo) ctx.drawImage(logo, 64, 56, 200, 200 * logo.height / logo.width);
+      // tag
+      var tag = (TYPE_LABEL[e.type] || "Meet").toUpperCase() + (e.visibility === "crew" ? " · CREW ONLY" : "");
+      ctx.font = "700 30px Rajdhani, sans-serif"; var tw = ctx.measureText(tag).width + 48;
+      ctx.fillStyle = "rgba(255,212,0,.14)"; roundRect(ctx, 1016 - tw, 84, tw, 54, 27); ctx.fill();
+      ctx.strokeStyle = "rgba(255,212,0,.6)"; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = Y; ctx.textAlign = "center"; ctx.fillText(tag, 1016 - tw / 2, 121);
+      // title
+      ctx.textAlign = "left"; ctx.fillStyle = "#fff"; ctx.font = "700 96px Rajdhani, sans-serif";
+      var tl = wrapText(ctx, e.title.toUpperCase(), 952, 3), y = 360;
+      tl.forEach(function (l) { ctx.fillText(l, 64, y); y += 92; });
+      // info rows
+      y += 30;
+      function row(icon, big, small) {
+        ctx.fillStyle = "rgba(17,21,28,.92)"; roundRect(ctx, 64, y, 952, 118, 24); ctx.fill(); ctx.strokeStyle = "#273040"; ctx.lineWidth = 2; ctx.stroke();
+        ctx.font = "52px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.fillText(icon, 128, y + 77);
+        ctx.textAlign = "left"; ctx.font = "700 48px Rajdhani, sans-serif"; ctx.fillStyle = "#fff"; ctx.fillText(fitText(ctx, big, 820), 186, y + (small ? 60 : 76));
+        if (small) { ctx.font = "600 32px Rajdhani, sans-serif"; ctx.fillStyle = "#aab2c0"; ctx.fillText(fitText(ctx, small, 820), 186, y + 98); }
+        y += 136;
+      }
+      row("📅", fmtFull.format(e.startD), countdown(e));
+      if (e.place) row("📍", e.place.split(" · ")[0], e.place.split(" · ").slice(1).join(" · "));
+      if (w && !w.far) row(WX_ICON(w.c), w.t + "°C" + (w.p != null ? " · " + w.p + "% rain" : ""), "Forecast at start time");
+      // host
+      if (host) {
+        var hy = Math.max(y + 20, 1010);
+        ctx.save(); ctx.beginPath(); ctx.arc(124, hy + 60, 60, 0, Math.PI * 2); ctx.closePath();
+        ctx.fillStyle = "#0b0d12"; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = host.color || Y; ctx.stroke(); ctx.clip();
+        if (hlogo) ctx.drawImage(hlogo, 64, hy, 120, 120); else { ctx.fillStyle = "#fff"; ctx.font = "700 42px Rajdhani, sans-serif"; ctx.textAlign = "center"; ctx.fillText(initials(host.name), 124, hy + 75); }
+        ctx.restore();
+        ctx.textAlign = "left"; ctx.fillStyle = "#8a94a3"; ctx.font = "700 28px Rajdhani, sans-serif"; ctx.fillText("HOSTED BY", 210, hy + 48);
+        ctx.fillStyle = "#fff"; ctx.font = "700 46px Rajdhani, sans-serif"; ctx.fillText(fitText(ctx, host.name, 560), 210, hy + 96);
+      }
+      // QR + footer
+      drawQR(ctx, SITE_URL + "#meet=" + encodeURIComponent(e.id), 816, 1036, 200, "#0b0d12", "#ffffff");
+      ctx.textAlign = "center"; ctx.fillStyle = "#aab2c0"; ctx.font = "700 24px Rajdhani, sans-serif"; ctx.fillText("SCAN TO PULL UP", 916, 1270);
+      ctx.textAlign = "left"; ctx.fillStyle = Y; ctx.font = "700 40px Rajdhani, sans-serif"; ctx.fillText("streetarchivemap.com", 64, 1290);
+      return sharePng(cv, "street-archive-" + e.id + ".png", e.title);
+    }).catch(function () { toast("Couldn't make the card", "Check your connection and try again."); });
+  }
+  function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  document.addEventListener("click", function (ev) {
+    var q = ev.target.closest("[data-qr]"), c = ev.target.closest("[data-card]");
+    if (q) { ev.preventDefault(); var p = q.dataset.qr.split("="); qrSheet(p[0], decodeURIComponent(p[1])); }
+    if (c) { ev.preventDefault(); meetCard(c.dataset.card); }
+  });
   // Deep links: #meet=id or #crew=id
   function fromHash() {
     if (location.hash === "#admin" || location.hash === "#admin=payments" || location.hash === "#admin=media" || location.hash === "#admin=edited" || /^#manage=/.test(location.hash)) {   // from a phone notification

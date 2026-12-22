@@ -1630,3 +1630,11 @@ body.lb-open { overflow: hidden; }
 .gfull-link:hover { color: var(--text); }
 .feed-txt button.feed-more { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 99px; background: #1a1f2a; border: 1px solid #2a303c; font-size: 12px; font-weight: 700; color: var(--acc); white-space: nowrap; line-height: inherit; }   /* Dec 22: was a plain white button */
 .feed-txt button.feed-more:hover { border-color: var(--acc); }
+
+/* Dec 22: weather line, QR sheet */
+.pop-wx { margin: 4px 0 2px; font-size: 14px; font-weight: 600; }
+.pop-wx .muted { font-weight: 500; font-size: 12px; }
+.qr-modal .qr-card { width: min(380px, 100%); text-align: center; }
+.qr-modal .qr-name { margin: -6px 0 10px; font-weight: 700; font-size: 17px; }
+.qr-modal .qr-canvas { width: 100%; max-width: 300px; height: auto; border-radius: 14px; background: #fff; }
+.qr-modal .crew-actions { justify-content: center; }
