@@ -344,7 +344,7 @@
   // Media features (update 34) are only asked for once script.js switches them on (MEDIA_LIVE or #mediatest),
   // so the site keeps working before supabase/update-34-media.sql has been run.
   function mediaOn() { return !!window.SA_MEDIA; }
-  var MEDIA_COLS = ",is_media,media_area,media_kinds,media_name,media_request";
+  var MEDIA_COLS = ",is_media,media_area,media_kinds,media_name,media_request,media_hidden";   // media_hidden = update-78/81
   function profile(d) {
     var id = d.user_id || uid(), me = id === uid();
     var qs = [
@@ -363,7 +363,7 @@
       var st = (res[1].data && res[1].data[0]) || {};
       return { ok: true, me: me, profile: {
           id: p.id, name: p.display_name, avatar: p.avatar_url, bio: p.bio, link: p.link, links: linksOf(p), joined: p.created_at, admin: !!p.is_admin, look: lk(p), supporter: !!p.supporter,
-          media: !!p.is_media, media_area: p.media_area || "", media_kinds: p.media_kinds || [], media_name: p.media_name || "", media_request: !!p.media_request },
+          media: !!p.is_media, media_area: p.media_area || "", media_kinds: p.media_kinds || [], media_name: p.media_name || "", media_request: !!p.media_request, media_hidden: !!p.media_hidden },
         covered: res[6] ? (res[6].data || []).map(function (c) {
           return { meet_id: c.meet_id, title: c.title, start: toLocal(c.start_at), url: c.album_url || "" }; }) : [],
         covered_total: res[6] && res[6].data && res[6].data[0] ? Number(res[6].data[0].total) || 0 : 0,
@@ -724,16 +724,17 @@
   function mediaRequests() {   // site admin: Admin -> Media (waiting applications + who's approved)
     return Promise.all([
       sb.from("profiles").select("id,display_name,avatar_url,links,link,media_area,media_kinds,media_name,media_requested_at").eq("media_request", true).order("media_requested_at").limit(100),
-      mediaList()
+      mediaList(),
+      sb.from("profiles").select("id,display_name,avatar_url,links,link,media_area,media_kinds,media_name").eq("is_media", true).eq("media_hidden", true).order("display_name").limit(200)   // update-81: unlisted media
     ]).then(function (res) {
       if (res[0].error) throw res[0].error;
       var map = function (p) { return { id: p.id, name: p.display_name, avatar: p.avatar_url, links: linksOf(p), area: p.media_area || "", kinds: p.media_kinds || [],
         media_name: p.media_name || "", at: p.media_requested_at ? toLocal(p.media_requested_at) : "" }; };
-      return { ok: true, waiting: res[0].data.map(map), approved: res[1].items || [] };
+      return { ok: true, waiting: res[0].data.map(map), approved: res[1].items || [], unlisted: res[2] && !res[2].error ? res[2].data.map(map) : [] };
     });
   }
   function mediaDecide(d) {
-    return sb.rpc("admin_media_decide", { p_user: d.user_id, p_ok: !!d.ok }).then(function (r) {
+    return sb.rpc("admin_media_decide2", { p_user: d.user_id, p_ok: !!d.ok, p_listed: d.listed !== false }).then(function (r) {   // update-81
       if (r.error) throw r.error;
       return r.data ? { ok: true } : { ok: false, error: "That profile no longer exists." };
     });
