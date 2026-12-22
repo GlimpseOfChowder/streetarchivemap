@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&family=Audiowide&family=Orbitron:wght@700&family=Racing+Sans+One&family=Bungee&family=Rubik+Burned&family=Rubik+Dirt&family=Share+Tech+Mono&family=Russo+One&family=Righteous&family=Exo+2:ital,wght@1,800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=20261222m">
+  <link rel="stylesheet" href="styles.css?v=20261223a">
 </head>
 <body>
 
@@ -252,6 +252,8 @@
             </select>
             <span id="vis-hint" class="muted small"></span>
           </label>
+          <label class="media-post" id="media-post-row" hidden><input type="checkbox" name="post_as_media" value="1" checked>
+            <span>📷 Post as <b id="media-post-name"></b><small class="muted">Your media name shows on the meet instead of your personal name.</small></span></label>
           <div class="row dt-row">
             <label>Start date<input name="start_date" type="date" class="dt"></label>
             <label>Start time<input name="start_time" type="time" step="900" class="dt" value="21:00"></label>
@@ -583,10 +585,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261222m"></script>
-  <script src="js/backend.js?v=20261222m"></script>
-  <script src="data/crews.js?v=20261222m"></script>
-  <script src="data/events.js?v=20261222m"></script>
+  <script src="js/config.js?v=20261223a"></script>
+  <script src="js/backend.js?v=20261223a"></script>
+  <script src="data/crews.js?v=20261223a"></script>
+  <script src="data/events.js?v=20261223a"></script>
   <div id="tip-panel" class="modal" hidden>
     <div class="modal-card tip-card" role="dialog" aria-modal="true" aria-labelledby="tip-title">
       <button class="modal-x" data-tip-close aria-label="Close">×</button>
@@ -635,7 +637,7 @@
     </div>
   </div>
   <datalist id="ph-areas"></datalist>
-  <script src="data/ph-places.js?v=20261222m"></script>
-  <script src="script.js?v=20261222m"></script>
+  <script src="data/ph-places.js?v=20261223a"></script>
+  <script src="script.js?v=20261223a"></script>
 </body>
 </html>

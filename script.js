@@ -148,7 +148,7 @@
       details: str(r.details), link: str(r.link), visibility: str(r.visibility) || "public",
       audience: ["car", "motor"].indexOf(str(r.audience)) > -1 ? str(r.audience) : "all",
       route: cleanRoutePts(r.route),
-      by: str(r.by), by_id: str(r.by_id), _src: "sheet" };
+      by: str(r.by), by_id: str(r.by_id), by_media: !!r.by_media, _src: "sheet" };
   }
   var TZ = "Asia/Manila";
   var LABEL_ZOOM = 11;
@@ -1309,7 +1309,7 @@
       var longD = e.details.length > 180 || (e.details.match(/\n/g) || []).length > 3;
       html += "<p class='pop-details" + (longD ? " clamp" : "") + "'>" + esc(e.details) + "</p>" + (longD ? "<a href='#' class='more-details' data-more-details>Show more</a>" : "");
     }
-    if (e.by_id) html += "<div class='posted-by'>Posted by <a href='#' data-profile='" + esc(e.by_id) + "'>" + esc(e.by || "a member") + "</a></div>";
+    if (e.by_id) html += "<div class='posted-by'>Posted by <a href='#' data-profile='" + esc(e.by_id) + "'>" + (e.by_media ? "📷 " : "") + esc(e.by || "a member") + "</a></div>";
     html += rsvpBlock(e);
     html += albumBlock(e);
     html += "<div class='actions'>";
@@ -3411,7 +3411,7 @@
         if (m.status !== "flagged") b += "<button class='btn sm' data-edit='" + esc(m.id) + "' data-kind='meet'>Edit</button>";
         if ((m.status === "live" && !ended) || m.status === "pending") b += "<button class='btn sm' data-cmeet='admin_archive' data-id='" + esc(m.id) + "'>Archive</button>";   // ended meets stay: they count for attendance + rankings
         b += "<button class='btn sm btn-danger' data-cmeet='admin_delete' data-id='" + esc(m.id) + "'>Delete</button>";
-        return { ended: ended, html: "<li><span class='mname'>" + esc(m.title) + "<small>" + esc(d ? fmtFull.format(d) : "") + (m.by ? " · by " + esc(m.by) : "") + "</small></span>" +
+        return { ended: ended, html: "<li><span class='mname'>" + esc(m.title) + "<small>" + esc(d ? fmtFull.format(d) : "") + (m.by ? " · by " + (m.by_media ? "📷 " : "") + esc(m.by) : "") + "</small></span>" +
           "<span class='tag " + cls + "'>" + st + "</span>" +
           (m.visibility === "crew" ? "<span class='tag tag-type'>Crew only</span>" : "") + "<span class='mbtns'>" + b + "</span></li>" };
       };
@@ -5216,7 +5216,13 @@
   form.elements.audience.addEventListener("change", function () { audTouched = true; });
   document.addEventListener("reset", function (e) { if (e.target === form) audTouched = false; }, true);
   form.elements.visibility.addEventListener("change", function () { updateVisibilityField("visibility"); });
-  function openModal() { if (editing) { editing = null; form.reset(); renderTagChips(); picked = null; $("#pick-coords").textContent = "No location yet"; } setFormMode(false); updateVisibilityField();
+  // update-82: approved media with a media name can post a meet under that name
+  function mediaPostRow() {
+    var row = $("#media-post-row"); if (!row) return;
+    var nm = MYBASICS && MYBASICS.media && MYBASICS.media_name;
+    row.hidden = !nm; if (nm) $("#media-post-name").textContent = MYBASICS.media_name;
+  }
+  function openModal() { mediaPostRow(); if (editing) { editing = null; form.reset(); renderTagChips(); picked = null; $("#pick-coords").textContent = "No location yet"; } setFormMode(false); updateVisibilityField();
     if (authValid()) loadMyCrews();   // pick up crews you joined since the page loaded
     modal.hidden = false; updateGate(); resetDates(); }
   function closeModal() {
@@ -5308,6 +5314,8 @@
       set("place", m.place); set("details", m.details); set("link", m.link);
       route = cleanRoutePts(m.route) || []; routeInfo();
       set("visibility", m.visibility || "public"); updateVisibilityField();
+      mediaPostRow(); if (form.elements.post_as_media) form.elements.post_as_media.checked = !!m.post_as_media;
+      if (m.by_id && auth && m.by_id !== auth.id) $("#media-post-row").hidden = true;   // an admin editing someone else's meet keeps their choice
       $$("#submit-form input[type=date]").forEach(function (d) { d.min = ""; }); // past/ongoing meets are editable
     } else if (m.kind === "crew") {
       set("name", m.name); set("area", m.area); set("color", m.color || "#ff3b3b"); set("radius", m.radius || 3);
@@ -5711,7 +5719,8 @@
 
     function payloadFor(k) {
       var pl = k === "meet"
-        ? { kind: "meet", title: f.title, type: f.type, audience: f.audience || "all", host: f.host, visibility: f.visibility || "public", start: f.start, end: f.end, place: f.place, details: f.details, link: f.link, route: route.length ? route.slice() : null }
+        ? { kind: "meet", title: f.title, type: f.type, audience: f.audience || "all", host: f.host, visibility: f.visibility || "public", start: f.start, end: f.end, place: f.place, details: f.details, link: f.link, route: route.length ? route.slice() : null,
+            post_as_media: $("#media-post-row") && !$("#media-post-row").hidden ? f.post_as_media === "1" : undefined }
         : k === "place"
         ? { kind: "place", name: f.pname, category: f.pcategory, area: f.parea, tags: new FormData(form).getAll("ptag").concat(new FormData(form).getAll("pfeat").map(function (k) { return "spot:" + k; })).join(", "),
             hours: f.hours, phone: f.phone, link: f.plink, details: f.pdetails, photo: f.pphoto || "" }
