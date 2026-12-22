@@ -1670,3 +1670,8 @@ body.lb-open { overflow: hidden; }
 .ember-pack .chev { color: #ffb347; font-size: 20px; transition: transform .2s; margin-left: 2px; }
 .ember-pack[open] > summary .chev { transform: rotate(90deg); }
 .ember-pack:not([open]) { padding: 10px 14px; }
+/* Dec 22: past meets with album links */
+.past-albums { margin-left: 10px; font-size: 12px; font-weight: 700; color: #ffd400; background: rgba(255,212,0,.1); border: 1px solid rgba(255,212,0,.35); border-radius: 999px; padding: 2px 8px; }
+.card.past.has-album { position: relative; border-color: rgba(255,212,0,.45); box-shadow: inset 3px 0 0 #ffd400; opacity: 1; }
+.card.past .album-n { position: absolute; top: 8px; right: 10px; font-size: 11.5px; font-weight: 700; color: #1a1400; background: #ffd400; border-radius: 999px; padding: 2px 8px; }
+.card.past.has-album .meta h4 { padding-right: 86px; }

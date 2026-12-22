@@ -1756,6 +1756,18 @@
     setTimeout(function () { $("#new-badge").hidden = true; }, 4000);
   }
 
+  // Dec 22: 📸 badges on past meets that have album links (one small read; refreshed at most every 10 min)
+  var ALBUMN = {}, albumNAt = 0;
+  function loadAlbumN() {
+    if (!MEDIA_ON || !BE || !BE.albumCounts || Date.now() - albumNAt < 6e5) return;
+    albumNAt = Date.now();
+    BE.albumCounts({ ids: PAST.map(function (e) { return e.id; }) }).then(function (r) {
+      if (!r || !r.ok) return;
+      var changed = JSON.stringify(r.counts) !== JSON.stringify(ALBUMN);
+      ALBUMN = r.counts;
+      if (changed) { var d = $(".past-meets"), open = d && d.open; renderMeets(); if (open) { d = $(".past-meets"); if (d) d.open = true; } }
+    });
+  }
   function renderMeets() {
     var list = EVENTS.slice(), rem = store.get("reminders", {});
     if (meetFilter === "week") list = list.filter(function (e) { return e.startD - Date.now() < 7 * 864e5; });
@@ -1764,10 +1776,14 @@
       if (!myPos) { $("#meet-list").innerHTML = "<li class='empty'>Finding your location…</li>"; return; }
       list.sort(function (a, b) { return km(myPos, a.coords) - km(myPos, b.coords); });
     }
-    var past = meetFilter === "all" && PAST.length ? "<li class='past-wrap'><details class='past-meets'><summary><span>Past meets <b>" + PAST.length + "</b></span><span class='chev'>›</span></summary><ul class='list'>" +
+    if (meetFilter === "all" && PAST.length) loadAlbumN();
+    var withAlb = PAST.filter(function (e) { return ALBUMN[e.id]; }).length;
+    var past = meetFilter === "all" && PAST.length ? "<li class='past-wrap'><details class='past-meets'><summary><span>Past meets <b>" + PAST.length + "</b>" +
+      (withAlb ? "<span class='past-albums'>📸 " + withAlb + " with photos</span>" : "") + "</span><span class='chev'>›</span></summary><ul class='list'>" +
       PAST.map(function (e) {
-        var host = crewById[e.host];
-        return "<li class='card past' data-goto-meet='" + esc(e.id) + "' style='--c:" + esc(host ? host.color : "var(--acc)") + "'>" +
+        var host = crewById[e.host], an = ALBUMN[e.id] || 0;
+        return "<li class='card past" + (an ? " has-album" : "") + "' data-goto-meet='" + esc(e.id) + "' style='--c:" + esc(host ? host.color : "var(--acc)") + "'>" +
+          (an ? "<span class='album-n'>📸 " + an + (an > 1 ? " albums" : " album") + "</span>" : "") +
           "<div class='date'><b>" + esc(fmtDay.format(e.startD)) + "</b><span>" + esc(fmtMon.format(e.startD)) + "</span></div>" +
           "<div class='meta'><h4>" + esc(e.title) + "</h4><p>" + audOf(e).icon + " " + esc(fmtTime.format(e.startD)) + (host ? " · " + esc(host.name) : "") +
           (GOING[e.id] ? " · <span class='going-n'>🚗 " + GOING[e.id] + " pulled up</span>" : "") + "</p><p>" + esc(e.place || "") + "</p></div></li>";
