@@ -68,7 +68,7 @@
   } catch (e) {}
   // "Keep Street Archive alive" goal bar. Hidden for everyone until this is true (planned for January).
   // To preview it before then, open the site with #goaltest once, e.g. https://streetarchivemap.com/#goaltest (remembered in localStorage "sa-goaltest").
-  var GOAL_BAR_LIVE = Date.now() >= Date.parse("2027-01-01T00:00:00+08:00");   // Dec 21: turns itself on Jan 1, 2027 (Manila)
+  var GOAL_BAR_LIVE = Date.now() >= Date.parse("2026-12-24T00:00:00+08:00");   // Dec 24: switched on early for the holidays (was planned for Jan 1, 2027)
   // Media people + album links (update 34). Turn on ONLY after supabase/update-34-media.sql has been run.
   // Preview on one device first: open the site with #mediatest (remembered in localStorage "sa-mediatest"); #mediatestoff ends it.
   var MEDIA_LIVE = true;    // switched on Dec 4, 2026 (v20261204f)
@@ -1065,7 +1065,8 @@
   };
   // Spot features (Dec 9): a separate group from specialties — is this a good place for a meet? Stored in tags as "spot:<key>".
   var SPOT_FEATS = [["welcome", "✅", "Meet spot"], ["lowered", "🛞", "Lowered-friendly"], ["bigpark", "🅿️", "Big parking"], ["motor", "🏍", "Motor parking"],
-    ["late", "🌙", "Open late"], ["guarded", "🛡️", "Guarded"], ["cr", "🚻", "Restrooms"], ["photo", "📸", "Photo spot"]];
+    ["late", "🌙", "Open late"], ["guarded", "🛡️", "Guarded"], ["cr", "🚻", "Restrooms"], ["photo", "📸", "Photo spot"],
+    ["ev", "⚡", "EV charging"]];   // Dec 23: EV chargers, any place type (gas stations, malls, hotels, dealers…)
   var FEAT = {}; SPOT_FEATS.forEach(function (f) { FEAT[f[0]] = { icon: f[1], label: f[2] }; });
   function featsOf(p) { return (p.feats || []).filter(function (k) { return FEAT[k]; }); }
   var HANGOUT = { meetspot: 1, mall: 1, cafe: 1, food: 1, gas: 1 };   // Dec 20: places people hang out at (vs shops)
@@ -1113,7 +1114,7 @@
       if (extra === 1) html = html.replace(" ptag-more'", "'");   // just one more: show it instead of a button
     }
     var fs = featsOf(p);
-    if (fs.length) html += "<div class='pfeats'><span class='pfeats-h'>Good for meets</span>" + fs.map(function (k) { return "<span class='tag tag-feat'>" + FEAT[k].icon + " " + esc(featLabel(k, p.category)) + "</span>"; }).join("") + "</div>";
+    if (fs.length) html += "<div class='pfeats'><span class='pfeats-h'>What's there</span>" + fs.map(function (k) { return "<span class='tag tag-feat'>" + FEAT[k].icon + " " + esc(featLabel(k, p.category)) + "</span>"; }).join("") + "</div>";
     if (hours) html += "<p>🕒 " + esc(hours) + "</p>";
     if (p.details) html += "<p>" + esc(p.details) + "</p>";
     html += "<div class='actions'>";
