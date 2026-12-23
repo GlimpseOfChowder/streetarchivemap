@@ -124,6 +124,9 @@
   }
   window.SA_shrink = shrink;
   function clean(s, max) { return String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max || 200); }
+  function cleanText(s, max) {   // like clean() but keeps line breaks (crew About / How to join / join notes)
+    return String(s == null ? "" : s).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, max || 200);
+  }
   function tagList(s) { return (Array.isArray(s) ? s : String(s || "").split(",")).map(function (t) { return clean(t, 30); }).filter(Boolean).slice(0, 25); }
   function friendly(err) {
     var m = (err && (err.message || err.details)) || "Something went wrong.";
@@ -142,7 +145,8 @@
   // Same shape either way; falls back to the separate requests if map_data() is missing or fails.
   function mapCrew(c) {
     return { id: c.id, name: c.name, area: c.area, color: c.color, radius_km: c.radius_km, turf_fixed_km: c.turf_fixed_km, lat: c.lat, lng: c.lng,
-             logo: c.logo_url, link: c.link, links: linksOf(c), tags: (c.tags || []).join(", "), verified: !!c.verified, club: c.club_type || "car", event_optout: !!c.event_optout, event_look: c.event_look || null };
+             logo: c.logo_url, link: c.link, links: linksOf(c), tags: (c.tags || []).join(", "), verified: !!c.verified, club: c.club_type || "car", event_optout: !!c.event_optout, event_look: c.event_look || null,
+             about: c.about || "", join_rules: c.join_rules || "" };   // update-83
   }
   // update-82: media can post a meet under their media name. map_data() already swaps the name; the fallback
   // queries below do the same here (only when the poster is approved media and has a media name).
@@ -175,7 +179,7 @@
   function loadSeparate() {
     return ready.then(function () {
       return Promise.all([
-        sb.from("crews").select("id,name,area,color,radius_km,turf_fixed_km,lat,lng,logo_url,link,links,tags,verified,club_type,event_optout,event_look").eq("status", "live").then(function (r) {   // turf_fixed_km = update-57
+        sb.from("crews").select("id,name,area,color,radius_km,turf_fixed_km,lat,lng,logo_url,link,links,tags,verified,club_type,event_optout,event_look,about,join_rules").eq("status", "live").then(function (r) {   // turf_fixed_km = update-57
           return r.error ? sb.from("crews").select("id,name,area,color,radius_km,lat,lng,logo_url,link,links,tags,verified,club_type").eq("status", "live") : r;
         }),
         sb.from("meets").select("id,title,type,audience,route,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,created_by,post_as_media,author:created_by(display_name,is_media,media_name)").eq("status", "live")
@@ -256,6 +260,8 @@
               link: "", links: cleanLinks(d.links !== undefined ? d.links : d.link, socialLink), tags: tagList(d.tags) };
       row.link = row.links[0] || "";
       row.club_type = ["car", "motor", "mixed"].indexOf(d.club) > -1 ? d.club : "car";
+      if (d.about !== undefined) row.about = cleanText(d.about, 500);              // update-83
+      if (d.join_rules !== undefined) row.join_rules = cleanText(d.join_rules, 300);
       base = slug(d.name);
     } else if (d.kind === "place") {
       if (!clean(d.name)) return { error: "Name is required." };
@@ -315,7 +321,7 @@
         it.start = toLocal(x.start_at); it.end = toLocal(x.end_at); it.place = x.place; it.details = x.details; it.link = x.link; it.post_as_media = !!x.post_as_media; it.by_id = x.created_by || "";
       } else if (d.kind === "crew") {
         it.name = x.name; it.area = x.area; it.color = x.color; it.radius = x.radius_km; it.logo = x.logo_url;
-        it.link = x.link; it.links = linksOf(x); it.tags = (x.tags || []).join(", "); it.club = x.club_type || "car";
+        it.link = x.link; it.links = linksOf(x); it.tags = (x.tags || []).join(", "); it.club = x.club_type || "car"; it.about = x.about || ""; it.join_rules = x.join_rules || "";
       } else {
         it.name = x.name; it.category = x.category; it.area = x.area; it.tags = x.tags || []; it.hours = x.hours;
         it.phone = x.phone; it.link = x.link; it.details = x.details; it.photo = x.photo_url || "";
@@ -949,7 +955,8 @@
     });
   }
   function joinCrew(d) {
-    return sb.from("crew_members").insert({ crew_id: d.crew_id, user_id: uid() }).select("role,status").single().then(function (r) {
+    var row = { crew_id: d.crew_id, user_id: uid() }; if (d.note) row.join_note = cleanText(d.note, 200);   // update-83
+    return sb.from("crew_members").insert(row).select("role,status").single().then(function (r) {
       if (r.error) { if (r.error.code === "23505") return { ok: false, error: "You already asked to join this crew." }; throw r.error; }
       return { ok: true, status: r.data.status, role: r.data.role };
     });
@@ -960,19 +967,28 @@
   // Members + requests + this crew's meets (only crew admins / site admin see pending ones).
   function crewPanel(d) {
     return Promise.all([
-      sb.from("crew_members").select("user_id,role,status,created_at,profile:user_id(display_name,avatar_url,look_style,look_color,look_color2,look_plain)").eq("crew_id", d.crew_id).order("created_at"),
+      sb.from("crew_members").select("user_id,role,status,created_at,join_note,profile:user_id(display_name,avatar_url,look_style,look_color,look_color2,look_plain)").eq("crew_id", d.crew_id).order("created_at"),
       sb.from("meets").select("id,title,start_at,end_at,status,visibility,created_by,post_as_media,author:created_by(display_name,is_media,media_name)").eq("host_crew", d.crew_id).order("start_at", { ascending: false }).limit(30)
     ]).then(function (res) {
       res.forEach(function (r) { if (r.error) throw r.error; });
       var ids = res[0].data.filter(function (m) { return m.status === "active"; }).map(function (m) { return m.user_id; });
       var carsQ = ids.length ? sb.from("cars").select("id,owner,year,make,model,nickname,kind,photo_url,vehicle,crew_ids").in("owner", ids).order("created_at").limit(60) : Promise.resolve({ data: [] });
-      return Promise.resolve(carsQ).then(function (cr) { if (cr.error) throw cr.error; return [res, cr.data || []]; });
+      // update-83: for join requests, how many of this crew's meets each person pulled up to
+      var pend = res[0].data.filter(function (m) { return m.status === "pending"; }).map(function (m) { return m.user_id; });
+      var mids = res[1].data.filter(function (m) { return new Date(m.start_at) < Date.now(); }).map(function (m) { return m.id; });
+      var pullQ = pend.length && mids.length ? sb.from("rsvps").select("user_id,meet_id").in("user_id", pend).in("meet_id", mids).limit(500) : Promise.resolve({ data: [] });
+      return Promise.all([carsQ, pullQ]).then(function (cr) {
+        if (cr[0].error) throw cr[0].error;
+        var pulled = {}; (cr[1] && !cr[1].error ? cr[1].data || [] : []).forEach(function (x) { pulled[x.user_id] = (pulled[x.user_id] || 0) + 1; });
+        return [res, cr[0].data || [], pulled, mids.length];
+      });
     }).then(function (both) {
-      var res = both[0], cars = both[1];
+      var res = both[0], cars = both[1], pulled = both[2], pastMeets = both[3];
       return { ok: true, cars: cars,
         members: res[0].data.map(function (m) {
           var pr = m.profile || {};
-          return { user_id: m.user_id, role: m.role, status: m.status, name: pr.display_name || "Member", avatar: pr.avatar_url || "", look: lk(pr), since: toLocal(m.created_at) };
+          return { user_id: m.user_id, role: m.role, status: m.status, name: pr.display_name || "Member", avatar: pr.avatar_url || "", look: lk(pr), since: toLocal(m.created_at),
+                   note: m.join_note || "", pulled: pulled[m.user_id] || 0, pastMeets: pastMeets };
         }),
         meets: res[1].data.map(function (m) {
           return { id: m.id, title: m.title, start: toLocal(m.start_at), end: m.end_at ? toLocal(m.end_at) : "", status: m.status, visibility: m.visibility,
@@ -999,12 +1015,12 @@
   }
   // Site admin: every pending join request (mostly for crews without a leader yet).
   function joinRequests() {
-    return sb.from("crew_members").select("crew_id,user_id,created_at,profile:user_id(display_name,avatar_url),crew:crew_id(name)")
+    return sb.from("crew_members").select("crew_id,user_id,created_at,join_note,profile:user_id(display_name,avatar_url),crew:crew_id(name)")
       .eq("status", "pending").order("created_at").then(function (r) {
         if (r.error) throw r.error;
         return { ok: true, items: r.data.map(function (x) {
           return { crew_id: x.crew_id, crew: (x.crew || {}).name || x.crew_id, user_id: x.user_id,
-                   name: (x.profile || {}).display_name || "Someone", avatar: (x.profile || {}).avatar_url || "", at: toLocal(x.created_at).replace("T", " ") };
+                   name: (x.profile || {}).display_name || "Someone", avatar: (x.profile || {}).avatar_url || "", at: toLocal(x.created_at).replace("T", " "), note: x.join_note || "" };
         }) };
       });
   }
