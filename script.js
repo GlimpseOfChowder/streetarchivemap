@@ -121,7 +121,8 @@
       color: /^#[0-9a-f]{6}$/i.test(str(r.color)) ? str(r.color) : "#ff3b3b",
       tags: str(r.tags) ? str(r.tags).split(",").map(str).filter(Boolean) : [],
       turf: { center: [lat, lng], radius: Math.round(Math.min(MAX_TURF_KM, num(r.radius_km) || 3) * 1000) }, verified: !!r.verified, fixedKm: num(r.turf_fixed_km) || null, event_optout: !!r.event_optout, event_look: r.event_look || null,
-      club: ["car", "motor", "mixed"].indexOf(str(r.club)) > -1 ? str(r.club) : "car", _src: "sheet" };
+      club: ["car", "motor", "mixed"].indexOf(str(r.club)) > -1 ? str(r.club) : "car",
+      about: String(r.about || "").trim(), join_rules: String(r.join_rules || "").trim(), _src: "sheet" };   // update-83
   }
   function splitTags(v) { return str(v) ? str(v).split(",").map(str).filter(Boolean) : []; }
   function remotePlace(r) {
@@ -910,7 +911,7 @@
         (c.verified ? " <span class='verified' title='Verified crew'>✔</span>" : "") + plusBadge(c) + "<br>" + clubTag(c) +
         (MEMBERS_N[c.id] ? " <span class='muted small'>· " + crewTurfKm(c.id) + " km turf</span>" : "") + (c.plus ? "<br>" + plusLook(c, many ? null : lookOf(t, c)) : "") +
         (!many && c.tags && c.tags.length ? "<br>" + c.tags.map(function (x) { return "<span class='tag tag-type'>" + esc(x) + "</span>"; }).join("") : "") +
-        "</div></div>";
+        "</div></div>" + (!many ? crewAboutHtml(c, true) : "");
       if (!many) { html += head + crewButtons(c) + adminButtons("crew", c); return; }
       html += "<details class='crew-acc' data-crew-acc><summary>" + head + "</summary><div class='crew-acc-body'>" +
         (link ? "<a class='crew-acc-link' href='" + esc(link) + "' target='_blank' rel='noopener'>Open " + esc(c.name) + "'s page ↗</a>" : "") +
@@ -2464,7 +2465,7 @@
     if (adminTab === "requests") {
       $("#admin-list").innerHTML = joinReqs.length ? joinReqs.map(function (q) {
         return "<li class='admin-item'><div class='ai-main'><span class='tag tag-type'>Join</span><b>" + esc(q.name) + "</b> → " + esc(q.crew) +
-          "<div class='muted small'>asked " + esc(q.at) + "</div></div><div class='ai-btns'>" +
+          "<div class='muted small'>asked " + esc(q.at) + "</div>" + (q.note ? "<div class='small'>💬 " + esc(q.note) + "</div>" : "") + "</div><div class='ai-btns'>" +
           "<button class='btn sm' data-manage='" + esc(q.crew_id) + "'>Open crew</button></div></li>";
       }).join("") : "<li class='muted'>No join requests.</li>";
       return;
@@ -2705,6 +2706,35 @@
     crewBadge = badge; updateBadge();
     refreshPushButton(); maybeAskPush();
   }
+  // update-83: crew About + How to join (popup = short version)
+  function crewAboutHtml(c, short) {
+    if (!c || (!c.about && !c.join_rules)) return "";
+    return "<div class='crew-about" + (short ? " short" : "") + "'>" + (c.about ? "<p class='ca-about'>" + esc(c.about) + "</p>" : "") +
+      (c.join_rules ? "<div class='ca-rules'><b>📋 How to join</b><p>" + esc(c.join_rules) + "</p></div>" : "") + "</div>";
+  }
+  // Request to join: show the crew's requirements (if any) and an optional note for its leaders, then send
+  function joinSheet(id) {
+    var c = crewById[id] || {}, o = $("#join-sheet");
+    if (!o) {
+      o = document.createElement("div"); o.id = "join-sheet"; o.className = "modal join-modal";
+      o.innerHTML = "<div class='modal-card join-card'><button class='modal-x' data-js-close aria-label='Close'>×</button><h2></h2><div class='js-rules'></div>" +
+        "<label class='js-note'>Message to the crew's leaders <span class='muted'>(optional)</span><textarea maxlength='200' rows='3'></textarea></label>" +
+        "<div class='crew-actions'><button type='button' class='btn sm' data-js-close>Cancel</button><button type='button' class='btn sm btn-accent' data-js-send></button></div></div>";
+      document.body.appendChild(o);
+      o.addEventListener("click", function (e) { if (e.target === o || e.target.closest("[data-js-close]")) o.hidden = true; });
+    }
+    o.querySelector("h2").textContent = "Join " + (c.name || "this crew");
+    o.querySelector(".js-rules").innerHTML = c.join_rules ? "<div class='ca-rules'><b>📋 How to join</b><p>" + esc(c.join_rules) + "</p></div>" : "";
+    var ta = o.querySelector("textarea"); ta.value = "";
+    ta.placeholder = c.join_rules ? "e.g. I pulled up to your Dec 13 meet, drive a 2001 Civic EK…" : "e.g. Who you are, what you drive…";
+    var send = o.querySelector("[data-js-send]"); send.textContent = c.join_rules ? "I understand, send request" : "Send request";
+    send.onclick = function () {
+      o.hidden = true;
+      var b = document.createElement("button"); b.dataset.join = id; b.dataset.sent = "1"; b.dataset.note = ta.value.trim(); b.style.display = "none";
+      document.body.appendChild(b); b.click(); setTimeout(function () { b.remove(); }, 1000);
+    };
+    o.hidden = false; setTimeout(function () { ta.focus(); }, 50);
+  }
   // Buttons under a crew in its map popup.
   function crewButtons(c) {
     if (c._src !== "sheet" || !BE) return "";
@@ -2727,9 +2757,10 @@
     e.preventDefault(); e.stopPropagation();
     if (!authValid()) { toast("Sign in first", "Tap the account button at the top right, then ask to join."); return; }
     if (mg) { openCrewPanel(mg.dataset.manage); return; }
+    if (j && !j.dataset.sent) { joinSheet(j.dataset.join); return; }   // update-83: show How to join + optional note first
     if (j) {
       j.disabled = true;
-      api({ action: "join_crew", crew_id: j.dataset.join }).then(function (r) {
+      api({ action: "join_crew", crew_id: j.dataset.join, note: j.dataset.note || "" }).then(function (r) {
         if (!r.ok) throw new Error(r.error);
         toast(r.status === "active" ? "You're in ✅" : "Request sent ✅", r.status === "active" ? "" : "The crew's admins (or the site admin) will accept it.", 5000);
         if (r.status !== "active") setTimeout(function () { maybeAskPush("join"); }, 1200);
@@ -3329,6 +3360,7 @@
       (c.verified ? " · <span class='verified'>✔</span> Verified crew" : "") + (c.plus ? " ·" + plusBadge(c) + plusLook(c) : "") + "</div>" +
       socialRow(c.links && c.links.length ? c.links : [link], c.name) + "</div>" +
       (c.turf ? "<button class='btn sm' data-goto-crew='" + esc(id) + "'>Show on map</button>" : "") + "</div>";
+    h += crewAboutHtml(c, false);   // update-83
     if (!canMembers && AUTH_ON) {
       var mm = MY[id];
       h += "<div class='crew-actions'>" + (!authValid() ? "<button class='btn sm btn-accent' data-join='" + esc(id) + "'>Request to join</button>"
@@ -3357,7 +3389,10 @@
     if (canMembers) {
       h += "<h5>Join requests <b>" + pending.length + "</b></h5>";
       h += pending.length ? "<ul class='member-list'>" + pending.map(function (m) {
-        return "<li><span class='mav'>" + av(m) + "</span><a href='#' class='mname' data-profile='" + esc(m.user_id) + "'>" + esc(m.name) + "<small>asked " + esc(m.since.slice(0, 10)) + "</small></a><span class='mbtns'>" +
+        var pullTxt = m.pastMeets ? "🚗 Pulled up to " + m.pulled + " of your meets" : "";
+        return "<li class='req-li'><span class='mav'>" + av(m) + "</span><a href='#' class='mname' data-profile='" + esc(m.user_id) + "'>" + esc(m.name) + "<small>asked " + esc(m.since.slice(0, 10)) +
+          (pullTxt ? " · <b class='req-pull" + (m.pulled ? " on" : "") + "'>" + pullTxt + "</b>" : "") + "</small></a>" +
+          (m.note ? "<p class='req-note'>💬 " + esc(m.note) + "</p>" : "") + "<span class='mbtns'>" +
           (site && !hasOwner ? btn("make_owner", m.user_id, "Accept as owner", "btn-accent") + btn("accept", m.user_id, "Accept as member", "") : btn("accept", m.user_id, "Accept", "btn-accent")) +
           btn("decline", m.user_id, "Decline", "btn-danger") + "</span></li>";
       }).join("") + "</ul>" : "<p class='muted small'>No one waiting.</p>";
@@ -5345,6 +5380,7 @@
       var ls = m.links && m.links.length ? m.links : (m.link ? [m.link] : []);
       set("club", m.club || "car");
       set("logo", (m.logo || "").replace(/^club_logos\//, "")); set("pagelink", ls[0] || ""); set("pagelink2", ls[1] || ""); set("pagelink3", ls[2] || ""); set("tags", m.tags);
+      set("about", m.about || ""); set("join_rules", m.join_rules || "");
       logoChoice = null; renderLogoPreview(); $("#logo-note").textContent = "Crew logo — square images look best, we'll crop it for you.";
     } else {
       set("pname", m.name); set("pcategory", m.category || "mechanic"); renderTagChips();
@@ -5748,7 +5784,8 @@
         ? { kind: "place", name: f.pname, category: f.pcategory, area: f.parea, tags: new FormData(form).getAll("ptag").concat(new FormData(form).getAll("pfeat").map(function (k) { return "spot:" + k; })).join(", "),
             hours: f.hours, phone: f.phone, link: f.plink, details: f.pdetails, photo: f.pphoto || "" }
         : { kind: "crew", name: f.name, club: f.club || "car", area: f.area, color: f.color, radius: f.radius, logo: logoPath, link: f.pagelink,
-            links: [f.pagelink, f.pagelink2, f.pagelink3].filter(function (x) { return x && x.trim(); }), tags: f.tags };
+            links: [f.pagelink, f.pagelink2, f.pagelink3].filter(function (x) { return x && x.trim(); }), tags: f.tags,
+            about: f.about || "", join_rules: f.join_rules || "" };
       pl.lat = picked[0]; pl.lng = picked[1];
       return pl;
     }
