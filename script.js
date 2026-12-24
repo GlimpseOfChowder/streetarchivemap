@@ -2772,7 +2772,7 @@
     var day = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10), seen = store.get("frCard", "");
     if (seen === day && !/[?&]frclaim=1\b/.test(location.search)) return;
     var signed = authValid(), el = document.createElement("div"); el.id = "fr-card"; el.className = "toast car-nudge fr-card";
-    el.innerHTML = "<b>🎁 Happy Holidays!</b><span class='muted'>Thank you for riding with Street Archive this year. As a small token of my appreciation, here's a gift: the <b>Free Roam map</b> 🎮, an open-world game look for the whole map. " +
+    el.innerHTML = "<b>🎁 Happy Holidays!</b><span class='muted'>Thank you for riding with Street Archive this year. As a small token of my appreciation, here's a gift: the <em class='fr-em'>Free Roam map</em> 🎮, an open-world game look for the whole map. " +
       (signed ? "Claim it before Jan 1 and it's yours to keep. Hope to see you on the map in the new year!" : "Sign in and claim it before Jan 1, and it's yours to keep. Hope to see you on the map in the new year!") + "</span>" +
       "<div class='cn-btns'>" + (signed ? "<button type='button' class='btn sm btn-accent' data-fr-claim>🎮 Claim it</button>" : "") +
       "<button type='button' class='btn sm' data-fr-later>Later</button></div>";
