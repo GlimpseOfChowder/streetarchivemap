@@ -1734,3 +1734,11 @@ body.lb-open { overflow: hidden; }
 .skin-fr .place-blip { transform: none; border-radius: 50%; width: 28px; height: 28px; background: var(--c); border: 2px solid #fff; box-shadow: 0 0 0 1.5px #14171b, 0 2px 6px rgba(0,0,0,.7); }
 .skin-fr .place-blip svg { transform: none; fill: #14171b; }
 .skin-fr .blip-wrap:hover .place-blip { transform: scale(1.12); }
+/* Dec 25: admin panel fixes — grid items could grow wider than the panel (stats table on phones, long update text) */
+.admin-list { grid-template-columns: minmax(0, 1fr); }
+.stats-box, .upd-form > * { min-width: 0; }
+.st-scroll { max-width: 100%; -webkit-overflow-scrolling: touch; }
+.upd-form { grid-template-columns: minmax(0, 1fr); }
+.upd-form input, .upd-form textarea { width: 100%; box-sizing: border-box; min-width: 0; }
+.upd-form textarea { min-height: 150px; resize: vertical; line-height: 1.4; }
+@media (max-width: 480px) { .st-card b { font-size: 18px; } .st-table { font-size: 12px; } .st-table th, .st-table td { padding: 6px 6px; } }
