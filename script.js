@@ -924,8 +924,10 @@
     if (t.center && ((solo && solo.plus) || frT || evT || evStyles)) {   // Dec 17: event turfs too, so smaller ones sit on top of bigger ones
       // Crew Plus turfs sit on top of other crews' turfs: a dark "cut-out" disc hides the stripes underneath,
       // so the Plus look reads clearly where turfs overlap (raisePlusTurfs puts both on top).
-      t._base = L.circle(t.center, { renderer: turfRenderer, radius: t.radius, stroke: false, fillColor: "#0b0d12", fillOpacity: 0.82, interactive: false });
-      turfLayer.addLayer(t._base);
+      var frLook = solo && (frT || (solo.plus && lookOf(t, solo) === "freeroam"));   // Free Roam: lighter backing disc, none on meet days (the blocky zone stands alone)
+      var baseOp = frLook ? (frMeetDay(solo.id) ? 0 : 0.35) : 0.82;
+      t._fr = !!frLook;
+      if (baseOp) { t._base = L.circle(t.center, { renderer: turfRenderer, radius: t.radius, stroke: false, fillColor: "#0b0d12", fillOpacity: baseOp, interactive: false }); turfLayer.addLayer(t._base); }
     }
     turfLayer.addLayer(shape);
     if (shape._path) shape._path.classList.add("turf-path");   // Dec 22: Shattered World gives plain turfs an ember glow
@@ -959,9 +961,9 @@
 
   function raisePlusTurfs() {
     // biggest first, so a smaller Plus turf always ends up above a bigger one it overlaps (both stay visible)
-    turfs.filter(function (t) { return t._base && turfLayer.hasLayer(t._shape); })
+    turfs.filter(function (t) { return (t._base || t._fr) && turfLayer.hasLayer(t._shape); })
       .sort(function (a, b) { return b.radius - a.radius; })
-      .forEach(function (t) { t._base.bringToFront(); t._shape.bringToFront(); });
+      .forEach(function (t) { if (t._base) t._base.bringToFront(); t._shape.bringToFront(); });
   }
   raisePlusTurfs(); fitSmoke(); map.on("zoomend", fitSmoke);
   if (EVENT_EMERALD) setTimeout(function () {   // once a day while the event runs
@@ -2271,6 +2273,7 @@
     // Back from Facebook: the sign-in may finish before or after this script started listening, so check once it's ready.
     BE.ready.then(function () {
       if (((BE.user() || {}).id || "") !== ((auth || {}).id || "")) syncAuth();
+      loadMySkins();   // update-86: once at start (signed in or not) — owned map skins + the Free Roam claim card
       var r = BE.takeOAuthResult();
       if (!r) return;
       if (r.ok) {
@@ -2769,8 +2772,8 @@
     var day = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10), seen = store.get("frCard", "");
     if (seen === day && !/[?&]frclaim=1\b/.test(location.search)) return;
     var signed = authValid(), el = document.createElement("div"); el.id = "fr-card"; el.className = "toast car-nudge fr-card";
-    el.innerHTML = "<b>🎁 Christmas gift: the Free Roam map 🎮</b><span class='muted'>An open-world game look for the whole map. " +
-      (signed ? "Claim it free until Jan 1 and it's yours to keep." : "Sign in and claim it free until Jan 1 — it's yours to keep.") + "</span>" +
+    el.innerHTML = "<b>🎁 Happy Holidays!</b><span class='muted'>Thank you for riding with Street Archive this year. As a small token of my appreciation, here's a gift: the <b>Free Roam map</b> 🎮, an open-world game look for the whole map. " +
+      (signed ? "Claim it before Jan 1 and it's yours to keep. Hope to see you on the map in the new year!" : "Sign in and claim it before Jan 1, and it's yours to keep. Hope to see you on the map in the new year!") + "</span>" +
       "<div class='cn-btns'>" + (signed ? "<button type='button' class='btn sm btn-accent' data-fr-claim>🎮 Claim it</button>" : "") +
       "<button type='button' class='btn sm' data-fr-later>Later</button></div>";
     $("#toasts").appendChild(el);
@@ -2784,7 +2787,7 @@
         el.remove(); MYSKINS.freeroam = 1; store.set("skin", 3);
         if (BASEMAPS[baseIdx].cls !== "style-night") setBase(0);
         skinSync();
-        toast("🎮 Free Roam is yours", "It's on now. Tap 🎮 on the right to switch map looks anytime.", 7000);
+        toast("🎮 Free Roam is yours. Happy Holidays!", "It's on now. Tap 🎮 on the right to switch map looks anytime.", 7000);
       }).catch(function (err) { cb.disabled = false; toast("Couldn't claim it", err.message); });
     };
     setTimeout(function () { if (el.isConnected) el.remove(); }, 25000);
