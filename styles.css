@@ -1706,3 +1706,9 @@ body.lb-open { overflow: hidden; }
 .ts-presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
 .ts-presets .chip.on { background: #ffd400; color: #111; border-color: #ffd400; }
 .join-modal input.ts-custom { width: 100%; }
+
+/* update-85: crew join modes */
+.tag-lock { background: rgba(255,255,255,.08); color: #ddd; border: 1px solid rgba(255,255,255,.18); }
+.join-mode-box { border: 1px solid rgba(255,255,255,.14); border-radius: 10px; padding: 8px 10px; margin: 8px 0; font-size: 13px; }
+.join-mode-box p { margin: 4px 0 0; }
+.join-mode-box .crew-actions { margin-top: 6px; }

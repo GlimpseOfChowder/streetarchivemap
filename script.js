@@ -122,7 +122,7 @@
       tags: str(r.tags) ? str(r.tags).split(",").map(str).filter(Boolean) : [],
       turf: { center: [lat, lng], radius: Math.round(Math.min(MAX_TURF_KM, num(r.radius_km) || 3) * 1000) }, verified: !!r.verified, fixedKm: num(r.turf_fixed_km) || null, event_optout: !!r.event_optout, event_look: r.event_look || null,
       club: ["car", "motor", "mixed"].indexOf(str(r.club)) > -1 ? str(r.club) : "car",
-      about: String(r.about || "").trim(), join_rules: String(r.join_rules || "").trim(), _src: "sheet" };   // update-83
+      about: String(r.about || "").trim(), join_rules: String(r.join_rules || "").trim(), join_mode: ["invite", "closed"].indexOf(r.join_mode) > -1 ? r.join_mode : "open", _src: "sheet" };   // update-83, update-85
   }
   function splitTags(v) { return str(v) ? str(v).split(",").map(str).filter(Boolean) : []; }
   function remotePlace(r) {
@@ -2771,11 +2771,21 @@
     };
     o.hidden = false; setTimeout(function () { ta.focus(); }, 50);
   }
+  // update-85: who can ask to join. Invite codes from a link (#crew=id&invite=code) are kept on this device until used.
+  var INVITE = (function () { try { return JSON.parse(localStorage.getItem("sa:invites") || "{}") || {}; } catch (e) { return {}; } })();
+  function saveInvites() { try { localStorage.setItem("sa:invites", JSON.stringify(INVITE)); } catch (e) {} }
+  var JOIN_MODES = { open: "Anyone can ask to join", invite: "Invite only", closed: "Not recruiting" };
+  function joinBtnHtml(id) {
+    var mode = (crewById[id] || {}).join_mode || "open";
+    if (mode === "closed") return "<span class='tag tag-lock' title='This crew isn't taking new members right now'>🔒 Not recruiting</span>";
+    if (mode === "invite" && !INVITE[id]) return "<span class='tag tag-lock' title='Ask a member for the crew's invite link'>🔒 Invite only</span>";
+    return "<button class='btn sm btn-accent' data-join='" + esc(id) + "'>" + (mode === "invite" ? "Request to join (invited)" : "Request to join") + "</button>";
+  }
   // Buttons under a crew in its map popup.
   function crewButtons(c) {
     if (c._src !== "sheet" || !BE) return "";
     var n = MEMBERS_N[c.id] || 0, m = MY[c.id], id = esc(c.id), b = "";
-    if (!authValid() || !m) b = "<button class='btn sm btn-accent' data-join='" + id + "'>Request to join</button>";
+    if (!authValid() || !m) b = joinBtnHtml(c.id);
     else if (m.status === "pending") b = "<span class='muted small'>Request sent</span><button class='btn sm' data-leave='" + id + "' data-what='cancel'>Cancel</button>";
     else if (runsCrew(c.id)) b = "<button class='btn sm btn-accent' data-manage='" + id + "'>Manage crew" + (m.requests ? " · " + m.requests + " new" : "") + "</button>";
     else b = "<span class='tag tag-live'>✓ " + esc(ROLE_LABEL[m.role] || "Member") + "</span><button class='btn sm' data-leave='" + id + "' data-what='leave'>Leave</button>";
@@ -2796,8 +2806,10 @@
     if (j && !j.dataset.sent) { joinSheet(j.dataset.join); return; }   // update-83: show How to join + optional note first
     if (j) {
       j.disabled = true;
-      api({ action: "join_crew", crew_id: j.dataset.join, note: j.dataset.note || "" }).then(function (r) {
-        if (!r.ok) throw new Error(r.error);
+      var jid = j.dataset.join, inv = (crewById[jid] || {}).join_mode === "invite" ? INVITE[jid] : "";
+      api({ action: "join_crew", crew_id: jid, note: j.dataset.note || "", invite: inv || undefined }).then(function (r) {
+        if (!r.ok) { if (r.badInvite) { delete INVITE[jid]; saveInvites(); } throw new Error(r.error); }
+        if (INVITE[jid]) { delete INVITE[jid]; saveInvites(); }
         toast(r.status === "active" ? "You're in ✅" : "Request sent ✅", r.status === "active" ? "" : "The crew's admins (or the site admin) will accept it.", 5000);
         if (r.status !== "active") setTimeout(function () { maybeAskPush("join"); }, 1200);
         return loadMyCrews();
@@ -3399,8 +3411,7 @@
     h += crewAboutHtml(c, false);   // update-83
     if (!canMembers && AUTH_ON) {
       var mm = MY[id];
-      h += "<div class='crew-actions'>" + (!authValid() ? "<button class='btn sm btn-accent' data-join='" + esc(id) + "'>Request to join</button>"
-        : !mm ? "<button class='btn sm btn-accent' data-join='" + esc(id) + "'>Request to join</button>"
+      h += "<div class='crew-actions'>" + (!authValid() || !mm ? joinBtnHtml(id)
         : mm.status === "pending" ? "<span class='muted small'>Your request is waiting for the crew's admins.</span>"
         : "<span class='tag tag-live'>✓ You're a " + esc((ROLE_LABEL[mm.role] || "member").toLowerCase()) + "</span>") + "</div>";
     }
@@ -3421,6 +3432,13 @@
     h += "<div class='crew-actions'>" +
       (canMembers ? "<button class='btn sm btn-accent' data-crew-newmeet='" + esc(id) + "'>+ Crew meet</button>" : "") +
       (canMembers ? "<button class='btn sm' data-edit='" + esc(id) + "' data-kind='crew'>Edit crew details</button>" : "") + "</div>";
+    if (canMembers) {   // update-85
+      var jm = c.join_mode || "open";
+      h += "<div class='join-mode-box'><b>" + (jm === "closed" ? "🔒" : jm === "invite" ? "🔗" : "🚪") + " " + JOIN_MODES[jm] + "</b>" +
+        (jm === "invite" ? "<p class='muted small'>Only people with your invite link can ask to join. Send it in your GC — you still accept or decline each request.</p>" +
+          "<div class='crew-actions'><button class='btn sm btn-accent' data-invite-copy='" + esc(id) + "'>🔗 Copy invite link</button><button class='btn sm' data-invite-reset='" + esc(id) + "'>New link</button></div>"
+        : "<p class='muted small'>" + (jm === "closed" ? "No one can ask to join right now." : "Anyone signed in can ask to join.") + " Change it in <b>Edit crew details</b>.</p>") + "</div>";
+    }
     if ((canMembers || memberOf(id)) && crewById[id]) h += "<div class='plus-box' id='plus-box' data-plus-crew='" + esc(id) + "'><p class='muted small plus-loading'>Loading Crew Plus…</p></div>";
     if (canMembers) {
       h += "<h5>Join requests <b>" + pending.length + "</b></h5>";
@@ -5417,7 +5435,7 @@
       var ls = m.links && m.links.length ? m.links : (m.link ? [m.link] : []);
       set("club", m.club || "car");
       set("logo", (m.logo || "").replace(/^club_logos\//, "")); set("pagelink", ls[0] || ""); set("pagelink2", ls[1] || ""); set("pagelink3", ls[2] || ""); set("tags", m.tags);
-      set("about", m.about || ""); set("join_rules", m.join_rules || "");
+      set("about", m.about || ""); set("join_rules", m.join_rules || ""); set("join_mode", m.join_mode || "open");
       logoChoice = null; renderLogoPreview(); $("#logo-note").textContent = "Crew logo — square images look best, we'll crop it for you.";
     } else {
       set("pname", m.name); set("pcategory", m.category || "mechanic"); renderTagChips();
@@ -5822,7 +5840,7 @@
             hours: f.hours, phone: f.phone, link: f.plink, details: f.pdetails, photo: f.pphoto || "" }
         : { kind: "crew", name: f.name, club: f.club || "car", area: f.area, color: f.color, radius: f.radius, logo: logoPath, link: f.pagelink,
             links: [f.pagelink, f.pagelink2, f.pagelink3].filter(function (x) { return x && x.trim(); }), tags: f.tags,
-            about: f.about || "", join_rules: f.join_rules || "" };
+            about: f.about || "", join_rules: f.join_rules || "", join_mode: f.join_mode || "open" };
       pl.lat = picked[0]; pl.lng = picked[1];
       return pl;
     }
@@ -6370,6 +6388,24 @@
     if (q) { ev.preventDefault(); var p = q.dataset.qr.split("="); qrSheet(p[0], decodeURIComponent(p[1])); }
     if (c) { ev.preventDefault(); meetCard(c.dataset.card); }
   });
+  // update-85: invite link buttons (crew leaders)
+  document.addEventListener("click", function (e) {
+    var cp = e.target.closest("[data-invite-copy]"), rs = e.target.closest("[data-invite-reset]");
+    if (!cp && !rs) return;
+    e.preventDefault();
+    var b = cp || rs, id = b.dataset.inviteCopy || b.dataset.inviteReset;
+    if (rs && !rs.classList.contains("confirm")) {
+      rs.classList.add("confirm"); rs.textContent = "Tap again: old links stop working";
+      setTimeout(function () { if (rs.isConnected) { rs.classList.remove("confirm"); rs.textContent = "New link"; } }, 4000);
+      return;
+    }
+    b.disabled = true;
+    api({ action: "crew_invite", crew_id: id, reset: !!rs }).then(function (r) {
+      b.disabled = false; if (rs) { rs.classList.remove("confirm"); rs.textContent = "New link"; }
+      if (!r.ok) throw new Error(r.error);
+      copy(SITE_URL + "#crew=" + encodeURIComponent(id) + "&invite=" + r.code, rs ? "New invite link copied" : "Invite link copied", rs ? "Old links won't work anymore. Paste this one in your GC." : "Paste it in your crew's GC.");
+    }).catch(function (err) { b.disabled = false; toast("Couldn't get the link", err.message); });
+  });
   // Deep links: #meet=id or #crew=id
   function fromHash() {
     if (location.hash === "#admin" || location.hash === "#admin=payments" || location.hash === "#admin=media" || location.hash === "#admin=edited" || /^#manage=/.test(location.hash)) {   // from a phone notification
@@ -6396,6 +6432,16 @@
     }
     var u = location.hash.match(/^#user=([0-9a-f-]{36})$/i);   // from a "new follower" notification (update-45)
     if (u) { openProfile(u[1]); return; }
+    var iv = location.hash.match(/^#crew=([^&]+)&invite=(\w{4,40})$/);   // update-85: crew invite link
+    if (iv) {
+      var ivId = decodeURIComponent(iv[1]); INVITE[ivId] = iv[2]; saveInvites();
+      var it = 0;
+      (function goI() {
+        if (crewById[ivId]) { focusCrew(ivId); toast("You're invited 🔗", "Tap Request to join on " + (crewById[ivId].name || "the crew") + ". Its leaders will accept you.", 6000); return; }
+        if (++it < 30) setTimeout(goI, 500);
+      })();
+      return;
+    }
     var m = location.hash.match(/^#(meet|crew|place)=(.+)$/);
     if (!m) return;
     var id = decodeURIComponent(m[2]);
