@@ -1712,3 +1712,15 @@ body.lb-open { overflow: hidden; }
 .join-mode-box { border: 1px solid rgba(255,255,255,.14); border-radius: 10px; padding: 8px 10px; margin: 8px 0; font-size: 13px; }
 .join-mode-box p { margin: 4px 0 0; }
 .join-mode-box .crew-actions { margin-top: 6px; }
+
+/* update-86: Free Roam */
+.fr-trial { border: 1px solid rgba(47,123,255,.45); background: linear-gradient(90deg, rgba(255,45,61,.08), rgba(47,123,255,.08)); border-radius: 10px; padding: 8px 10px; margin: 8px 0; font-size: 13px; }
+.fr-trial p { margin: 4px 0 0; }
+.fr-trial .crew-actions { margin-top: 6px; }
+.fr-card { border-color: rgba(47,123,255,.6) !important; }
+.map-moving .turf-freeroam { filter: none !important; }
+/* update-87: Free Roam pack card + swatch */
+.plus-sw-freeroam i { border-color: #8a9096; background: radial-gradient(circle, rgba(61,67,74,.6) 40%, rgba(61,67,74,.2) 70%), conic-gradient(#ff2d3d 0 18%, transparent 18% 50%, #2f7bff 50% 68%, transparent 68%); box-shadow: 0 0 6px rgba(47,123,255,.6); }
+.ember-pack.fr-pack { border-color: rgba(47,123,255,.5); background: linear-gradient(160deg, rgba(255,45,61,.10), rgba(47,123,255,.10) 60%, rgba(61,67,74,.25)); }
+.fr-pack .chev { color: #8fb6ff; }
+.fr-pack .ep-price { background: linear-gradient(135deg, #ff2d3d, #2f7bff); color: #fff; } .fr-pack .ep-t b { color: #e6ecf5; } .fr-pack .ep-flame { filter: drop-shadow(0 0 8px rgba(47,123,255,.7)); }

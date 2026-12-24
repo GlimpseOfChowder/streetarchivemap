@@ -221,6 +221,25 @@
   // Add ?embersale=1 to the address to test the shop before then.
   PREMIUM.ember = 299; PLUS_STYLES.ember = "Ember";
   var EMBER_SALE = /[?&]embersale=1\b/.test(location.search) || Date.now() >= Date.parse("2026-12-28T06:00:00+08:00");
+  // 🎮 Free Roam pack (update-86, Dec 24): map skin 3 "Free Roam" — free to CLAIM Dec 25 – Jan 1 (Manila), kept forever (user_skins);
+  // turf look "freeroam" — Hot Zone siren sweep every day, blocky Territory zone on the crew's meet day — free TRIAL for any crew's
+  // leaders until Jan 2, 00:00 (crew_trial_looks). Not in PLUS_STYLES (so it never shows in the regular shop lists).
+  // ?frclaim=1 shows the claim card any time (the database still enforces the dates).
+  var FR_END = Date.parse("2027-01-02T00:00:00+08:00");
+  // On sale from Jan 2 (update-87): crews ₱299 (own forever, members get the map), a person ₱99 for the map only. ?frsale=1 = test the shop.
+  PREMIUM.freeroam = 299; PLUS_STYLES.freeroam = "Free Roam";
+  var FR_SALE = /[?&]frsale=1\b/.test(location.search) || Date.now() >= FR_END;
+  var FR_CLAIM_OPEN = /[?&]frclaim=1\b/.test(location.search) || (Date.now() >= Date.parse("2026-12-25T00:00:00+08:00") && Date.now() < FR_END);
+  var FR_TRIAL = Date.now() < FR_END;
+  var TRIAL = {};
+  if (FR_TRIAL) (REMOTE.trials || []).forEach(function (x) { if (crewById[x.crew_id] && x.style === "freeroam") TRIAL[x.crew_id] = "freeroam"; });
+  var MYSKINS = {};
+  var FR_SKIN_TEST = /[?&]frskin=1\b/.test(location.search), FR_MEET_TEST = /[?&]frmeet=1\b/.test(location.search);   // tests: ?frskin=1 shows the map, ?frmeet=1 = every crew has a meet today
+  function frMeetDay(id) {   // the crew hosts a meet today (Manila date) or one is happening now
+    if (FR_MEET_TEST) return true;
+    var day = function (t) { return new Date(t + 8 * 36e5).toISOString().slice(0, 10); }, today = day(Date.now());
+    return EVENTS.some(function (e) { return e.host === id && (isLive(e) || day(e.startD.getTime()) === today); });
+  }
   var EV_BUNDLE = function () { return Date.now() < Date.parse("2026-12-21T06:00:00+08:00") ? 499 : 999; };   // all 6 event looks (update-70)   // renamed from "Iron Emerald" (Dec 17); the id stays "emerald"
   function regLooks(l) { return (l || []).filter(function (k) { return !PREMIUM[k]; }); }
   function lookOpen(c, k) { return !!(c && c.plus && ((c.plus.monthly && !PREMIUM[k]) || (c.plus.owned || PLUS_OWNED[c.id] || []).indexOf(k) > -1)); }
@@ -233,7 +252,7 @@
   // Event looks leave the shop when the event ends (Dec 21, 6 AM). Crews that own one still see and wear it.
   // To sell them again later: move this date, or add ?evsale=1 to the address to test.
   var EV_SALE = /[?&]evsale=1\b/.test(location.search) || Date.now() < Date.parse("2026-12-21T06:00:00+08:00");
-  function lookShown(k, c) { return !PREMIUM[k] || (k === "ember" ? false : EV_SALE) || !!(c && plusOwned(c.id).indexOf(k) > -1); }
+  function lookShown(k, c) { return !PREMIUM[k] || (k === "ember" || k === "freeroam" ? false : EV_SALE) || !!(c && plusOwned(c.id).indexOf(k) > -1); }
   function sharedEvPicks(list) {   // the different event looks picked by the crews on a shared turf (none if anyone opted out)
     if (!list.every(function (c) { return !c.event_optout; })) return [];
     return list.map(function (c) { return EVENT_LOOKS.indexOf(c.event_look) > -1 ? c.event_look : null; }).filter(function (k, i, a) { return k && a.indexOf(k) === i; });
@@ -486,12 +505,28 @@
         building: "#1d1b15", highway_path: "#3a3426", highway_minor: "#3a3426", highway_major_casing: "#1a1711", highway_major_inner: "#9a8148", highway_major_subtle: "#9a8148",
         highway_motorway_casing: "#6b5a2a", highway_motorway_subtle: "#fffaf0", highway_motorway_inner: "#fffaf0" } }
   };
+  // 3 = 🎮 Free Roam (update-86): open-world game map — flat greys, white expressways, blue water, no seams. Owned per person.
+  SKINS[3] = { name: "Free Roam", icon: "🎮", fr: true, label: "#f2f2f2", halo: "#26292d", waterLabel: "#9cc3e6",
+    tune: { background: "#3d434a", water: "#2f5578", waterway: "#2f5578", landuse_residential: "#40464e", landcover_wood: "#4a6a45", landuse_park: "#4a6a45",
+      building: "#474d55", highway_path: "#727880", highway_minor: "#727880", highway_major_casing: "#3d434a", highway_major_inner: "#a9aeb4", highway_major_subtle: "#a9aeb4",
+      highway_motorway_casing: "#3d434a", highway_motorway_subtle: "#dcdfe2", highway_motorway_inner: "#dcdfe2" } };
   var NIGHT_GL = null, NIGHT_RAW = null, skinShown = null, SKIN_TRY = false;   // SKIN_TRY: "Preview the map" in the Ember pack card
-  function skinAvail() {
+  function skinAvailSW() {   // Shattered World (1 + 2)
     if (SKIN_FREE || SKIN_TRY) return true;
     return Object.keys(MY || {}).some(function (id) { return memberOf(id) && plusOwned(id).indexOf("ember") > -1; });
   }
-  function skinPick() { var v = store.get("skin", 1); return SKINS[v] ? v : v === 0 ? 0 : 1; }   // 1, 2, or 0 = off
+  function skinAvail(k) {   // no k = any skin at all
+    if (k === 3) return !!MYSKINS.freeroam || FR_SKIN_TEST || Object.keys(MY || {}).some(function (id) { return memberOf(id) && plusOwned(id).indexOf("freeroam") > -1; });   // claimed / bought, or your crew owns the pack
+    if (k) return skinAvailSW();
+    return skinAvailSW() || skinAvail(3);
+  }
+  function skinList() { return [1, 2, 3].filter(function (k) { return skinAvail(k); }); }
+  function skinPick() {   // 1, 2, 3, or 0 = off
+    var v = store.get("skin", 1);
+    if (v === 0) return 0;
+    if (SKINS[v] && skinAvail(v)) return v;
+    return skinList()[0] || 0;
+  }
   function skinOn() { return skinAvail() ? skinPick() : 0; }
   function skinTune(st) {   // recolour the night map; province borders become glowing seams
     var K = SKINS[skinOn()], ls = st.layers || [], bi = -1;
@@ -499,6 +534,11 @@
       var p = l.paint || (l.paint = {}), c = K.tune[l.id];
       if (c) p[l.type === "background" ? "background-color" : l.type === "fill" ? "fill-color" : "line-color"] = c;
       if (l.type === "symbol" && p["text-color"] !== undefined) { p["text-color"] = l.id === "water_name" ? K.waterLabel : K.label; p["text-halo-color"] = K.halo; }
+      if (K.fr) {   // Free Roam: thin dashed grey borders, grey rail/airport lines, no glowing seams
+        if (l.type === "line" && /railway|aeroway/.test(l.id)) p["line-color"] = "#5a6068";
+        if (/^boundary/.test(l.id)) { p["line-color"] = "#8a9096"; p["line-width"] = 1; p["line-dasharray"] = [3, 2]; p["line-opacity"] = 0.8; }
+        return;
+      }
       if (l.id === "boundary_state") { bi = i; p["line-color"] = K.line; p["line-width"] = ["interpolate", ["linear"], ["zoom"], 5, 1.5, 10, 3, 14, 4]; p["line-dasharray"] = [3, 1.5]; p["line-opacity"] = 1; }
       if (/^boundary_country/.test(l.id)) { p["line-color"] = K.country; p["line-width"] = 3; }
     });
@@ -513,9 +553,9 @@
   function skinSync() {
     var avail = skinAvail(), on = avail ? skinPick() : 0, b = $("#btn-skin");
     if (b) { b.hidden = !avail; b.classList.toggle("active", !!on); b.setAttribute("aria-pressed", on ? "true" : "false");
-      b.title = "Map look: " + (on ? SKINS[on].name : "normal") + " (tap to change)"; b.firstElementChild.textContent = SKINS[on || 1].icon; }
+      b.title = "Map look: " + (on ? SKINS[on].name : "normal") + " (tap to change)"; b.firstElementChild.textContent = SKINS[on || skinList()[0] || 1].icon; }
     var night = BASEMAPS[baseIdx] && BASEMAPS[baseIdx].cls === "style-night", ct = map.getContainer();
-    ct.classList.toggle("skin-on", !!on && night); ct.classList.toggle("skin-gold", on === 2 && night);
+    ct.classList.toggle("skin-on", !!on && on !== 3 && night); ct.classList.toggle("skin-gold", on === 2 && night); ct.classList.toggle("skin-fr", on === 3 && night);
     if (NIGHT_GL && NIGHT_RAW && skinShown !== on) {
       try { var mm = NIGHT_GL.getMaplibreMap(); if (mm) { mm.setStyle(tuneNight(JSON.parse(NIGHT_RAW))); skinShown = on; } } catch (e) {}
     }
@@ -562,8 +602,8 @@
   setBase(baseIdx);
   $("#btn-layer").onclick = function () { setBase((baseIdx + 1) % BASEMAPS.length, true); skinSync(); };
   $("#btn-skin").onclick = function () {
-    var nightNow = BASEMAPS[baseIdx].cls === "style-night", cur = skinPick();
-    var next = !nightNow && cur ? cur : cur === 1 ? 2 : cur === 2 ? 0 : 1;   // Before -> After -> off
+    var nightNow = BASEMAPS[baseIdx].cls === "style-night", cur = skinPick(), list = skinList().concat([0]);
+    var next = !nightNow && cur ? cur : list[(list.indexOf(cur) + 1) % list.length];   // each skin you have -> off
     store.set("skin", next);
     if (next && !nightNow) setBase(0);
     skinSync();
@@ -730,6 +770,42 @@
       }
       return { fillColor: "url(#" + id + ")", color: "#fdba74", weight: 3, opacity: 0.95, dashArray: "8 6", className: "turf-plus turf-portal" };
     }
+    if (st === "freeroam") {   // 🎮 Free Roam (update-86): Hot Zone siren sweep every day; blocky Territory zone on the crew's meet day
+      if (c.id && frMeetDay(c.id)) {
+        var tz = bboxPat(), N = 16, g = 1 / N, cells = {}, zfill = "", zedge = "", f4 = function (v) { return v.toFixed(4); };
+        for (var gi = 0; gi < N; gi++) for (var gj = 0; gj < N; gj++) {
+          if ([[0, 0], [1, 0], [0, 1], [1, 1]].every(function (q) { return Math.hypot((gi + q[0]) * g - 0.5, (gj + q[1]) * g - 0.5) <= 0.5; })) cells[gi + "," + gj] = 1;
+        }
+        Object.keys(cells).forEach(function (k) {
+          var a = k.split(","), i = +a[0], j = +a[1], x = f4(i * g), y = f4(j * g), x2 = f4((i + 1) * g), y2 = f4((j + 1) * g);
+          zfill += "M" + x + " " + y + "H" + x2 + "V" + y2 + "H" + x + "Z";
+          if (!cells[i + "," + (j - 1)]) zedge += "M" + x + " " + y + "H" + x2;
+          if (!cells[i + "," + (j + 1)]) zedge += "M" + x + " " + y2 + "H" + x2;
+          if (!cells[(i - 1) + "," + j]) zedge += "M" + x + " " + y + "V" + y2;
+          if (!cells[(i + 1) + "," + j]) zedge += "M" + x2 + " " + y + "V" + y2;
+        });
+        var zf = svgEl("path", { d: zfill, fill: "#ff2d3d", "fill-opacity": "0.3", "shape-rendering": "crispEdges" }, tz);
+        anim(zf, { attributeName: "fill-opacity", values: "0.16;0.38;0.16", dur: "1.6s" });
+        svgEl("path", { d: zedge, fill: "none", stroke: "#14171b", "stroke-width": "0.016", "stroke-linecap": "square" }, tz);
+        svgEl("path", { d: zedge, fill: "none", stroke: "#ffffff", "stroke-width": "0.008", "stroke-linecap": "square" }, tz);
+        var zd = svgEl("path", { d: zedge, fill: "none", stroke: "#ff2d3d", "stroke-width": "0.008", "stroke-dasharray": "0.03 0.03", "stroke-linecap": "square" }, tz);
+        anim(zd, { attributeName: "stroke-dashoffset", values: "0;0.06", dur: "1s" });
+        return { fillColor: "url(#" + id + ")", color: col, weight: 0, opacity: 0, className: "turf-plus turf-freeroam turf-fr-meet" };
+      }
+      stops(svgEl("radialGradient", { id: id + "-g" }, defs), [["0", col, 0.03], ["0.85", col, 0.1], ["1", col, 0.2]]);
+      var hp = bboxPat(); svgEl("rect", { width: 1, height: 1, fill: "url(#" + id + "-g)" }, hp);
+      var hsw = svgEl("g", {}, hp), HR = 0.485;
+      [["#ff2d3d", 0], ["#2f7bff", Math.PI]].forEach(function (v) {
+        for (var hk = 0; hk < 12; hk++) {
+          var a0 = v[1] - hk * 0.07, a1 = a0 - 0.075, op = 1 - hk / 12;
+          var hd = "M" + (0.5 + Math.cos(a0) * HR).toFixed(4) + " " + (0.5 + Math.sin(a0) * HR).toFixed(4) + "A" + HR + " " + HR + " 0 0 0 " + (0.5 + Math.cos(a1) * HR).toFixed(4) + " " + (0.5 + Math.sin(a1) * HR).toFixed(4);
+          if (hk < 4) svgEl("path", { d: hd, fill: "none", stroke: v[0], "stroke-width": "0.04", "stroke-opacity": (op * 0.25).toFixed(2) }, hsw);
+          svgEl("path", { d: hd, fill: "none", stroke: v[0], "stroke-width": "0.014", "stroke-opacity": op.toFixed(2), "stroke-linecap": "round" }, hsw);
+        }
+      });
+      anim(hsw, { tag: "animateTransform", attributeName: "transform", type: "rotate", from: "0 0.5 0.5", to: "360 0.5 0.5", dur: "10s" });   // slow; runs on the shared ~12 fps clock (smilSet)
+      return { fillColor: "url(#" + id + ")", color: col, weight: 1.5, opacity: 0.55, className: "turf-plus turf-freeroam" };
+    }
     if (st === "ember") {   // 🔥 Ember (update-77): charred centre, glowing rim, cracked molten edge, embers drifting up
       stops(svgEl("radialGradient", { id: id + "-g" }, defs), [["0", "#1a0a05", 0.18], ["0.6", "#7c2d12", 0.28], ["0.86", "#ea580c", 0.5], ["0.96", "#fbbf24", 0.7], ["1", "#dc2626", 0.75]]);
       var ep = bboxPat(); svgEl("rect", { width: 1, height: 1, fill: "url(#" + id + "-g)" }, ep);
@@ -832,6 +908,8 @@
     // Crew Plus look on a crew's own turf (shared spots keep the normal mixed stripes so nobody takes them over)
     var solo = t.crews.length === 1 ? t.crews[0] : null;
     if (solo && solo.plus) Object.assign(style, plusTurf("plus-" + i, solo, lookOf(t, solo)));
+    var frT = solo && TRIAL[solo.id] ? solo : null;   // update-86: Free Roam turf trial (any crew, until Jan 2)
+    if (frT) Object.assign(style, plusTurf("fr-" + i, { id: solo.id, color: solo.color, plus: { style: "freeroam", color2: solo.color } }, "freeroam"));
     var evT = !EVENT_EMERALD ? null : solo ? evLookOf(solo) : sharedEvLook(t.crews);   // shared turfs: see sharedEvLook
     var evAll = EVENT_EMERALD && !solo ? sharedEvPicks(t.crews) : [], evStyles = null;
     if (evAll.length > 1) {   // Dec 17: crews on a shared turf picked different looks -> the turf takes turns showing each one
@@ -843,7 +921,7 @@
                          : L.polygon(t.polygon, style);
     var turfPopOpts = { maxWidth: Math.min(300, window.innerWidth - 50), maxHeight: Math.max(260, Math.round(window.innerHeight * 0.62)), autoPanPaddingTopLeft: [12, 80], autoPanPaddingBottomRight: [12, 90] };
     shape.bindPopup(function () { return turfPopup(t); }, turfPopOpts);
-    if (t.center && ((solo && solo.plus) || evT || evStyles)) {   // Dec 17: event turfs too, so smaller ones sit on top of bigger ones
+    if (t.center && ((solo && solo.plus) || frT || evT || evStyles)) {   // Dec 17: event turfs too, so smaller ones sit on top of bigger ones
       // Crew Plus turfs sit on top of other crews' turfs: a dark "cut-out" disc hides the stripes underneath,
       // so the Plus look reads clearly where turfs overlap (raisePlusTurfs puts both on top).
       t._base = L.circle(t.center, { renderer: turfRenderer, radius: t.radius, stroke: false, fillColor: "#0b0d12", fillOpacity: 0.82, interactive: false });
@@ -2101,7 +2179,7 @@
     if (!resp || !resp.credential) { toast("Sign-in failed", "Please try again."); return; }
     BE.signInWithGoogle(resp.credential).then(function (u) {
       auth = u;
-      renderAccount(); updateGate(); loadRole(); loadMyCrews(); MYCARS = null; loadMyRsvps(); loadMyBasics(); checkPush(); loadMyPlaces(); loadAlerts(); loadMyFollows();
+      renderAccount(); updateGate(); loadRole(); loadMyCrews(); loadMySkins(); MYCARS = null; loadMyRsvps(); loadMyBasics(); checkPush(); loadMyPlaces(); loadAlerts(); loadMyFollows();
       toast("Signed in", "Welcome, " + ((auth && auth.name) || "").split(" ")[0] + "!");
       // crew-only meets you belong to appear after a refresh of the data
       BE.load().then(function (d) { cacheSet(d); }).catch(function () {});
@@ -2187,7 +2265,7 @@
     function syncAuth() {
       var was = auth && auth.id;
       auth = BE.user(); applyBasics(); renderAccount(); updateGate();
-      if ((auth && auth.id) !== was) { MYBASICS = null; loadRole(); loadMyCrews(); MYCARS = null; loadMyRsvps(); loadMyBasics(); checkPush(); loadMyPlaces(); loadAlerts(); loadMyFollows(); }   // signed in / out / switched account
+      if ((auth && auth.id) !== was) { MYBASICS = null; loadRole(); loadMyCrews(); loadMySkins(); MYCARS = null; loadMyRsvps(); loadMyBasics(); checkPush(); loadMyPlaces(); loadAlerts(); loadMyFollows(); }   // signed in / out / switched account
     }
     BE.onAuthChange(syncAuth);
     // Back from Facebook: the sign-in may finish before or after this script started listening, so check once it's ready.
@@ -2426,7 +2504,7 @@
     if (adminTab === "payments") {   // Crew Plus orders: match the GCash message code, then Confirm
       var pend = plusItems.filter(function (o) { return o.status === "pending"; }), done = plusItems.filter(function (o) { return o.status !== "pending"; }).slice(0, 20);
       var row = function (o) {
-        var what = o.plan === "p_look" ? "<b>♾ Own " + esc(PLUS_STYLES[o.style] || o.style) + " (profile)</b>" : o.plan === "p_bundle" ? "<b>♾ All looks (profile)</b>" : o.plan === "p_crew" ? "<b>Crew's looks on their profile</b>"
+        var what = o.plan === "p_skin" ? "<b>🎮 Free Roam map (person)</b>" : o.plan === "p_look" ? "<b>♾ Own " + esc(PLUS_STYLES[o.style] || o.style) + " (profile)</b>" : o.plan === "p_bundle" ? "<b>♾ All looks (profile)</b>" : o.plan === "p_crew" ? "<b>Crew's looks on their profile</b>"
           : o.plan === "look" ? "<b>♾ Own " + esc(PLUS_STYLES[o.style] || o.style) + "</b>" : o.plan === "premium" ? "<b>✦ Own " + esc(PLUS_STYLES[o.style] || o.style) + " (event look)</b>" : o.plan === "ev_bundle" ? "<b>✦ All 6 event looks</b>" : o.plan === "bundle" ? "<b>♾ All looks</b>" : esc(o.days) + " days";
         return "<li class='admin-item'><div class='ai-main'><span class='tag tag-type'>" + (o.profile ? "Profile look" : "Crew Plus") + "</span>" + (o.gift ? "<span class='tag tag-type'>🎁 Gift</span>" : "") + "<b>" + esc(o.code) + "</b> · " + esc(o.crew) +
           "<div class='muted'>₱" + esc(o.amount) + " · " + what + (o.plan === "p_crew" ? "" : " · " + esc(PLUS_STYLES[o.style] || o.style)) + (o.gcash_name ? " · GCash name: <b>" + esc(o.gcash_name) + "</b>" : "") + "</div>" +
@@ -2678,6 +2756,39 @@
       MYPLACES = {}; ((r && r.items) || []).forEach(function (x) { if (x.kind === "place") MYPLACES[x.id] = 1; });
     }).catch(function () {});
   }
+  // update-86: Free Roam map — which skins this person owns, and the free claim card (Dec 25 – Jan 1)
+  function loadMySkins() {
+    if (!AUTH_ON || !BE || !authValid()) { MYSKINS = {}; skinSync(); setTimeout(frClaimCard, 6000); return Promise.resolve(); }
+    return api({ action: "my_skins" }).then(function (r) {
+      MYSKINS = {}; if (r && r.ok) (r.items || []).forEach(function (k) { MYSKINS[k] = 1; });
+      skinSync(); setTimeout(frClaimCard, 4000);
+    }).catch(function () {});
+  }
+  function frClaimCard() {
+    if (!FR_CLAIM_OPEN || MYSKINS.freeroam || $("#fr-card") || !AUTH_ON) return;
+    var day = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10), seen = store.get("frCard", "");
+    if (seen === day && !/[?&]frclaim=1\b/.test(location.search)) return;
+    var signed = authValid(), el = document.createElement("div"); el.id = "fr-card"; el.className = "toast car-nudge fr-card";
+    el.innerHTML = "<b>🎁 Christmas gift: the Free Roam map 🎮</b><span class='muted'>An open-world game look for the whole map. " +
+      (signed ? "Claim it free until Jan 1 and it's yours to keep." : "Sign in and claim it free until Jan 1 — it's yours to keep.") + "</span>" +
+      "<div class='cn-btns'>" + (signed ? "<button type='button' class='btn sm btn-accent' data-fr-claim>🎮 Claim it</button>" : "") +
+      "<button type='button' class='btn sm' data-fr-later>Later</button></div>";
+    $("#toasts").appendChild(el);
+    var close = function () { el.remove(); store.set("frCard", day); };
+    el.querySelector("[data-fr-later]").onclick = close;
+    var cb = el.querySelector("[data-fr-claim]");
+    if (cb) cb.onclick = function () {
+      cb.disabled = true;
+      api({ action: "claim_skin", skin: "freeroam" }).then(function (r) {
+        if (!r.ok) throw new Error(r.error);
+        el.remove(); MYSKINS.freeroam = 1; store.set("skin", 3);
+        if (BASEMAPS[baseIdx].cls !== "style-night") setBase(0);
+        skinSync();
+        toast("🎮 Free Roam is yours", "It's on now. Tap 🎮 on the right to switch map looks anytime.", 7000);
+      }).catch(function (err) { cb.disabled = false; toast("Couldn't claim it", err.message); });
+    };
+    setTimeout(function () { if (el.isConnected) el.remove(); }, 25000);
+  }
   function loadMyCrews() {
     if (!AUTH_ON || !authValid()) { MY = {}; skinSync(); renderMyCrews(); return Promise.resolve(); }
     return api({ action: "my_crews" }).then(function (r) {
@@ -2902,7 +3013,7 @@
     var ae = document.activeElement;   // don't rebuild while they're dragging the colour picker in the bar
     if (ae && chip.contains(ae) && ae.matches("[data-plus-c2],[data-plus-c1]")) return;
     var oldRow = chip.querySelector(".pp-looks"), keepX = oldRow ? oldRow.scrollLeft : 0;   // phones: don't jump back to the first look (Dec 16)
-    var short = { neon: "Neon", carbon: "Carbon", checker: "Checker", twotone: "Two-tone", burnout: "Burnout", smoke: "Smoke", tacho: "Tacho", stripes: "Stripes", underglow: "Underglow", chameleon: "Chameleon", emerald: "✦ Steel Sovereign", cosmic: "✦ Cosmic Blue", academy: "✦ Gold Academy", thunder: "✦ Thunder Strike", shield: "✦ Force Field", portal: "✦ Mystic Portal", ember: "🔥 Ember" };
+    var short = { neon: "Neon", carbon: "Carbon", checker: "Checker", twotone: "Two-tone", burnout: "Burnout", smoke: "Smoke", tacho: "Tacho", stripes: "Stripes", underglow: "Underglow", chameleon: "Chameleon", emerald: "✦ Steel Sovereign", cosmic: "✦ Cosmic Blue", academy: "✦ Gold Academy", thunder: "✦ Thunder Strike", shield: "✦ Force Field", portal: "✦ Mystic Portal", ember: "🔥 Ember", freeroam: "🎮 Free Roam" };
     chip.innerHTML = "<span class='pp-eye' title='Preview — only you see this'>👀</span><div class='pp-looks'>" + Object.keys(PLUS_STYLES).filter(function (k) { return lookShown(k, crewById[PLUSPREV.crewId]); }).map(function (k) {
         return "<button type='button' class='pp-look" + (k === PLUSPREV.style ? " on" : "") + "' data-plus-prev-pick='" + k + "'>" + short[k] + "</button>";
       }).join("") + "</div>" +
@@ -2948,7 +3059,7 @@
     if (c && c._pos) map.flyTo(c._pos, Math.max(map.getZoom(), 12));
   });
   function plusLead(id) { return runsCrew(id) || ROLE.admin; }   // owner / crew admin / site admin; other members preview, suggest and gift (update-64)
-  function premBtnStyle(id) { var k = plusPick.style; return PREMIUM[k] && k !== "ember" && plusOwned(id).indexOf(k) < 0 ? k : ""; }   // update-69
+  function premBtnStyle(id) { var k = plusPick.style; return PREMIUM[k] && k !== "ember" && k !== "freeroam" && plusOwned(id).indexOf(k) < 0 ? k : ""; }   // update-69
   function premBtnText(id) { var k = premBtnStyle(id); return k ? (plusLead(id) ? "✦ Own " : "🎁 Gift ") + PLUS_STYLES[k] + " · ₱" + PREMIUM[k] : ""; }
   function plusLookBtnText(id) { return plusOwned(id).indexOf(plusPick.style) > -1 || PREMIUM[plusPick.style] ? "" : (plusLead(id) ? "♾ Own " : "🎁 Gift ") + (PLUS_STYLES[plusPick.style] || "this look") + " · ₱" + PLUS_LOOK; }
   var LOOKIDEAS = {};   // crew id -> [{ style, n, last_name, mine }]
@@ -3054,7 +3165,7 @@
         "<div class='ev-picks'>" + EVENT_LOOKS.map(function (k) {
           return "<button type='button' class='ev-pick plus-sw-" + k + (k === evCur ? " on" : "") + "' data-ev-look='" + k + "' data-ev-crew='" + esc(id) + "'><i></i>" + esc(PLUS_STYLES[k]) + "</button>";
         }).join("") + "<button type='button' class='ev-pick ev-normal" + (evCur ? "" : " on") + "' data-ev-look='normal' data-ev-crew='" + esc(id) + "'><i></i>Our normal look</button></div></div>" : "";
-      box.innerHTML = ev + wrap(tag, h, PLUSOPEN[id] != null ? PLUSOPEN[id] : pend.length > 0) + emberCard(id, owned, lead, canBuy, pend);
+      box.innerHTML = ev + wrap(tag, h, PLUSOPEN[id] != null ? PLUSOPEN[id] : pend.length > 0) + emberCard(id, owned, lead, canBuy, pend) + frPackCard(id, owned, lead, canBuy, pend);
     }).catch(function () { box.innerHTML = wrap("", "<p class='muted small'>Couldn't load Crew Plus right now.</p>", false); });
   }
   // 🔥 Ember pack card (Dec 22): its own section under Crew Plus — turf look + both Shattered World maps, ₱299, own forever.
@@ -3077,6 +3188,31 @@
     else h += "<p class='muted small'>Get it on the website: streetarchivemap.com</p>";
     return h + "</details>";
   }
+  // 🎮 Free Roam pack card (update-87): under Crew Plus, from Jan 2 (FR_SALE) or for crews that own it. ₱299, own forever.
+  function frPackCard(id, owned, lead, canBuy, pend) {
+    var own = owned.indexOf("freeroam") > -1;
+    if (!FR_SALE && !own) return "";
+    var wait = pend.some(function (o) { return o.plan === "premium" && o.style === "freeroam"; });
+    var h = "<details class='ember-pack fr-pack' data-frpack-acc open><summary class='ep-head'><span class='ep-flame'>🎮</span><div class='ep-t'><b>Free Roam pack</b><small>Turf look + map skin · yours forever</small></div>" +
+      (own ? "<span class='plus-tag on'>✓ Owned</span>" : "<span class='ep-price'>₱299</span>") + "<span class='chev'>›</span></summary>" +
+      "<ul class='ep-list small'><li><b>Free Roam turf</b> · a red / blue siren sweep every day; on your meet days it turns into a blocky claimed zone. Everyone on the map sees it.</li>" +
+      "<li><b>Free Roam map</b> · the open-world game look, for every member of your crew. Each member can switch it on or off.</li></ul>" +
+      "<div class='crew-actions ep-prev'><button type='button' class='btn sm' data-plus-pick='freeroam'>👀 Preview the turf</button><button type='button' class='btn sm' data-frskin-try>🗺 Preview the map</button></div>";
+    if (own) h += "<p class='small muted'>" + (lead ? "To wear it, pick Free Roam in the looks above and tap Save look." : "Your crew's leaders can switch your turf to Free Roam.") + " Members get the map with the 🎮 button on the right of the map.</p>";
+    else if (wait) h += "<p class='small'>⏳ Your Free Roam order is waiting for payment. The details are in Crew Plus above.</p>";
+    else if (canBuy) h += "<label class='plus-gname'>Your GCash name (so we can match the payment)<input data-fr-gname maxlength='60' placeholder='e.g. Juan D.'></label>" +
+      "<div class='crew-actions'><button class='btn sm plus-buy-ember' data-frpack data-plus-buy='" + esc(id) + "' data-plan='premium' data-style='freeroam' data-price='299'>" +
+      (lead ? "🎮 Get the Free Roam pack · ₱299" : "🎁 Gift the Free Roam pack · ₱299") + "</button></div>" +
+      (lead ? "" : "<p class='small muted'>A gift unlocks it for the whole crew. No refunds once confirmed.</p>");
+    else h += "<p class='muted small'>Get it on the website: streetarchivemap.com</p>";
+    return h + "</details>";
+  }
+  document.addEventListener("click", function (e) {   // Free Roam pack: try the map on this device until the next reload
+    var t = e.target.closest("[data-frskin-try]"); if (!t) return;
+    e.preventDefault(); FR_SKIN_TEST = true; store.set("skin", 3);
+    if (BASEMAPS[baseIdx].cls !== "style-night") setBase(0);
+    skinSync(); toast("🎮 Free Roam preview", "Only on this device, until you reload.", 4000);
+  });
   document.addEventListener("click", function (e) {   // Ember pack: try the map skin on this device until the next reload
     var t = e.target.closest("[data-skin-try]"); if (!t) return;
     e.preventDefault(); SKIN_TRY = true;
@@ -3163,6 +3299,8 @@
       buys += "<button class='btn sm btn-accent' data-plook-buy='p_bundle' data-price='" + bundle + "'>♾ " + (P.bought.length ? "Unlock all " + LOOK_N : "All " + LOOK_N + " looks") + " · ₱" + bundle + "</button>";
     }
     crews.forEach(function (c) { buys += "<button class='btn sm' data-plook-buy='p_crew' data-crew='" + esc(c.id) + "' data-price='49'>Wear " + esc(c.name) + "'s looks · ₱49</button>"; });
+    var frBuy = FR_SALE && !skinAvail(3);   // update-87: the Free Roam map for yourself (if you didn't claim it and your crew doesn't own the pack)
+    if (frBuy) { buys += "<button class='btn sm' data-plook-buy='p_skin' data-skin='freeroam' data-price='99'>🎮 Free Roam map · ₱99</button>"; h += "<p class='small'>🎮 <b>Free Roam map</b> · the open-world game look for the whole map, on your account forever, ₱99.</p>"; }
     if (buys && canBuy && !pend.length) h += "<label class='plus-gname'>Your GCash name (so we can match the payment)<input data-plook-gname maxlength='60' placeholder='e.g. Juan D.'></label><div class='crew-actions plus-buys'>" + buys + "</div>" +
       (crews.length ? "<p class='muted small'>Crew add-on: as a crew leader you can wear your crew's owned looks on your own profile for ₱49, once.</p>" : "");
     else if (buys && !canBuy) h += "<p class='muted small'>Get profile looks on the website: streetarchivemap.com</p>";
@@ -3170,7 +3308,7 @@
       return "<div class='plus-order'><div><b>Waiting for payment</b> · order <b class='plus-code'>" + esc(o.code) + "</b></div>" +
         "<ol class='small'><li>Scan the QR with GCash (or any bank app via InstaPay).</li><li>Send <b>₱" + esc(o.amount_php) + "</b>.</li><li>Put <b>" + esc(o.code) + "</b> in the message.</li></ol>" +
         (CFG.gcashQr && TIP_SHOWN ? "<img class='plus-qr' src='" + esc(CFG.gcashQr) + "' alt='GCash QR for Street Archive'><a class='btn sm' href='" + esc(CFG.gcashQr) + "' download='street-archive-gcash-qr.png'>⬇ Save QR</a>" : "") +
-        "<p class='muted small'>Your look turns on once we see your payment (usually within a day).</p>" +
+        "<p class='muted small'>" + (o.plan === "p_skin" ? "Your Free Roam map" : "Your look") + " turns on once we see your payment (usually within a day).</p>" +
         "<div class='crew-actions'><button class='btn sm btn-danger' data-plook-cancel='" + esc(o.id) + "'>Cancel order</button></div><p class='muted small'>Only cancel if you haven't paid yet.</p></div>";
     }).join("");
     var tag = pend.length ? "<span class='plus-tag wait'>Waiting for payment</span>" : owned.length >= LOOK_N ? "<span class='plus-tag on'>♾ All looks</span>"
@@ -3207,7 +3345,7 @@
         return;
       }
       t.disabled = true;
-      api({ action: "plook_order", plan: t.dataset.plookBuy, style: PLOOK.pick.style, crew_id: t.dataset.crew || "", gcash_name: gn ? gn.value : "" }).then(function (r) {
+      api({ action: "plook_order", plan: t.dataset.plookBuy, style: t.dataset.skin || PLOOK.pick.style, crew_id: t.dataset.crew || "", gcash_name: gn ? gn.value : "" }).then(function (r) {
         if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't create the order");
         toast("Order " + r.order.code + " created", "Send ₱" + r.order.amount_php + " by GCash with the code in the message.", 9000);
         renderPlookBox(PLOOK.r);
@@ -3321,7 +3459,7 @@
     var buy = e.target.closest("[data-plus-buy]");
     if (buy) {
       e.preventDefault();
-      var gn = buy.hasAttribute("data-ember") ? $("[data-ember-gname]") : $("[data-plus-gname]");
+      var gn = buy.hasAttribute("data-ember") ? $("[data-ember-gname]") : buy.hasAttribute("data-frpack") ? $("[data-fr-gname]") : $("[data-plus-gname]");
       if (gn && !gn.value.trim()) { toast("Add your GCash name first", "So we can match your payment to your crew."); gn.focus(); return; }
       if (!buy.classList.contains("confirm")) {   // second tap needed, so a stray tap doesn't create an order
         var was = buy.textContent; buy.classList.add("confirm"); buy.textContent = "Tap again to order · ₱" + (buy.dataset.price || PLUS_PRICE);
@@ -3447,6 +3585,11 @@
         (jm === "invite" ? "<p class='muted small'>Only your official members can ask to join, using your invite link or QR. Send it in your GC — you still accept or decline each request.</p>" +
           "<div class='crew-actions'><button class='btn sm btn-accent' data-invite-copy='" + esc(id) + "'>🔗 Copy invite link</button><button class='btn sm' data-invite-qr='" + esc(id) + "'>📱 Invite QR</button><button class='btn sm' data-invite-reset='" + esc(id) + "'>New link</button></div>"
         : "<p class='muted small'>" + (jm === "closed" ? "No one can ask to join right now." : "Anyone signed in can ask to join.") + " Change it in <b>Edit crew details</b>.</p>") + "</div>";
+    }
+    if (canMembers && FR_TRIAL) {   // update-86: Free Roam turf trial
+      var frOn = !!TRIAL[id];
+      h += "<div class='fr-trial'><b>🎮 Free Roam turf · free trial" + (frOn ? " · ON" : "") + "</b><p class='muted small'>A slow red / blue siren sweep around your turf. On days your crew hosts a meet, it turns into a blocky claimed zone. Free for every crew until Jan 1.</p>" +
+        "<div class='crew-actions'><button class='btn sm" + (frOn ? "" : " btn-accent") + "' data-fr-trial='" + esc(id) + "' data-on='" + (frOn ? "0" : "1") + "'>" + (frOn ? "Turn it off" : "🎮 Try it on our turf") + "</button></div></div>";
     }
     if ((canMembers || memberOf(id)) && crewById[id]) h += "<div class='plus-box' id='plus-box' data-plus-crew='" + esc(id) + "'><p class='muted small plus-loading'>Loading Crew Plus…</p></div>";
     if (canMembers) {
@@ -6399,6 +6542,17 @@
     var q = ev.target.closest("[data-qr]"), c = ev.target.closest("[data-card]");
     if (q) { ev.preventDefault(); var p = q.dataset.qr.split("="); qrSheet(p[0], decodeURIComponent(p[1])); }
     if (c) { ev.preventDefault(); meetCard(c.dataset.card); }
+  });
+  // update-86: Free Roam turf trial on / off (crew leaders) — the map redraws turfs on reload
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-fr-trial]"); if (!b) return;
+    e.preventDefault(); b.disabled = true;
+    var on = b.dataset.on === "1";
+    api({ action: "trial_look", crew_id: b.dataset.frTrial, on: on }).then(function (r) {
+      if (!r.ok) throw new Error(r.error);
+      toast(on ? "🎮 Free Roam turf is on" : "Free Roam turf is off", "Reloading the map…", 3000);
+      setTimeout(function () { location.reload(); }, 1200);
+    }).catch(function (err) { b.disabled = false; toast("Couldn't change it", err.message); });
   });
   // update-85: invite link buttons (crew leaders)
   document.addEventListener("click", function (e) {
