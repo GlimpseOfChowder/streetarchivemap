@@ -1730,3 +1730,7 @@ body.lb-open { overflow: hidden; }
 .skin-fr .route-line { stroke: #c04bff; stroke-width: 6px; stroke-dasharray: none; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgba(192,75,255,.75)); }
 .skin-fr.map-moving .route-line { filter: none; }
 .skin-fr .route-dot { --c: #c04bff !important; }
+/* Free Roam map: shops become round game-style blips (option B, Dec 25) — solid category colour, white ring, dark icon */
+.skin-fr .place-blip { transform: none; border-radius: 50%; width: 28px; height: 28px; background: var(--c); border: 2px solid #fff; box-shadow: 0 0 0 1.5px #14171b, 0 2px 6px rgba(0,0,0,.7); }
+.skin-fr .place-blip svg { transform: none; fill: #14171b; }
+.skin-fr .blip-wrap:hover .place-blip { transform: scale(1.12); }
