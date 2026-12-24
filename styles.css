@@ -1725,3 +1725,8 @@ body.lb-open { overflow: hidden; }
 .fr-pack .chev { color: #8fb6ff; }
 .fr-pack .ep-price { background: linear-gradient(135deg, #ff2d3d, #2f7bff); color: #fff; } .fr-pack .ep-t b { color: #e6ecf5; } .fr-pack .ep-flame { filter: drop-shadow(0 0 8px rgba(47,123,255,.7)); }
 .fr-card .fr-em { font-style: normal; font-weight: 700; color: #fff; display: inline; }
+/* Free Roam map: routes look like a game GPS path (purple line, dark casing, solid) */
+.skin-fr .route-casing { stroke: #2a0d3a; stroke-opacity: .95; stroke-width: 11px; stroke-linecap: round; stroke-linejoin: round; }
+.skin-fr .route-line { stroke: #c04bff; stroke-width: 6px; stroke-dasharray: none; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgba(192,75,255,.75)); }
+.skin-fr.map-moving .route-line { filter: none; }
+.skin-fr .route-dot { --c: #c04bff !important; }

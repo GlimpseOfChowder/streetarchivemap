@@ -1417,8 +1417,8 @@
   function routeLayer(pts, color) {
     var g = L.layerGroup();
     if (pts.length > 1) {
-      L.polyline(pts, { color: "#000", weight: 7, opacity: 0.45, interactive: false }).addTo(g);
-      L.polyline(pts, { color: color, weight: 4, dashArray: "10 8", interactive: false }).addTo(g);
+      L.polyline(pts, { color: "#000", weight: 7, opacity: 0.45, interactive: false, className: "route-casing" }).addTo(g);
+      L.polyline(pts, { color: color, weight: 4, dashArray: "10 8", interactive: false, className: "route-line" }).addTo(g);   // Free Roam map: purple GPS line (styles.css .skin-fr)
     }
     return g;
   }
