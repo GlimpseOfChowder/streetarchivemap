@@ -146,7 +146,7 @@
   function mapCrew(c) {
     return { id: c.id, name: c.name, area: c.area, color: c.color, radius_km: c.radius_km, turf_fixed_km: c.turf_fixed_km, lat: c.lat, lng: c.lng,
              logo: c.logo_url, link: c.link, links: linksOf(c), tags: (c.tags || []).join(", "), verified: !!c.verified, club: c.club_type || "car", event_optout: !!c.event_optout, event_look: c.event_look || null,
-             about: c.about || "", join_rules: c.join_rules || "" };   // update-83
+             about: c.about || "", join_rules: c.join_rules || "", join_mode: c.join_mode || "open" };   // update-83, update-85
   }
   // update-82: media can post a meet under their media name. map_data() already swaps the name; the fallback
   // queries below do the same here (only when the poster is approved media and has a media name).
@@ -179,7 +179,7 @@
   function loadSeparate() {
     return ready.then(function () {
       return Promise.all([
-        sb.from("crews").select("id,name,area,color,radius_km,turf_fixed_km,lat,lng,logo_url,link,links,tags,verified,club_type,event_optout,event_look,about,join_rules").eq("status", "live").then(function (r) {   // turf_fixed_km = update-57
+        sb.from("crews").select("id,name,area,color,radius_km,turf_fixed_km,lat,lng,logo_url,link,links,tags,verified,club_type,event_optout,event_look,about,join_rules,join_mode").eq("status", "live").then(function (r) {   // turf_fixed_km = update-57
           return r.error ? sb.from("crews").select("id,name,area,color,radius_km,lat,lng,logo_url,link,links,tags,verified,club_type").eq("status", "live") : r;
         }),
         sb.from("meets").select("id,title,type,audience,route,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,created_by,post_as_media,author:created_by(display_name,is_media,media_name)").eq("status", "live")
@@ -262,6 +262,7 @@
       row.club_type = ["car", "motor", "mixed"].indexOf(d.club) > -1 ? d.club : "car";
       if (d.about !== undefined) row.about = cleanText(d.about, 500);              // update-83
       if (d.join_rules !== undefined) row.join_rules = cleanText(d.join_rules, 300);
+      if (d.join_mode !== undefined) row.join_mode = ["open", "invite", "closed"].indexOf(d.join_mode) > -1 ? d.join_mode : "open";   // update-85
       base = slug(d.name);
     } else if (d.kind === "place") {
       if (!clean(d.name)) return { error: "Name is required." };
@@ -321,7 +322,7 @@
         it.start = toLocal(x.start_at); it.end = toLocal(x.end_at); it.place = x.place; it.details = x.details; it.link = x.link; it.post_as_media = !!x.post_as_media; it.by_id = x.created_by || "";
       } else if (d.kind === "crew") {
         it.name = x.name; it.area = x.area; it.color = x.color; it.radius = x.radius_km; it.logo = x.logo_url;
-        it.link = x.link; it.links = linksOf(x); it.tags = (x.tags || []).join(", "); it.club = x.club_type || "car"; it.about = x.about || ""; it.join_rules = x.join_rules || "";
+        it.link = x.link; it.links = linksOf(x); it.tags = (x.tags || []).join(", "); it.club = x.club_type || "car"; it.about = x.about || ""; it.join_rules = x.join_rules || ""; it.join_mode = x.join_mode || "open";
       } else {
         it.name = x.name; it.category = x.category; it.area = x.area; it.tags = x.tags || []; it.hours = x.hours;
         it.phone = x.phone; it.link = x.link; it.details = x.details; it.photo = x.photo_url || "";
@@ -955,10 +956,21 @@
     });
   }
   function joinCrew(d) {
+    if (d.invite) return sb.rpc("join_crew_invite", { p_crew: d.crew_id, p_code: d.invite, p_note: cleanText(d.note || "", 200) }).then(function (r) {   // update-85: invite link
+      if (r.error) { if (r.error.code === "23505") return { ok: false, error: "You already asked to join this crew." }; return { ok: false, error: r.error.message, badInvite: /invite link/i.test(r.error.message || "") }; }
+      var x = (r.data || [])[0] || {}; return { ok: true, status: x.status || "pending", role: x.role || "member" };
+    });
     var row = { crew_id: d.crew_id, user_id: uid() }; if (d.note) row.join_note = cleanText(d.note, 200);   // update-83
     return sb.from("crew_members").insert(row).select("role,status").single().then(function (r) {
-      if (r.error) { if (r.error.code === "23505") return { ok: false, error: "You already asked to join this crew." }; throw r.error; }
+      if (r.error) { if (r.error.code === "23505") return { ok: false, error: "You already asked to join this crew." }; if (/invite-only|isn't taking/.test(r.error.message || "")) return { ok: false, error: r.error.message }; throw r.error; }
       return { ok: true, status: r.data.status, role: r.data.role };
+    });
+  }
+  // update-85: a crew's private invite code (leaders only); reset = new code, old links stop working
+  function crewInvite(d) {
+    return sb.rpc("crew_invite_code", { p_crew: d.crew_id, p_reset: !!d.reset }).then(function (r) {
+      if (r.error) return { ok: false, error: r.error.message };
+      return { ok: true, code: r.data };
     });
   }
   function leaveCrew(d) {
@@ -1218,6 +1230,7 @@
       if (d.action === "unrsvp") return unrsvp(d);
       if (d.action === "join_crew") return joinCrew(d);
       if (d.action === "leave_crew") return leaveCrew(d);
+      if (d.action === "crew_invite") return crewInvite(d);
       if (d.action === "crew_panel") return crewPanel(d);
       if (d.action === "member") return memberAction(d);
       if (d.action === "join_requests") return joinRequests();
