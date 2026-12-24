@@ -962,7 +962,7 @@
     });
     var row = { crew_id: d.crew_id, user_id: uid() }; if (d.note) row.join_note = cleanText(d.note, 200);   // update-83
     return sb.from("crew_members").insert(row).select("role,status").single().then(function (r) {
-      if (r.error) { if (r.error.code === "23505") return { ok: false, error: "You already asked to join this crew." }; if (/invite-only|isn't taking/.test(r.error.message || "")) return { ok: false, error: r.error.message }; throw r.error; }
+      if (r.error) { if (r.error.code === "23505") return { ok: false, error: "You already asked to join this crew." }; if (/invite-only|members only|isn't taking/.test(r.error.message || "")) return { ok: false, error: r.error.message }; throw r.error; }
       return { ok: true, status: r.data.status, role: r.data.role };
     });
   }
