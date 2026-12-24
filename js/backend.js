@@ -172,7 +172,7 @@
       if (!d || !Array.isArray(d.crews) || !Array.isArray(d.meets)) return loadSeparate();
       var going = {}; Object.keys(d.going || {}).forEach(function (k) { going[k] = Number(d.going[k]) || 0; });
       var members = {}; Object.keys(d.members || {}).forEach(function (k) { members[k] = Number(d.members[k]) || 0; });
-      return { going: going, members: members, turfs: d.turfs || [], branches: d.branches || [], plus: d.plus || [], plus_looks: d.plus_looks || [],
+      return { going: going, members: members, turfs: d.turfs || [], branches: d.branches || [], plus: d.plus || [], plus_looks: d.plus_looks || [], trials: d.trials || [],
                crews: d.crews.map(mapCrew), events: d.meets.map(mapMeet), places: (d.places || []).map(mapPlace) };
     }, function () { return loadSeparate(); });
   }
@@ -191,7 +191,8 @@
         }),
         sb.from("place_branches").select("id,place_id,area,lat,lng,phone,hours"),
         sb.from("crew_plus").select("crew_id,style,color2,plus_until,monthly_until").gt("plus_until", new Date().toISOString()),   // update-31 / 42
-        sb.from("crew_plus_looks").select("crew_id,style")   // looks a crew owns forever (update-42)
+        sb.from("crew_plus_looks").select("crew_id,style"),   // looks a crew owns forever (update-42)
+        sb.from("crew_trial_looks").select("crew_id,style")   // update-86: Free Roam turf trial (readable only until Jan 2)
       ]);
     }).then(function (res) {
       res.slice(0, 3).forEach(function (r) { if (r.error) throw r.error; });
@@ -203,6 +204,7 @@
         branches: res[5] && !res[5].error ? res[5].data : [],
         plus: res[6] && !res[6].error ? res[6].data : [],
         plus_looks: res[7] && !res[7].error ? res[7].data : [],
+        trials: res[8] && !res[8].error ? res[8].data : [],
         crews: res[0].data.map(mapCrew),
         events: res[1].data.map(mapMeet),
         places: res[2].data.map(mapPlace)
@@ -869,7 +871,7 @@
       sb.rpc("profile_owned_looks", { p_user: uid() }),
       sb.from("profile_looks").select("style").eq("user_id", uid()),
       sb.from("profile_crew_unlocks").select("crew_id").eq("user_id", uid()),
-      sb.from("plus_orders").select("id,code,style,amount_php,plan,crew_id,gcash_name,status,created_at").eq("created_by", uid()).in("plan", ["p_look", "p_bundle", "p_crew"])
+      sb.from("plus_orders").select("id,code,style,amount_php,plan,crew_id,gcash_name,status,created_at").eq("created_by", uid()).in("plan", ["p_look", "p_bundle", "p_crew", "p_skin"])
         .order("created_at", { ascending: false }).limit(20)
     ]).then(function (r) {
       r.forEach(function (x) { if (x.error) throw x.error; });
@@ -878,6 +880,10 @@
     });
   }
   function profileOrderCreate(d) {
+    if (d.plan === "p_skin") return sb.rpc("create_skin_order", { p_skin: d.style || "freeroam", p_gcash_name: clean(d.gcash_name, 60) }).then(function (r) {   // update-87: a person's map skin (₱99)
+      if (r.error) return { ok: false, error: r.error.message || "Couldn't create the order." };
+      return { ok: true, order: (r.data || [])[0] || {} };
+    });
     return sb.rpc("create_profile_order", { p_plan: d.plan, p_style: d.style || "", p_crew: d.crew_id || null, p_gcash_name: clean(d.gcash_name, 60) }).then(function (r) {
       if (r.error) return { ok: false, error: r.error.message || "Couldn't create the order." };
       return { ok: true, order: (r.data || [])[0] || {} };
@@ -965,6 +971,19 @@
       if (r.error) { if (r.error.code === "23505") return { ok: false, error: "You already asked to join this crew." }; if (/invite-only|members only|isn't taking/.test(r.error.message || "")) return { ok: false, error: r.error.message }; throw r.error; }
       return { ok: true, status: r.data.status, role: r.data.role };
     });
+  }
+  // update-86: Free Roam — map skins a person owns, the free claim, and the crew turf trial
+  function mySkins() {
+    return sb.from("user_skins").select("skin").eq("user_id", uid()).then(function (r) {
+      if (r.error) return { ok: false, error: r.error.message };
+      return { ok: true, items: (r.data || []).map(function (x) { return x.skin; }) };
+    });
+  }
+  function claimSkin(d) {
+    return sb.rpc("claim_skin", { p_skin: d.skin }).then(function (r) { return r.error ? { ok: false, error: r.error.message } : { ok: true }; });
+  }
+  function trialLook(d) {
+    return sb.rpc("set_trial_look", { p_crew: d.crew_id, p_on: !!d.on }).then(function (r) { return r.error ? { ok: false, error: r.error.message } : { ok: true }; });
   }
   // update-85: a crew's private invite code (leaders only); reset = new code, old links stop working
   function crewInvite(d) {
@@ -1231,6 +1250,9 @@
       if (d.action === "join_crew") return joinCrew(d);
       if (d.action === "leave_crew") return leaveCrew(d);
       if (d.action === "crew_invite") return crewInvite(d);
+      if (d.action === "my_skins") return mySkins();
+      if (d.action === "claim_skin") return claimSkin(d);
+      if (d.action === "trial_look") return trialLook(d);
       if (d.action === "crew_panel") return crewPanel(d);
       if (d.action === "member") return memberAction(d);
       if (d.action === "join_requests") return joinRequests();
