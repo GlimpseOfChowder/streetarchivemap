@@ -366,7 +366,7 @@
     var qs = [
       sb.from("profiles").select("id,display_name,avatar_url,bio,link,links,created_at,is_admin,look_style,look_color,look_color2,look_plain,supporter" + (mediaOn() ? MEDIA_COLS : "")).eq("id", id).maybeSingle(),
       sb.rpc("profile_stats", { uid: id }),
-      sb.from("crew_members").select("crew_id,role,status,crew:crew_id(name,logo_url,color,verified,status)").eq("user_id", id).eq("status", "active"),
+      sb.from("crew_members").select("crew_id,role,status,title,crew:crew_id(name,logo_url,color,verified,status)").eq("user_id", id).eq("status", "active"),
       sb.from("cars").select("*").eq("owner", id).order("created_at"),
       sb.from("meets").select("id,title,start_at,visibility").eq("created_by", id).eq("status", "live").gte("start_at", new Date(Date.now() - 12 * 36e5).toISOString()).order("start_at").limit(10)
     ];
@@ -385,7 +385,7 @@
         covered_total: res[6] && res[6].data && res[6].data[0] ? Number(res[6].data[0].total) || 0 : 0,
         stats: { posted: +st.meets_posted || 0, attended: +st.meets_attended || 0, cars: +st.cars || 0, led: +st.crews_led || 0 },
         crews: res[2].data.filter(function (x) { return x.crew && x.crew.status === "live"; }).map(function (x) {
-          return { id: x.crew_id, role: x.role, name: x.crew.name, logo: x.crew.logo_url, color: x.crew.color, verified: !!x.crew.verified }; }),
+          return { id: x.crew_id, role: x.role, title: x.title || "", name: x.crew.name, logo: x.crew.logo_url, color: x.crew.color, verified: !!x.crew.verified }; }),
         cars: res[3].data,
         meets: res[4].data.map(function (m) { return { id: m.id, title: m.title, start: toLocal(m.start_at), visibility: m.visibility }; }),
         going: me ? res[5].data.filter(function (x) { return x.meet && x.meet.status === "live" && new Date(x.meet.start_at) > Date.now() - 12 * 36e5; })
@@ -967,7 +967,7 @@
   // Members + requests + this crew's meets (only crew admins / site admin see pending ones).
   function crewPanel(d) {
     return Promise.all([
-      sb.from("crew_members").select("user_id,role,status,created_at,join_note,profile:user_id(display_name,avatar_url,look_style,look_color,look_color2,look_plain)").eq("crew_id", d.crew_id).order("created_at"),
+      sb.from("crew_members").select("user_id,role,status,created_at,join_note,title,profile:user_id(display_name,avatar_url,look_style,look_color,look_color2,look_plain)").eq("crew_id", d.crew_id).order("created_at"),
       sb.from("meets").select("id,title,start_at,end_at,status,visibility,created_by,post_as_media,author:created_by(display_name,is_media,media_name)").eq("host_crew", d.crew_id).order("start_at", { ascending: false }).limit(30)
     ]).then(function (res) {
       res.forEach(function (r) { if (r.error) throw r.error; });
@@ -988,7 +988,7 @@
         members: res[0].data.map(function (m) {
           var pr = m.profile || {};
           return { user_id: m.user_id, role: m.role, status: m.status, name: pr.display_name || "Member", avatar: pr.avatar_url || "", look: lk(pr), since: toLocal(m.created_at),
-                   note: m.join_note || "", pulled: pulled[m.user_id] || 0, pastMeets: pastMeets };
+                   note: m.join_note || "", pulled: pulled[m.user_id] || 0, pastMeets: pastMeets, title: m.title || "" };
         }),
         meets: res[1].data.map(function (m) {
           return { id: m.id, title: m.title, start: toLocal(m.start_at), end: m.end_at ? toLocal(m.end_at) : "", status: m.status, visibility: m.visibility,
@@ -1001,6 +1001,8 @@
     var q = function () { return sb.from("crew_members"); };
     var one = function (b) { return b.eq("crew_id", d.crew_id).eq("user_id", d.user_id).select("user_id").then(expectOne); };
     if (d.act === "accept") return one(q().update({ status: "active" }));
+    if (d.act === "accept_aspirant") return one(q().update({ status: "active", title: "Aspirant" }));   // update-84
+    if (d.act === "title") return one(q().update({ title: clean(d.title, 24) }));
     if (d.act === "decline" || d.act === "remove") return one(q().delete());
     if (d.act === "promote") return one(q().update({ role: "admin", status: "active" }));
     if (d.act === "demote") return one(q().update({ role: "member" }));
@@ -1027,10 +1029,10 @@
   // Public: how many active members each crew has (for popups).
   function memberCounts() {
     return ready.then(function () {
-      return sb.from("crew_members").select("crew_id").eq("status", "active");
+      return sb.from("crew_members").select("crew_id,title").eq("status", "active");
     }).then(function (r) {
       if (r.error) throw r.error;
-      var n = {}; r.data.forEach(function (x) { n[x.crew_id] = (n[x.crew_id] || 0) + 1; });
+      var n = {}; r.data.forEach(function (x) { if (String(x.title || "").trim().toLowerCase() === "aspirant") return; n[x.crew_id] = (n[x.crew_id] || 0) + 1; });   // update-84: aspirants don't grow turf
       return n;
     });
   }
