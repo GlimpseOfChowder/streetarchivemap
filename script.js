@@ -2778,7 +2778,7 @@
   // Style tags row with the join lock first (Dec 24). A custom "Members only"-type tag is hidden when the lock already says it.
   var LOCK_TAG_RE = /^(members?[\s-]*only|invite[\s-]*only|not\s+recruiting|closed|private)$/i;
   function crewTagsHtml(c, open, close) {
-    var mode = c.join_mode || "open", lock = mode === "closed" ? "🔒 Not recruiting" : mode === "invite" ? "🔒 Members only" : "";
+    var mode = c.join_mode || "open", lock = mode === "closed" ? "Not recruiting" : mode === "invite" ? "Members only" : "";
     var tags = (c.tags || []).filter(function (x) { return !(lock && LOCK_TAG_RE.test(String(x).trim())); });
     if (!lock && !tags.length) return "";
     return open + (lock ? "<span class='tag tag-lock'>" + lock + "</span>" : "") + tags.map(function (x) { return "<span class='tag tag-type'>" + esc(x) + "</span>"; }).join("") + close;
@@ -2786,8 +2786,8 @@
   function joinBtnHtml(id, inPopup) {   // inPopup: the lock is already a tag above, so show nothing here
     var mode = (crewById[id] || {}).join_mode || "open";
     if (inPopup && (mode === "closed" || (mode === "invite" && !INVITE[id]))) return "";
-    if (mode === "closed") return "<span class='tag tag-lock' title='This crew is not taking new members right now'>🔒 Not recruiting</span>";
-    if (mode === "invite" && !INVITE[id]) return "<span class='tag tag-lock' title='Official members join with the crew invite link'>🔒 Members only</span>";
+    if (mode === "closed") return "<span class='tag tag-lock' title='This crew is not taking new members right now'>Not recruiting</span>";
+    if (mode === "invite" && !INVITE[id]) return "<span class='tag tag-lock' title='Official members join with the crew invite link'>Members only</span>";
     return "<button class='btn sm btn-accent' data-join='" + esc(id) + "'>" + (mode === "invite" ? "Request to join (invited)" : "Request to join") + "</button>";
   }
   // Buttons under a crew in its map popup.
