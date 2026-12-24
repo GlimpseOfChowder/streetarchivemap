@@ -910,12 +910,12 @@
         "<div>" + (link && !many ? "<a href='" + esc(link) + "' target='_blank' rel='noopener'>" + esc(c.name) + " ↗</a>" : "<b>" + esc(c.name) + "</b>") +
         (c.verified ? " <span class='verified' title='Verified crew'>✔</span>" : "") + plusBadge(c) + "<br>" + clubTag(c) +
         (MEMBERS_N[c.id] ? " <span class='muted small'>· " + crewTurfKm(c.id) + " km turf</span>" : "") + (c.plus ? "<br>" + plusLook(c, many ? null : lookOf(t, c)) : "") +
-        (!many && c.tags && c.tags.length ? "<br>" + c.tags.map(function (x) { return "<span class='tag tag-type'>" + esc(x) + "</span>"; }).join("") : "") +
+        (!many ? crewTagsHtml(c, "<br>", "") : "") +
         "</div></div>" + (!many ? crewAboutHtml(c, true) : "");
       if (!many) { html += head + crewButtons(c) + adminButtons("crew", c); return; }
       html += "<details class='crew-acc' data-crew-acc><summary>" + head + "</summary><div class='crew-acc-body'>" +
         (link ? "<a class='crew-acc-link' href='" + esc(link) + "' target='_blank' rel='noopener'>Open " + esc(c.name) + "'s page ↗</a>" : "") +
-        (c.tags && c.tags.length ? "<div>" + c.tags.map(function (x) { return "<span class='tag tag-type'>" + esc(x) + "</span>"; }).join("") + "</div>" : "") +
+        crewTagsHtml(c, "<div>", "</div>") +
         crewButtons(c) + adminButtons("crew", c) + reportLink("crew", c, "") + "</div></details>";
     });
     var ids = t.crews.map(function (c) { return c.id; });
@@ -2774,18 +2774,27 @@
   // update-85: who can ask to join. Invite codes from a link (#crew=id&invite=code) are kept on this device until used.
   var INVITE = (function () { try { return JSON.parse(localStorage.getItem("sa:invites") || "{}") || {}; } catch (e) { return {}; } })();
   function saveInvites() { try { localStorage.setItem("sa:invites", JSON.stringify(INVITE)); } catch (e) {} }
-  var JOIN_MODES = { open: "Anyone can ask to join", invite: "Invite only", closed: "Not recruiting" };
-  function joinBtnHtml(id) {
+  var JOIN_MODES = { open: "Anyone can ask to join", invite: "Members only", closed: "Not recruiting" };
+  // Style tags row with the join lock first (Dec 24). A custom "Members only"-type tag is hidden when the lock already says it.
+  var LOCK_TAG_RE = /^(members?[\s-]*only|invite[\s-]*only|not\s+recruiting|closed|private)$/i;
+  function crewTagsHtml(c, open, close) {
+    var mode = c.join_mode || "open", lock = mode === "closed" ? "🔒 Not recruiting" : mode === "invite" ? "🔒 Members only" : "";
+    var tags = (c.tags || []).filter(function (x) { return !(lock && LOCK_TAG_RE.test(String(x).trim())); });
+    if (!lock && !tags.length) return "";
+    return open + (lock ? "<span class='tag tag-lock'>" + lock + "</span>" : "") + tags.map(function (x) { return "<span class='tag tag-type'>" + esc(x) + "</span>"; }).join("") + close;
+  }
+  function joinBtnHtml(id, inPopup) {   // inPopup: the lock is already a tag above, so show nothing here
     var mode = (crewById[id] || {}).join_mode || "open";
-    if (mode === "closed") return "<span class='tag tag-lock' title='This crew isn't taking new members right now'>🔒 Not recruiting</span>";
-    if (mode === "invite" && !INVITE[id]) return "<span class='tag tag-lock' title='Ask a member for the crew's invite link'>🔒 Invite only</span>";
+    if (inPopup && (mode === "closed" || (mode === "invite" && !INVITE[id]))) return "";
+    if (mode === "closed") return "<span class='tag tag-lock' title='This crew is not taking new members right now'>🔒 Not recruiting</span>";
+    if (mode === "invite" && !INVITE[id]) return "<span class='tag tag-lock' title='Official members join with the crew invite link'>🔒 Members only</span>";
     return "<button class='btn sm btn-accent' data-join='" + esc(id) + "'>" + (mode === "invite" ? "Request to join (invited)" : "Request to join") + "</button>";
   }
   // Buttons under a crew in its map popup.
   function crewButtons(c) {
     if (c._src !== "sheet" || !BE) return "";
     var n = MEMBERS_N[c.id] || 0, m = MY[c.id], id = esc(c.id), b = "";
-    if (!authValid() || !m) b = joinBtnHtml(c.id);
+    if (!authValid() || !m) b = joinBtnHtml(c.id, true);
     else if (m.status === "pending") b = "<span class='muted small'>Request sent</span><button class='btn sm' data-leave='" + id + "' data-what='cancel'>Cancel</button>";
     else if (runsCrew(c.id)) b = "<button class='btn sm btn-accent' data-manage='" + id + "'>Manage crew" + (m.requests ? " · " + m.requests + " new" : "") + "</button>";
     else b = "<span class='tag tag-live'>✓ " + esc(ROLE_LABEL[m.role] || "Member") + "</span><button class='btn sm' data-leave='" + id + "' data-what='leave'>Leave</button>";
@@ -3435,7 +3444,7 @@
     if (canMembers) {   // update-85
       var jm = c.join_mode || "open";
       h += "<div class='join-mode-box'><b>" + (jm === "closed" ? "🔒" : jm === "invite" ? "🔗" : "🚪") + " " + JOIN_MODES[jm] + "</b>" +
-        (jm === "invite" ? "<p class='muted small'>Only people with your invite link can ask to join. Send it in your GC — you still accept or decline each request.</p>" +
+        (jm === "invite" ? "<p class='muted small'>Only your official members can ask to join, using your invite link or QR. Send it in your GC — you still accept or decline each request.</p>" +
           "<div class='crew-actions'><button class='btn sm btn-accent' data-invite-copy='" + esc(id) + "'>🔗 Copy invite link</button><button class='btn sm' data-invite-qr='" + esc(id) + "'>📱 Invite QR</button><button class='btn sm' data-invite-reset='" + esc(id) + "'>New link</button></div>"
         : "<p class='muted small'>" + (jm === "closed" ? "No one can ask to join right now." : "Anyone signed in can ask to join.") + " Change it in <b>Edit crew details</b>.</p>") + "</div>";
     }
