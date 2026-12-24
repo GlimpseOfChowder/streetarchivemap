@@ -1700,3 +1700,9 @@ body.lb-open { overflow: hidden; }
 .req-note { flex-basis: 100%; margin: 4px 0 2px 44px; font-size: 13px; color: var(--text); white-space: pre-line; }
 .req-pull { font-weight: 600; color: var(--muted); }
 .req-pull.on { color: #3ddc84; }
+/* Dec 24: member titles (update-84) */
+.tag-title { background: rgba(255,212,0,.12); color: #ffe27a; border: 1px solid rgba(255,212,0,.4); }
+.tag-title.aspirant { background: rgba(96,165,250,.12); color: #93c5fd; border-color: rgba(96,165,250,.45); }
+.ts-presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.ts-presets .chip.on { background: #ffd400; color: #111; border-color: #ffd400; }
+.join-modal input.ts-custom { width: 100%; }

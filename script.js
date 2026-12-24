@@ -2706,6 +2706,42 @@
     crewBadge = badge; updateBadge();
     refreshPushButton(); maybeAskPush();
   }
+  // update-84: member titles (set by crew leaders). "Aspirant" = accepted, but doesn't grow the turf yet.
+  var TITLE_PRESETS = ["Aspirant", "Founder", "President", "Vice President", "Secretary", "Treasurer", "Road Marshal", "Photographer", "Media", "Honorary member"];
+  function titleTag(t) {
+    if (!t) return "";
+    return "<span class='tag tag-title" + (t.trim().toLowerCase() === "aspirant" ? " aspirant" : "") + "'>" + esc(t) + "</span>";
+  }
+  function titleSheet(uidv, name, cur) {
+    var o = $("#title-sheet");
+    if (!o) {
+      o = document.createElement("div"); o.id = "title-sheet"; o.className = "modal join-modal";
+      o.innerHTML = "<div class='modal-card join-card'><button class='modal-x' data-ts-close aria-label='Close'>×</button><h2></h2>" +
+        "<p class='muted small'>Shown next to their name in your member list and on their profile. Aspirants are accepted but don't grow your turf yet.</p>" +
+        "<div class='chips ts-presets'></div><label class='js-note'>Or type your own <span class='muted'>(up to 24 characters)</span><input maxlength='24' class='ts-custom' placeholder='e.g. Build Captain'></label>" +
+        "<div class='crew-actions'><button type='button' class='btn sm' data-ts-clear>Remove title</button><button type='button' class='btn sm btn-accent' data-ts-save>Save</button></div></div>";
+      document.body.appendChild(o);
+      o.addEventListener("click", function (e) {
+        if (e.target === o || e.target.closest("[data-ts-close]")) { o.hidden = true; return; }
+        var p = e.target.closest("[data-ts-pick]"); if (p) { o.querySelector(".ts-custom").value = p.dataset.tsPick; o.querySelectorAll("[data-ts-pick]").forEach(function (x) { x.classList.toggle("on", x === p); }); }
+      });
+    }
+    o.querySelector("h2").textContent = "Title for " + name;
+    o.querySelector(".ts-presets").innerHTML = TITLE_PRESETS.map(function (t) { return "<button type='button' class='chip" + (t === cur ? " on" : "") + "' data-ts-pick='" + esc(t) + "'>" + esc(t) + "</button>"; }).join("");
+    var inp = o.querySelector(".ts-custom"); inp.value = cur || "";
+    var go = function (val) {
+      o.hidden = true;
+      var b = document.createElement("button"); b.dataset.mact = "title"; b.dataset.uid = uidv; b.dataset.title = val; b.style.display = "none";
+      $("#crew-panel-body").appendChild(b); b.click(); setTimeout(function () { b.remove(); }, 1000);
+    };
+    o.querySelector("[data-ts-save]").onclick = function () { go(inp.value.trim().slice(0, 24)); };
+    o.querySelector("[data-ts-clear]").onclick = function () { go(""); };
+    o.hidden = false;
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-mtitle]"); if (!t) return;
+    e.preventDefault(); e.stopPropagation(); titleSheet(t.dataset.mtitle, t.dataset.name || "this member", t.dataset.cur || "");
+  });
   // update-83: crew About + How to join (popup = short version)
   function crewAboutHtml(c, short) {
     if (!c || (!c.about && !c.join_rules)) return "";
@@ -3393,7 +3429,7 @@
         return "<li class='req-li'><span class='mav'>" + av(m) + "</span><a href='#' class='mname' data-profile='" + esc(m.user_id) + "'>" + esc(m.name) + "<small>asked " + esc(m.since.slice(0, 10)) +
           (pullTxt ? " · <b class='req-pull" + (m.pulled ? " on" : "") + "'>" + pullTxt + "</b>" : "") + "</small></a>" +
           (m.note ? "<p class='req-note'>💬 " + esc(m.note) + "</p>" : "") + "<span class='mbtns'>" +
-          (site && !hasOwner ? btn("make_owner", m.user_id, "Accept as owner", "btn-accent") + btn("accept", m.user_id, "Accept as member", "") : btn("accept", m.user_id, "Accept", "btn-accent")) +
+          (site && !hasOwner ? btn("make_owner", m.user_id, "Accept as owner", "btn-accent") + btn("accept", m.user_id, "Accept as member", "") : btn("accept", m.user_id, "Accept", "btn-accent") + btn("accept_aspirant", m.user_id, "Accept as aspirant", "")) +
           btn("decline", m.user_id, "Decline", "btn-danger") + "</span></li>";
       }).join("") + "</ul>" : "<p class='muted small'>No one waiting.</p>";
     }
@@ -3408,8 +3444,9 @@
         if (m.role === "member" || iOwn || site) b += btn("remove", m.user_id, "Remove", "btn-danger");
       }
       if (site && m.role !== "owner") b += btn("make_owner", m.user_id, "Make owner", "");
+      if (canMembers) b = "<button class='btn sm' data-mtitle='" + esc(m.user_id) + "' data-cur='" + esc(m.title || "") + "' data-name='" + esc(m.name) + "'>🏷 Title</button>" + b;   // update-84
       return "<li>" + (m.look ? mavHtml("", m.avatar, m.name, m.look) : "<span class='mav'>" + av(m) + "</span>") + "<a href='#' class='mname' data-profile='" + esc(m.user_id) + "'>" + pnameHtml(m.name, m.look) + (m.user_id === me ? " <small>(you)</small>" : "") + "</a>" +
-        "<span class='tag " + (m.role === "member" ? "tag-sample" : "tag-type") + "'>" + esc(ROLE_LABEL[m.role]) + "</span><span class='mbtns'>" + b + "</span></li>";
+        "<span class='tag " + (m.role === "member" ? "tag-sample" : "tag-type") + "'>" + esc(ROLE_LABEL[m.role]) + "</span>" + titleTag(m.title) + "<span class='mbtns'>" + b + "</span></li>";
     }).join("") + (active.length ? "" : "<li class='muted small'>No members yet.</li>") + "</ul></details>";
     // crew garage: everyone's cars
     var names = {}; active.forEach(function (m) { names[m.user_id] = m.name; });
@@ -3493,12 +3530,12 @@
       return;
     }
     el.disabled = true;
-    var req = b ? { action: "member", act: b.dataset.mact, crew_id: panelCrew, user_id: b.dataset.uid }
+    var req = b ? { action: "member", act: b.dataset.mact, crew_id: panelCrew, user_id: b.dataset.uid, title: b.dataset.title }
                 : { action: cm.dataset.cmeet, kind: "meet", id: cm.dataset.id };
     api(req).then(function (r) {
       if (!r.ok) throw new Error(r.error || "Not allowed");
       crewDirty = crewDirty || !!cm || (b && b.dataset.uid === (auth && auth.id));
-      var done = { accept: "Accepted", decline: "Declined", remove: "Removed", promote: "Now a crew admin", demote: "Now a member",
+      var done = { accept_aspirant: "Accepted as aspirant", title: b && b.dataset.title ? "Title set: " + b.dataset.title : "Title removed", accept: "Accepted", decline: "Declined", remove: "Removed", promote: "Now a crew admin", demote: "Now a member",
                    make_owner: "Now the owner", admin_approve: "Approved", admin_archive: "Archived", admin_delete: "Deleted" }[b ? b.dataset.mact : cm.dataset.cmeet];
       toast(done || "Done");
       loadMyCrews(); loadCrewPanel();
@@ -3838,7 +3875,7 @@
     h += r.crews.length ? "<div class='prof-crews'>" + r.crews.map(function (c) {
       return "<a href='#' class='prof-crew' data-goto-crew='" + esc(c.id) + "' style='--c:" + esc(c.color || "#ffd400") + "'>" +
         (c.logo ? "<img src='" + esc(thumb(goodLogo(c.logo) || "")) + "' alt=''>" : "") + "<span>" + esc(c.name) + (c.verified ? " <span class='verified'>✔</span>" : "") +
-        "<small>" + esc(ROLE_LABEL[c.role] || "Member") + "</small></span></a>";
+        "<small>" + esc(c.title ? c.title + (c.role !== "member" ? " · " + (ROLE_LABEL[c.role] || "") : "") : (ROLE_LABEL[c.role] || "Member")) + "</small></span></a>";
     }).join("") + "</div>" : "<p class='muted small'>" + (r.me ? "Not in a crew yet — open a crew on the map and tap Request to join." : "Not in a crew yet.") + "</p>";
     // garage
     h += "<h5>Garage <b>" + r.cars.length + "</b></h5>";
