@@ -2790,7 +2790,7 @@
         toast("🎮 Free Roam is yours. Happy Holidays!", "It's on now. Tap 🎮 on the right to switch map looks anytime.", 7000);
       }).catch(function (err) { cb.disabled = false; toast("Couldn't claim it", err.message); });
     };
-    setTimeout(function () { if (el.isConnected) el.remove(); }, 25000);
+    // Dec 25: no auto-close — people were still reading when it vanished. It stays until Claim it / Later.
   }
   function loadMyCrews() {
     if (!AUTH_ON || !authValid()) { MY = {}; skinSync(); renderMyCrews(); return Promise.resolve(); }
