@@ -3436,7 +3436,7 @@
       var jm = c.join_mode || "open";
       h += "<div class='join-mode-box'><b>" + (jm === "closed" ? "🔒" : jm === "invite" ? "🔗" : "🚪") + " " + JOIN_MODES[jm] + "</b>" +
         (jm === "invite" ? "<p class='muted small'>Only people with your invite link can ask to join. Send it in your GC — you still accept or decline each request.</p>" +
-          "<div class='crew-actions'><button class='btn sm btn-accent' data-invite-copy='" + esc(id) + "'>🔗 Copy invite link</button><button class='btn sm' data-invite-reset='" + esc(id) + "'>New link</button></div>"
+          "<div class='crew-actions'><button class='btn sm btn-accent' data-invite-copy='" + esc(id) + "'>🔗 Copy invite link</button><button class='btn sm' data-invite-qr='" + esc(id) + "'>📱 Invite QR</button><button class='btn sm' data-invite-reset='" + esc(id) + "'>New link</button></div>"
         : "<p class='muted small'>" + (jm === "closed" ? "No one can ask to join right now." : "Anyone signed in can ask to join.") + " Change it in <b>Edit crew details</b>.</p>") + "</div>";
     }
     if ((canMembers || memberOf(id)) && crewById[id]) h += "<div class='plus-box' id='plus-box' data-plus-crew='" + esc(id) + "'><p class='muted small plus-loading'>Loading Crew Plus…</p></div>";
@@ -6294,9 +6294,9 @@
       toast("Image saved", "Post it on FB, IG or your GC.");
     });
   }
-  function qrSheet(kind, id) {
+  function qrSheet(kind, id, invite) {   // invite (update-85): a crew's invite code → scanning it lets people ask to join an invite-only crew
     var item = kind === "meet" ? meetById(id) : crewById[id]; if (!item) return;
-    var name = kind === "meet" ? item.title : item.name, url = SITE_URL + "#" + kind + "=" + encodeURIComponent(id);
+    var name = kind === "meet" ? item.title : item.name, url = SITE_URL + "#" + kind + "=" + encodeURIComponent(id) + (invite ? "&invite=" + invite : "");
     var o = $("#qr-sheet");
     if (!o) {
       o = document.createElement("div"); o.id = "qr-sheet"; o.className = "modal qr-modal";
@@ -6307,6 +6307,9 @@
       o.addEventListener("click", function (e) { if (e.target === o || e.target.closest("[data-qr-close]")) o.hidden = true; });
     }
     o.querySelector(".qr-name").textContent = name;
+    o.querySelector("h2").textContent = invite ? "Scan to ask to join" : "Scan to open";
+    o.querySelector(".qr-hint").textContent = invite ? "Anyone who scans this can ask to join — you still accept or decline each one. Tap New link on your crew page to make old QR codes stop working."
+      : "Print it, put it on your banner, or show it at the meet.";
     o.hidden = false;
     var cv = o.querySelector("canvas"), ctx = cv.getContext("2d");
     ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 720, 860); ctx.fillStyle = "#111"; ctx.font = "700 34px Rajdhani, sans-serif"; ctx.textAlign = "center"; ctx.fillText("Loading…", 360, 380);
@@ -6315,9 +6318,9 @@
       drawQR(ctx, url, 60, 40, 600, "#0b0d12", "#ffffff");
       ctx.fillStyle = "#0b0d12"; ctx.textAlign = "center"; ctx.font = "700 40px Rajdhani, sans-serif";
       ctx.fillText(fitText(ctx, name, 640), 360, 710);
-      ctx.font = "600 30px Rajdhani, sans-serif"; ctx.fillStyle = "#555"; ctx.fillText("streetarchivemap.com", 360, 760);
+      ctx.font = "600 30px Rajdhani, sans-serif"; ctx.fillStyle = "#555"; ctx.fillText(invite ? "Scan to ask to join · streetarchivemap.com" : "streetarchivemap.com", 360, 760);
       ctx.fillStyle = "#e0b000"; ctx.fillRect(250, 795, 220, 6);
-      o.querySelector("[data-qr-save]").onclick = function () { sharePng(cv, "street-archive-qr-" + id + ".png", name); };
+      o.querySelector("[data-qr-save]").onclick = function () { sharePng(cv, "street-archive-" + (invite ? "invite-" : "qr-") + id + ".png", name); };
     }).catch(function () { toast("Couldn't load the QR maker", "Check your connection and try again."); o.hidden = true; });
   }
   function fitText(ctx, t, w) { t = String(t || ""); if (ctx.measureText(t).width <= w) return t; while (t.length > 3 && ctx.measureText(t + "…").width > w) t = t.slice(0, -1); return t + "…"; }
@@ -6390,9 +6393,17 @@
   });
   // update-85: invite link buttons (crew leaders)
   document.addEventListener("click", function (e) {
-    var cp = e.target.closest("[data-invite-copy]"), rs = e.target.closest("[data-invite-reset]");
-    if (!cp && !rs) return;
+    var cp = e.target.closest("[data-invite-copy]"), rs = e.target.closest("[data-invite-reset]"), qr = e.target.closest("[data-invite-qr]");
+    if (!cp && !rs && !qr) return;
     e.preventDefault();
+    if (qr) {
+      qr.disabled = true;
+      api({ action: "crew_invite", crew_id: qr.dataset.inviteQr }).then(function (r) {
+        qr.disabled = false; if (!r.ok) throw new Error(r.error);
+        qrSheet("crew", qr.dataset.inviteQr, r.code);
+      }).catch(function (err) { qr.disabled = false; toast("Couldn't make the QR", err.message); });
+      return;
+    }
     var b = cp || rs, id = b.dataset.inviteCopy || b.dataset.inviteReset;
     if (rs && !rs.classList.contains("confirm")) {
       rs.classList.add("confirm"); rs.textContent = "Tap again: old links stop working";
