@@ -234,6 +234,7 @@
   var TRIAL = {};
   if (FR_TRIAL) (REMOTE.trials || []).forEach(function (x) { if (crewById[x.crew_id] && x.style === "freeroam") TRIAL[x.crew_id] = "freeroam"; });
   var MYSKINS = {};
+  var FR_PREVIEW_MEET = false;   // Dec 26: true only while "👀 Preview meet day" draws the preview
   var FR_SKIN_TEST = /[?&]frskin=1\b/.test(location.search), FR_MEET_TEST = /[?&]frmeet=1\b/.test(location.search);   // tests: ?frskin=1 shows the map, ?frmeet=1 = every crew has a meet today
   function frMeetDay(id) {   // the crew hosts a meet today (Manila date) or one is happening now
     if (FR_MEET_TEST) return true;
@@ -771,7 +772,7 @@
       return { fillColor: "url(#" + id + ")", color: "#fdba74", weight: 3, opacity: 0.95, dashArray: "8 6", className: "turf-plus turf-portal" };
     }
     if (st === "freeroam") {   // 🎮 Free Roam (update-86): Hot Zone siren sweep every day; blocky Territory zone on the crew's meet day
-      if (c.id && frMeetDay(c.id)) {
+      if (FR_PREVIEW_MEET || (c.id && frMeetDay(c.id))) {
         var tz = bboxPat(), N = 16, g = 1 / N, cells = {}, zfill = "", zedge = "", f4 = function (v) { return v.toFixed(4); };
         for (var gi = 0; gi < N; gi++) for (var gj = 0; gj < N; gj++) {
           if ([[0, 0], [1, 0], [0, 1], [1, 1]].every(function (q) { return Math.hypot((gi + q[0]) * g - 0.5, (gj + q[1]) * g - 0.5) <= 0.5; })) cells[gi + "," + gj] = 1;
@@ -3200,7 +3201,7 @@
       (own ? "<span class='plus-tag on'>✓ Owned</span>" : "<span class='ep-price'>₱299</span>") + "<span class='chev'>›</span></summary>" +
       "<ul class='ep-list small'><li><b>Free Roam turf</b> · a red / blue siren sweep every day; on your meet days it turns into a blocky claimed zone. Everyone on the map sees it.</li>" +
       "<li><b>Free Roam map</b> · the open-world game look, for every member of your crew. Each member can switch it on or off.</li></ul>" +
-      "<div class='crew-actions ep-prev'><button type='button' class='btn sm' data-plus-pick='freeroam'>👀 Preview the turf</button><button type='button' class='btn sm' data-frskin-try>🗺 Preview the map</button></div>";
+      "<div class='crew-actions ep-prev'><button type='button' class='btn sm' data-plus-pick='freeroam'>👀 Preview the turf</button><button type='button' class='btn sm' data-fr-meetprev='" + esc(id) + "'>👀 Meet day</button><button type='button' class='btn sm' data-frskin-try>🗺 Preview the map</button></div>";
     if (own) h += "<p class='small muted'>" + (lead ? "To wear it, pick Free Roam in the looks above and tap Save look." : "Your crew's leaders can switch your turf to Free Roam.") + " Members get the map with the 🎮 button on the right of the map.</p>";
     else if (wait) h += "<p class='small'>⏳ Your Free Roam order is waiting for payment. The details are in Crew Plus above.</p>";
     else if (canBuy) h += "<label class='plus-gname'>Your GCash name (so we can match the payment)<input data-fr-gname maxlength='60' placeholder='e.g. Juan D.'></label>" +
@@ -3210,6 +3211,18 @@
     else h += "<p class='muted small'>Get it on the website: streetarchivemap.com</p>";
     return h + "</details>";
   }
+  document.addEventListener("click", function (e) {   // Dec 26: preview the meet-day Territory look on your own turf (only on this device)
+    var b = e.target.closest("[data-fr-meetprev]"); if (!b) return;
+    e.preventDefault();
+    var id = b.dataset.frMeetprev, c = crewById[id];
+    if (!c || !c.turf) { toast("No turf to preview", "This crew doesn't have a turf on the map yet."); return; }
+    FR_PREVIEW_MEET = true;
+    try { previewPlus(id, "freeroam", (c.plus && c.plus.color2) || c.color); } finally { FR_PREVIEW_MEET = false; }
+    $("#crew-panel").hidden = true; panelCrew = null; closePanelOnMobile();
+    showPlusPreviewChip();
+    if (c._pos) map.flyTo(c._pos, Math.max(map.getZoom(), 13));
+    toast("👀 Meet-day preview", "On days your crew hosts a meet, your Free Roam turf turns into this claimed zone. Only you see this preview.", 7000);
+  });
   document.addEventListener("click", function (e) {   // Free Roam pack: try the map on this device until the next reload
     var t = e.target.closest("[data-frskin-try]"); if (!t) return;
     e.preventDefault(); FR_SKIN_TEST = true; store.set("skin", 3);
@@ -3592,7 +3605,8 @@
     if (canMembers && FR_TRIAL) {   // update-86: Free Roam turf trial
       var frOn = !!TRIAL[id];
       h += "<div class='fr-trial'><b>🎮 Free Roam turf · free trial" + (frOn ? " · ON" : "") + "</b><p class='muted small'>A slow red / blue siren sweep around your turf. On days your crew hosts a meet, it turns into a blocky claimed zone. Free for every crew until Jan 1.</p>" +
-        "<div class='crew-actions'><button class='btn sm" + (frOn ? "" : " btn-accent") + "' data-fr-trial='" + esc(id) + "' data-on='" + (frOn ? "0" : "1") + "'>" + (frOn ? "Turn it off" : "🎮 Try it on our turf") + "</button></div></div>";
+        "<div class='crew-actions'><button class='btn sm" + (frOn ? "" : " btn-accent") + "' data-fr-trial='" + esc(id) + "' data-on='" + (frOn ? "0" : "1") + "'>" + (frOn ? "Turn it off" : "🎮 Try it on our turf") + "</button>" +
+        (c.turf ? "<button class='btn sm' data-fr-meetprev='" + esc(id) + "'>👀 Preview meet day</button>" : "") + "</div></div>";
     }
     if ((canMembers || memberOf(id)) && crewById[id]) h += "<div class='plus-box' id='plus-box' data-plus-crew='" + esc(id) + "'><p class='muted small plus-loading'>Loading Crew Plus…</p></div>";
     if (canMembers) {
