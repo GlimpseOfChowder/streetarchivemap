@@ -242,6 +242,7 @@
   var TRIAL = {};
   if (FR_TRIAL) (REMOTE.trials || []).forEach(function (x) { if (crewById[x.crew_id] && x.style === "freeroam") TRIAL[x.crew_id] = "freeroam"; });
   var MYSKINS = {};
+  var PP_GROUP = null;   // Dec 27: which group the preview bar shows
   var PP_MEET = false;   // Dec 27: the preview bar's "Meet day" toggle (Free Roam + Custom Shop shapes)
   var FR_PREVIEW_MEET = false;   // Dec 26: true only while "👀 Preview meet day" draws the preview
   var FR_SKIN_TEST = /[?&]frskin=1\b/.test(location.search), FR_MEET_TEST = /[?&]frmeet=1\b/.test(location.search);   // tests: ?frskin=1 shows the map, ?frmeet=1 = every crew has a meet today
@@ -800,7 +801,7 @@
         return base;
       }
       if (st === "circuit") {
-        E("circle", { cx: 0.5, cy: 0.5, r: 0.5, fill: C, "fill-opacity": "0.07" });
+        // Dec 27: no full-circle backdrop, so the round turf edge doesn't show behind the shape
         var pts = [], dd = "";
         for (var k2 = 0; k2 <= 180; k2++) { var a2 = k2 / 180 * 2 * Math.PI, r2 = 0.5 * (0.7 + 0.13 * Math.sin(3 * a2 + 0.6) + 0.07 * Math.cos(5 * a2) + 0.04 * Math.sin(7 * a2 + 1)); pts.push(P(r2, a2)); dd += (k2 ? "L" : "M") + pts[k2][0] + " " + pts[k2][1]; }
         E("path", { d: dd + "Z", fill: C, "fill-opacity": "0.12" });
@@ -842,7 +843,7 @@
         return base;
       }
       if (st === "hive") {
-        E("circle", { cx: 0.5, cy: 0.5, r: 0.5, fill: "#0b0d12", "fill-opacity": "0.25" });
+        // Dec 27: no full-circle backdrop, so the round turf edge doesn't show behind the shape
         var hs = 0.5 / 7.5, outerG = E("g", {});
         var hx = function (x, y) { var d2 = ""; for (var k4 = 0; k4 < 6; k4++) { var a4 = Math.PI / 3 * k4; d2 += (k4 ? "L" : "M") + (x + Math.cos(a4) * hs * 0.93).toFixed(4) + " " + (y + Math.sin(a4) * hs * 0.93).toFixed(4); } return d2 + "Z"; };
         for (var i = -10; i <= 10; i++) for (var j = -10; j <= 10; j++) {
@@ -866,7 +867,7 @@
         return base;
       }
       if (st === "drift") {
-        E("circle", { cx: 0.5, cy: 0.5, r: 0.5, fill: C, "fill-opacity": "0.05" });
+        // Dec 27: no full-circle backdrop, so the round turf edge doesn't show behind the shape
         var lem = function (off) { var d3 = ""; for (var k7 = 0; k7 <= 200; k7++) { var t = k7 / 200 * 2 * Math.PI, den = 1 + Math.sin(t) * Math.sin(t), x = Math.cos(t) / den, y = Math.sin(t) * Math.cos(t) / den, nx = -Math.sin(t), ny = Math.cos(2 * t), L = Math.hypot(nx, ny) || 1; d3 += (k7 ? "L" : "M") + (0.5 + x * 0.45 + nx / L * off).toFixed(4) + " " + (0.5 + y * 0.575 + ny / L * off).toFixed(4); } return d3; };
         var smoke = E("path", { d: lem(0), fill: "none", stroke: "#f2f2f2", "stroke-opacity": meet ? "0.28" : "0.16", "stroke-width": "0.11" });
         if (meet) anim(smoke, { attributeName: "stroke-opacity", values: "0.12;0.32;0.12", dur: "2s" });
@@ -887,7 +888,7 @@
         return base;
       }
       if (st === "parking") {
-        E("circle", { cx: 0.5, cy: 0.5, r: 0.5, fill: "#1d2026", "fill-opacity": "0.5" });
+        // Dec 27: no full-circle backdrop, so the round turf edge doesn't show behind the shape
         var swd = 0.065, sl = 0.13, rows = [-0.31, -0.18, 0.04, 0.17], filled = meet ? [[0, 0], [0, 1], [0, 3], [0, 4], [1, 0], [1, 2], [1, 3], [1, 5], [2, 0], [2, 1], [2, 3], [2, 4], [3, 1], [3, 2], [3, 4]] : [[0, 1], [0, 4], [1, 2], [1, 5], [2, 0], [2, 3], [3, 2], [3, 4], [1, 0]];
         rows.forEach(function (fy, ri) {
           var y = 0.5 + fy, half = Math.sqrt(Math.max(0, 0.215 - Math.pow(Math.max(Math.abs(fy), Math.abs(fy + 0.13)), 2))), n = Math.floor(half * 2 / swd), x0 = 0.5 - n * swd / 2;
@@ -3162,13 +3163,21 @@
     if (ae && chip.contains(ae) && ae.matches("[data-plus-c2],[data-plus-c1]")) return;
     var oldRow = chip.querySelector(".pp-looks"), keepX = oldRow ? oldRow.scrollLeft : 0;   // phones: don't jump back to the first look (Dec 16)
     var short = { neon: "Neon", carbon: "Carbon", checker: "Checker", twotone: "Two-tone", burnout: "Burnout", smoke: "Smoke", tacho: "Tacho", stripes: "Stripes", underglow: "Underglow", chameleon: "Chameleon", emerald: "✦ Steel Sovereign", cosmic: "✦ Cosmic Blue", academy: "✦ Gold Academy", thunder: "✦ Thunder Strike", shield: "✦ Force Field", portal: "✦ Mystic Portal", ember: "🔥 Ember", freeroam: "🎮 Free Roam", circuit: "🏁 Circuit", plate: "🔖 Plate", tagged: "🎨 Tagged", badge: "🛡 Badge", hive: "⬡ Hive", pitcrew: "⚙️ Pit Crew", drift: "💨 Drift", tread: "🛞 Tread", parking: "🅿️ Parking", turbo: "🌀 Turbo" };
-    chip.innerHTML = "<span class='pp-eye' title='Preview — only you see this'>👀</span><div class='pp-looks'>" + Object.keys(PLUS_STYLES).filter(function (k) { return lookShown(k, crewById[PLUSPREV.crewId]) || (SHAPES[k] && (CS_SALE || SHAPES[PLUSPREV.style])); }).map(function (k) {   // Dec 27: Custom Shop shapes too
+    // Dec 27: looks are grouped (Looks / Premium / Shapes) so the bar stays a sensible size on desktop and phones
+    var cPP = crewById[PLUSPREV.crewId], grpOf = function (k) { return SHAPES[k] ? "shape" : PREMIUM[k] ? "prem" : "reg"; };
+    var avail = Object.keys(PLUS_STYLES).filter(function (k) { return lookShown(k, cPP) || (SHAPES[k] && (CS_SALE || SHAPES[PLUSPREV.style])); });
+    var GRP = [["reg", "Looks"], ["prem", "✦ Premium"], ["shape", "🛠 Shapes"]].filter(function (g) { return avail.some(function (k) { return grpOf(k) === g[0]; }); });
+    var curG = PP_GROUP && GRP.some(function (g) { return g[0] === PP_GROUP; }) ? PP_GROUP : grpOf(PLUSPREV.style);
+    if (!GRP.some(function (g) { return g[0] === curG; }) && GRP.length) curG = GRP[0][0];
+    chip.innerHTML = "<div class='pp-head'><span class='pp-eye' title='Preview — only you see this'>👀</span>" +
+      (GRP.length > 1 ? "<div class='pp-tabs'>" + GRP.map(function (g) { return "<button type='button' class='pp-tab" + (g[0] === curG ? " on" : "") + "' data-pp-group='" + g[0] + "'>" + g[1] + "</button>"; }).join("") + "</div>" : "") + "</div>" +
+      "<div class='pp-looks'>" + avail.filter(function (k) { return grpOf(k) === curG; }).map(function (k) {
         return "<button type='button' class='pp-look" + (k === PLUSPREV.style ? " on" : "") + "' data-plus-prev-pick='" + k + "'>" + short[k] + "</button>";
       }).join("") + "</div>" +
-      "<label class='pp-c2' title='Crew colour'><input type='color' data-plus-c1 value='" + esc(crewCol(crewById[PLUSPREV.crewId] || {})) + "' aria-label='Crew colour'></label>" +
+      "<div class='pp-acts'><label class='pp-c2' title='Crew colour'><input type='color' data-plus-c1 value='" + esc(crewCol(cPP || {})) + "' aria-label='Crew colour'></label>" +
       (TWO_COLOR[PLUSPREV.style] ? "<label class='pp-c2' title='Second colour'><input type='color' data-plus-c2 value='" + esc(plusPick.color2) + "' aria-label='Second colour'></label>" : "") +
       (SHAPES[PLUSPREV.style] || PLUSPREV.style === "freeroam" ? "<button type='button' class='pp-look pp-meet" + (PP_MEET ? " on" : "") + "' data-pp-meet title='See the meet-day version'>🎉 Meet day</button>" : "") +
-      "<button type='button' class='pp-get' data-plus-prev-get>Get it</button><button type='button' class='pp-x' data-plus-prev-stop aria-label='Stop preview'>✕</button>";
+      "<button type='button' class='pp-get' data-plus-prev-get>Get it</button></div><button type='button' class='pp-x' data-plus-prev-stop aria-label='Stop preview'>✕</button>";
     var row = chip.querySelector(".pp-looks"), on = row && row.querySelector(".pp-look.on");
     if (row) {
       row.scrollLeft = keepX;
@@ -3182,10 +3191,12 @@
       e.preventDefault();
       // ✕ on the floating chip (Dec 16): stop, then go back to the crew's Crew Plus box they came from
       var back = stopBtn.closest("#plus-prev-chip") && PLUSPREV && $("#crew-panel").hidden ? PLUSPREV.crewId : null;
-      PP_MEET = false; stopPlusPreview();
+      PP_MEET = false; PP_GROUP = null; stopPlusPreview();
       if (back) { PLUSOPEN[back] = true; openCrewPanel(back); }
       return;
     }
+    var ppg = e.target.closest("[data-pp-group]");
+    if (ppg && PLUSPREV) { e.preventDefault(); PP_GROUP = ppg.dataset.ppGroup; var lr = $("#plus-prev-chip .pp-looks"); if (lr) lr.scrollLeft = 0; showPlusPreviewChip(); var lr2 = $("#plus-prev-chip .pp-looks"); if (lr2) lr2.scrollLeft = 0; return; }
     if (e.target.closest("[data-pp-meet]") && PLUSPREV) {   // Dec 27: flip the meet-day version on/off
       e.preventDefault(); PP_MEET = !PP_MEET;
       previewPlus(PLUSPREV.crewId, PLUSPREV.style, plusPick.color2, PLUSPREV.tid); showPlusPreviewChip(); return;
@@ -3198,7 +3209,7 @@
         if (tsel && tsel.querySelector("option[value='" + k + "']")) { tsel.value = k; var sb2 = $("[data-turf-looks-save]"); if (sb2) sb2.hidden = false; }
         previewPlus(PLUSPREV.crewId, k, plusPick.color2, PLUSPREV.tid); return;
       }
-      plusPick.style = pp.dataset.plusPrevPick; if (SHAPES[plusPick.style]) CSPICK[PLUSPREV.crewId] = plusPick.style;
+      plusPick.style = pp.dataset.plusPrevPick; if (SHAPES[plusPick.style]) CSPICK[PLUSPREV.crewId] = plusPick.style; PP_GROUP = null;
       previewPlus(PLUSPREV.crewId, plusPick.style, plusPick.color2); return;
     }
     if (e.target.closest("[data-plus-prev-get]") && PLUSPREV) {   // back to the crew's Crew Plus box with this look picked
