@@ -828,7 +828,7 @@
   /* ---------- Crew Plus (update-31): cosmetic crew styles, paid by GCash, confirmed by a site admin ---------- */
   function plusOrderCreate(d) {
     return sb.rpc("create_plus_order", { p_crew: d.crew_id, p_style: d.style || "neon", p_color2: d.color2 || "", p_gcash_name: d.gcash_name || "",
-                                          p_plan: ["look", "bundle", "monthly", "premium", "ev_bundle"].indexOf(d.plan) > -1 ? d.plan : "monthly" }).then(function (r) {   // Dec 16 fix: "look"/"bundle" were being sent as "monthly"
+                                          p_plan: ["look", "bundle", "monthly", "premium", "ev_bundle", "shape", "shape_bundle"].indexOf(d.plan) > -1 ? d.plan : "monthly" }).then(function (r) {   // Dec 16 fix: "look"/"bundle" were being sent as "monthly". Dec 27 fix: same for Custom Shop "shape"/"shape_bundle"
       if (r.error) return { ok: false, error: r.error.message || "Couldn't create the order." };
       var o = (r.data || [])[0]; return o ? { ok: true, order: o } : { ok: false, error: "Couldn't create the order." };
     });
