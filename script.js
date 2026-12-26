@@ -3348,7 +3348,9 @@
       "<p class='small muted'>Your turf, drawn as a shape: in your crew colour, same size as now. Each has a meet-day version. Tap one to preview it on your turf.</p>" +
       "<div class='cs-grid'>" + Object.keys(SHAPES).map(function (k) {
         return "<button type='button' class='cs-shape" + (k === pick ? " on" : "") + "' data-cs-pick='" + k + "' data-cs-crew='" + esc(id) + "'><i>" + SHAPE_ICON[k] + "</i><span>" + esc(SHAPES[k]) + (mine.indexOf(k) > -1 ? " ✓" : "") + "</span></button>";
-      }).join("") + "</div>";
+      }).join("") + "</div>" +
+      "<div class='crew-actions ep-prev'><button type='button' class='btn sm' data-cs-prev='" + esc(id) + "'>👀 Preview on the map</button><button type='button' class='btn sm' data-cs-prev='" + esc(id) + "' data-cs-meet='1'>👀 Meet day</button></div>";
+    CSPICK[id] = pick;
     if (mine.length) h += "<p class='small muted'>" + (lead ? "To wear an owned shape, pick it in the looks above and tap Save look." : "Your crew's leaders can switch your turf to an owned shape.") + "</p>";
     if (allOwned) return h + "</details>";
     if (wait) h += "<p class='small'>⏳ Your Custom Shop order is waiting for payment. The details are in Crew Plus above.</p>";
@@ -3368,6 +3370,18 @@
     var one = box && box.querySelector("[data-plan='shape']");
     if (one) { one.dataset.style = k; one.textContent = (plusLead(id) ? "" : "🎁 Gift ") + SHAPE_ICON[k] + " " + SHAPES[k] + " · ₱" + CS_ONE; one.hidden = plusOwned(id).indexOf(k) > -1; }
     var c = crewById[id]; previewPlus(id, k, (c && c.plus && c.plus.color2) || (c && c.color));
+  });
+  document.addEventListener("click", function (e) {   // Dec 27: Custom Shop — see the picked shape on the map (normal or meet day), only on this device
+    var b = e.target.closest("[data-cs-prev]"); if (!b) return;
+    e.preventDefault();
+    var id = b.dataset.csPrev, c = crewById[id], k = CSPICK[id] || "circuit", meet = !!b.dataset.csMeet;
+    if (!c || !c.turf) { toast("No turf to preview", "This crew doesn't have a turf on the map yet."); return; }
+    FR_PREVIEW_MEET = meet;
+    try { previewPlus(id, k, (c.plus && c.plus.color2) || c.color); } finally { FR_PREVIEW_MEET = false; }
+    $("#crew-panel").hidden = true; panelCrew = null; closePanelOnMobile();
+    showPlusPreviewChip();
+    if (c._pos) map.flyTo(c._pos, Math.max(map.getZoom(), 13));
+    toast("👀 " + SHAPES[k] + (meet ? " · meet day" : ""), meet ? "On days your crew hosts a meet, the shape comes alive like this. Only you see this preview." : "This is how your turf would look to everyone. Only you see this preview.", 6000);
   });
   // 🎮 Free Roam pack card (update-87): under Crew Plus, from Jan 2 (FR_SALE) or for crews that own it. ₱299, own forever.
   function frPackCard(id, owned, lead, canBuy, pend) {
