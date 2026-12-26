@@ -1012,6 +1012,7 @@ a.mname { color: var(--text); text-decoration: none; }
 #plus-prev-chip button { border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; color: var(--text); background: #262c38; border-radius: 999px; padding: 6px 10px; flex: none; }
 #plus-prev-chip .pp-look.on { background: var(--acc); color: #111; }
 #plus-prev-chip .pp-get { background: transparent; border: 1px solid var(--acc); color: var(--acc); }
+#plus-prev-chip .pp-meet { flex: 0 0 auto; white-space: nowrap; }
 #plus-prev-chip .pp-x { width: 28px; height: 28px; padding: 0; border-radius: 50%; }
 #plus-prev-chip .pp-c2 { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #262c38; cursor: pointer; }
 #plus-prev-chip .pp-c2 input { width: 22px; height: 22px; padding: 0; border: 2px solid #fff3; border-radius: 50%; background: none; cursor: pointer; -webkit-appearance: none; appearance: none; }

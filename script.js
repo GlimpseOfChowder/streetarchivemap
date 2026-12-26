@@ -242,6 +242,7 @@
   var TRIAL = {};
   if (FR_TRIAL) (REMOTE.trials || []).forEach(function (x) { if (crewById[x.crew_id] && x.style === "freeroam") TRIAL[x.crew_id] = "freeroam"; });
   var MYSKINS = {};
+  var PP_MEET = false;   // Dec 27: the preview bar's "Meet day" toggle (Free Roam + Custom Shop shapes)
   var FR_PREVIEW_MEET = false;   // Dec 26: true only while "👀 Preview meet day" draws the preview
   var FR_SKIN_TEST = /[?&]frskin=1\b/.test(location.search), FR_MEET_TEST = /[?&]frmeet=1\b/.test(location.search);   // tests: ?frskin=1 shows the map, ?frmeet=1 = every crew has a meet today
   function frMeetDay(id) {   // the crew hosts a meet today (Manila date) or one is happening now
@@ -3131,7 +3132,8 @@
       PLUSPREV.items.push(it);
       var solo = t.crews.length === 1;
       if (solo) {   // turf look (shared spots keep the normal mixed stripes, same as real Plus)
-        var st = plusTurf("plusprev-" + i + "-" + style + "-" + (++PREV_SEQ), fake);
+        var keepM = FR_PREVIEW_MEET, st; if (PP_MEET) FR_PREVIEW_MEET = true;
+        try { st = plusTurf("plusprev-" + i + "-" + style + "-" + (++PREV_SEQ), fake); } finally { FR_PREVIEW_MEET = keepM; }
         // start from a clean style so nothing carries over from the previous look (e.g. Checkered's dashes)
         t._shape.setStyle(Object.assign({}, it.opts, { color: col1, fillOpacity: 1, dashArray: null, weight: 2, opacity: 0.8 }, st));
         if (t._shape._path) { t._shape._path.setAttribute("class", "leaflet-interactive " + (st.className || "")); t._shape._path.style.setProperty("--c", col1); t._shape._path.style.setProperty("--c2", fake.plus.color2); }
@@ -3160,11 +3162,12 @@
     if (ae && chip.contains(ae) && ae.matches("[data-plus-c2],[data-plus-c1]")) return;
     var oldRow = chip.querySelector(".pp-looks"), keepX = oldRow ? oldRow.scrollLeft : 0;   // phones: don't jump back to the first look (Dec 16)
     var short = { neon: "Neon", carbon: "Carbon", checker: "Checker", twotone: "Two-tone", burnout: "Burnout", smoke: "Smoke", tacho: "Tacho", stripes: "Stripes", underglow: "Underglow", chameleon: "Chameleon", emerald: "✦ Steel Sovereign", cosmic: "✦ Cosmic Blue", academy: "✦ Gold Academy", thunder: "✦ Thunder Strike", shield: "✦ Force Field", portal: "✦ Mystic Portal", ember: "🔥 Ember", freeroam: "🎮 Free Roam", circuit: "🏁 Circuit", plate: "🔖 Plate", tagged: "🎨 Tagged", badge: "🛡 Badge", hive: "⬡ Hive", pitcrew: "⚙️ Pit Crew", drift: "💨 Drift", tread: "🛞 Tread", parking: "🅿️ Parking", turbo: "🌀 Turbo" };
-    chip.innerHTML = "<span class='pp-eye' title='Preview — only you see this'>👀</span><div class='pp-looks'>" + Object.keys(PLUS_STYLES).filter(function (k) { return lookShown(k, crewById[PLUSPREV.crewId]); }).map(function (k) {
+    chip.innerHTML = "<span class='pp-eye' title='Preview — only you see this'>👀</span><div class='pp-looks'>" + Object.keys(PLUS_STYLES).filter(function (k) { return lookShown(k, crewById[PLUSPREV.crewId]) || (SHAPES[k] && (CS_SALE || SHAPES[PLUSPREV.style])); }).map(function (k) {   // Dec 27: Custom Shop shapes too
         return "<button type='button' class='pp-look" + (k === PLUSPREV.style ? " on" : "") + "' data-plus-prev-pick='" + k + "'>" + short[k] + "</button>";
       }).join("") + "</div>" +
       "<label class='pp-c2' title='Crew colour'><input type='color' data-plus-c1 value='" + esc(crewCol(crewById[PLUSPREV.crewId] || {})) + "' aria-label='Crew colour'></label>" +
       (TWO_COLOR[PLUSPREV.style] ? "<label class='pp-c2' title='Second colour'><input type='color' data-plus-c2 value='" + esc(plusPick.color2) + "' aria-label='Second colour'></label>" : "") +
+      (SHAPES[PLUSPREV.style] || PLUSPREV.style === "freeroam" ? "<button type='button' class='pp-look pp-meet" + (PP_MEET ? " on" : "") + "' data-pp-meet title='See the meet-day version'>🎉 Meet day</button>" : "") +
       "<button type='button' class='pp-get' data-plus-prev-get>Get it</button><button type='button' class='pp-x' data-plus-prev-stop aria-label='Stop preview'>✕</button>";
     var row = chip.querySelector(".pp-looks"), on = row && row.querySelector(".pp-look.on");
     if (row) {
@@ -3179,9 +3182,13 @@
       e.preventDefault();
       // ✕ on the floating chip (Dec 16): stop, then go back to the crew's Crew Plus box they came from
       var back = stopBtn.closest("#plus-prev-chip") && PLUSPREV && $("#crew-panel").hidden ? PLUSPREV.crewId : null;
-      stopPlusPreview();
+      PP_MEET = false; stopPlusPreview();
       if (back) { PLUSOPEN[back] = true; openCrewPanel(back); }
       return;
+    }
+    if (e.target.closest("[data-pp-meet]") && PLUSPREV) {   // Dec 27: flip the meet-day version on/off
+      e.preventDefault(); PP_MEET = !PP_MEET;
+      previewPlus(PLUSPREV.crewId, PLUSPREV.style, plusPick.color2, PLUSPREV.tid); showPlusPreviewChip(); return;
     }
     var pp = e.target.closest("[data-plus-prev-pick]");
     if (pp && PLUSPREV) {
@@ -3191,10 +3198,11 @@
         if (tsel && tsel.querySelector("option[value='" + k + "']")) { tsel.value = k; var sb2 = $("[data-turf-looks-save]"); if (sb2) sb2.hidden = false; }
         previewPlus(PLUSPREV.crewId, k, plusPick.color2, PLUSPREV.tid); return;
       }
-      plusPick.style = pp.dataset.plusPrevPick; previewPlus(PLUSPREV.crewId, plusPick.style, plusPick.color2); return;
+      plusPick.style = pp.dataset.plusPrevPick; if (SHAPES[plusPick.style]) CSPICK[PLUSPREV.crewId] = plusPick.style;
+      previewPlus(PLUSPREV.crewId, plusPick.style, plusPick.color2); return;
     }
     if (e.target.closest("[data-plus-prev-get]") && PLUSPREV) {   // back to the crew's Crew Plus box with this look picked
-      e.preventDefault(); var cid = PLUSPREV.crewId; plusPick.style = PLUSPREV.style; PLUSOPEN[cid] = true; plusKeepPick = true;
+      e.preventDefault(); var cid = PLUSPREV.crewId; plusPick.style = PLUSPREV.style; if (SHAPES[PLUSPREV.style]) CSPICK[cid] = PLUSPREV.style; PLUSOPEN[cid] = true; plusKeepPick = true;
       openCrewPanel(cid); return;
     }
     var go = e.target.closest("[data-plus-prev-go]"); if (!go || !PLUSPREV) return;
@@ -3369,15 +3377,14 @@
     var box = b.closest(".cs-pack"); if (box) $$(".cs-shape", box).forEach(function (x) { x.classList.toggle("on", x === b); });
     var one = box && box.querySelector("[data-plan='shape']");
     if (one) { one.dataset.style = k; one.textContent = (plusLead(id) ? "" : "🎁 Gift ") + SHAPE_ICON[k] + " " + SHAPES[k] + " · ₱" + CS_ONE; one.hidden = plusOwned(id).indexOf(k) > -1; }
-    var c = crewById[id]; previewPlus(id, k, (c && c.plus && c.plus.color2) || (c && c.color));
+    PP_MEET = false; var c = crewById[id]; previewPlus(id, k, (c && c.plus && c.plus.color2) || (c && c.color));
   });
   document.addEventListener("click", function (e) {   // Dec 27: Custom Shop — see the picked shape on the map (normal or meet day), only on this device
     var b = e.target.closest("[data-cs-prev]"); if (!b) return;
     e.preventDefault();
     var id = b.dataset.csPrev, c = crewById[id], k = CSPICK[id] || "circuit", meet = !!b.dataset.csMeet;
     if (!c || !c.turf) { toast("No turf to preview", "This crew doesn't have a turf on the map yet."); return; }
-    FR_PREVIEW_MEET = meet;
-    try { previewPlus(id, k, (c.plus && c.plus.color2) || c.color); } finally { FR_PREVIEW_MEET = false; }
+    PP_MEET = meet; previewPlus(id, k, (c.plus && c.plus.color2) || c.color);
     $("#crew-panel").hidden = true; panelCrew = null; closePanelOnMobile();
     showPlusPreviewChip();
     if (c._pos) map.flyTo(c._pos, Math.max(map.getZoom(), 13));
@@ -3407,8 +3414,7 @@
     e.preventDefault();
     var id = b.dataset.frMeetprev, c = crewById[id];
     if (!c || !c.turf) { toast("No turf to preview", "This crew doesn't have a turf on the map yet."); return; }
-    FR_PREVIEW_MEET = true;
-    try { previewPlus(id, "freeroam", (c.plus && c.plus.color2) || c.color); } finally { FR_PREVIEW_MEET = false; }
+    PP_MEET = true; previewPlus(id, "freeroam", (c.plus && c.plus.color2) || c.color);
     $("#crew-panel").hidden = true; panelCrew = null; closePanelOnMobile();
     showPlusPreviewChip();
     if (c._pos) map.flyTo(c._pos, Math.max(map.getZoom(), 13));
@@ -3446,7 +3452,7 @@
   document.addEventListener("change", function (e) {
     var sel = e.target.closest && e.target.closest("[data-turf-look]"); if (!sel) return;
     var c = crewById[sel.dataset.crew]; if (!c || !c.plus) return;
-    previewPlus(c.id, sel.value || c.plus.style, c.plus.color2, sel.dataset.turfLook);
+    PP_MEET = false; previewPlus(c.id, sel.value || c.plus.style, c.plus.color2, sel.dataset.turfLook);
     var b = $("[data-turf-looks-save]");
     if (b) b.hidden = !$$("[data-turf-look]").some(function (s) { return s.value !== s.dataset.orig; });
   });
@@ -3610,7 +3616,7 @@
       var c2 = $("[data-plus-c2-row]"); if (c2) c2.hidden = !TWO_COLOR[plusPick.style];
       var pbox = pick.closest("[data-plus-crew]");
       if (pbox) {
-        previewPlus(pbox.dataset.plusCrew, plusPick.style, plusPick.color2);
+        PP_MEET = false; previewPlus(pbox.dataset.plusCrew, plusPick.style, plusPick.color2);
         var note = pbox.querySelector(".plus-prev-note");   // Dec 16: make sure the "Previewing …" bar shows on the first tap
         if (note && PLUSPREV) { note.hidden = false; note.querySelector("b").textContent = PLUS_STYLES[plusPick.style]; note.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
       }
