@@ -231,7 +231,7 @@
   var SHAPE_ICON = { circuit: "🏁", plate: "🔖", tagged: "🎨", badge: "🛡", hive: "⬡", pitcrew: "⚙️", drift: "💨", tread: "🛞", parking: "🅿️", turbo: "🌀" };
   var CS_ONE = 349, CS_ALL = 799;
   var SHAPE_TEST = (location.search.match(/[?&]shapetest=(\w+)/) || [])[1];   // test: every crew's own turf wears this shape, on this device only
-  var CS_SALE = /[?&]customshop=1\b/.test(location.search) || false;   // launch: replace false with Date.now() >= Date.parse("<launch date>")
+  var CS_SALE = true;   // Dec 27: Custom Shop is open (was ?customshop=1 only while testing)
   Object.keys(SHAPES).forEach(function (k) { PLUS_STYLES[k] = SHAPES[k]; PREMIUM[k] = CS_ONE; });
   var FR_END = Date.parse("2027-01-02T00:00:00+08:00");
   // On sale from Jan 2 (update-87): crews ₱299 (own forever, members get the map), a person ₱99 for the map only. ?frsale=1 = test the shop.
@@ -321,7 +321,7 @@
   // update-44: an extra turf can wear its own look (one the crew owns, or any while a 30-day plan runs); otherwise the main look
   function lookOf(t, c) {
     var s = t && t.look;
-    return s && PLUS_STYLES[s] && c.plus && lookOpen(c, s) ? s : c.plus.style;
+    return s && PLUS_STYLES[s] && c && c.plus && lookOpen(c, s) ? s : (c && c.plus ? c.plus.style : undefined);   // Dec 27: crews with no Plus (e.g. a Free Roam trial) don't crash
   }
 
   var ALL_EVENTS = RAW_EVENTS.map(function (e) {
@@ -1068,7 +1068,7 @@
       // Crew Plus turfs sit on top of other crews' turfs: a dark "cut-out" disc hides the stripes underneath,
       // so the Plus look reads clearly where turfs overlap (raisePlusTurfs puts both on top).
       var frLook = solo && (frT || (solo.plus && (lookOf(t, solo) === "freeroam" || SHAPES[lookOf(t, solo)])));   // Free Roam + Custom Shop shapes   // Free Roam: lighter backing disc, none on meet days (the blocky zone stands alone)
-      var baseOp = frLook ? (frMeetDay(solo.id) || SHAPES[lookOf(t, solo)] ? 0 : 0.35) : 0.82;
+      var baseOp = frLook ? (frMeetDay(solo.id) || (solo.plus && SHAPES[lookOf(t, solo)]) ? 0 : 0.35) : 0.82;
       t._fr = !!frLook;
       if (baseOp) { t._base = L.circle(t.center, { renderer: turfRenderer, radius: t.radius, stroke: false, fillColor: "#0b0d12", fillOpacity: baseOp, interactive: false }); turfLayer.addLayer(t._base); }
     }
