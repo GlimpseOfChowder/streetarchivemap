@@ -3633,7 +3633,7 @@
       }
       var lb = $("[data-plus-buy][data-plan='look']");
       if (lb) { var t = plusLookBtnText(lb.dataset.plusBuy); lb.textContent = t; lb.hidden = !t; lb.classList.remove("confirm"); }
-      var pb = $("[data-plus-buy][data-plan='premium']:not([data-ember])");
+      var pb = $("[data-plus-buy][data-plan='premium']:not([data-ember]):not([data-frpack])");   // Dec 27: never touch the Free Roam pack button
       if (pb) { var pk = premBtnStyle(pb.dataset.plusBuy); pb.dataset.style = pk; pb.textContent = premBtnText(pb.dataset.plusBuy); pb.hidden = !pk; pb.classList.remove("confirm"); }
       var ma = $("[data-plus-macts]"); if (ma) ma.innerHTML = memberActs(ma.dataset.plusMacts);
       var pr = $("[data-plus-prof-row]"); if (pr) pr.hidden = !!PREMIUM[plusPick.style];
