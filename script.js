@@ -6373,7 +6373,7 @@
   // ===== 💬 Crew chat (update-75, Dec 21) =====
   // One group chat per crew, members only (the database enforces it). Text only. Live updates only while a chat is open.
   // Off for everyone until CHAT_LIVE = true; preview on this device with #chattest (turn off with #chattestoff).
-  var CHAT_LIVE = false;
+  var CHAT_LIVE = true;   // Dec 27: crew chat launched after the usage check
   (function () {
     if (/chattestoff/.test(location.hash)) { try { localStorage.removeItem("sa-chattest"); } catch (e) {} }
     else if (/chattest/.test(location.hash)) { try { localStorage.setItem("sa-chattest", "1"); } catch (e) {} }
