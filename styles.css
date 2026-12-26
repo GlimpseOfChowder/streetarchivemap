@@ -1742,3 +1742,15 @@ body.lb-open { overflow: hidden; }
 .upd-form input, .upd-form textarea { width: 100%; box-sizing: border-box; min-width: 0; }
 .upd-form textarea { min-height: 150px; resize: vertical; line-height: 1.4; }
 @media (max-width: 480px) { .st-card b { font-size: 18px; } .st-table { font-size: 12px; } .st-table th, .st-table td { padding: 6px 6px; } }
+
+/* update-89: Custom Shop */
+.ember-pack.cs-pack { border-color: rgba(255,212,0,.45); background: radial-gradient(120% 140% at 0% 0%, rgba(255,212,0,.12), rgba(20,22,28,.7) 55%, rgba(11,13,18,.92)); }
+.cs-pack .chev { color: #ffd400; }
+.cs-pack .ep-price { background: linear-gradient(135deg, #ffd400, #ff9f1a); color: #1a1405; }
+.cs-pack .ep-t b { color: #ffe680; }
+.cs-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
+.cs-shape { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; border-radius: 10px; border: 1px solid #2a3140; background: rgba(255,255,255,.03); color: var(--text); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.cs-shape i { font-style: normal; font-size: 20px; }
+.cs-shape.on { border-color: #ffd400; background: rgba(255,212,0,.1); }
+@media (max-width: 480px) { .cs-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } .cs-shape span { font-size: 10px; } }
+.map-moving .turf-shape { filter: none !important; }

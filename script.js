@@ -122,7 +122,7 @@
       tags: str(r.tags) ? str(r.tags).split(",").map(str).filter(Boolean) : [],
       turf: { center: [lat, lng], radius: Math.round(Math.min(MAX_TURF_KM, num(r.radius_km) || 3) * 1000) }, verified: !!r.verified, fixedKm: num(r.turf_fixed_km) || null, event_optout: !!r.event_optout, event_look: r.event_look || null,
       club: ["car", "motor", "mixed"].indexOf(str(r.club)) > -1 ? str(r.club) : "car",
-      about: String(r.about || "").trim(), join_rules: String(r.join_rules || "").trim(), join_mode: ["invite", "closed"].indexOf(r.join_mode) > -1 ? r.join_mode : "open", _src: "sheet" };   // update-83, update-85
+      about: String(r.about || "").trim(), join_rules: String(r.join_rules || "").trim(), join_mode: ["invite", "closed"].indexOf(r.join_mode) > -1 ? r.join_mode : "open", founded: num(r.founded) || null, _src: "sheet" };   // update-83, update-85
   }
   function splitTags(v) { return str(v) ? str(v).split(",").map(str).filter(Boolean) : []; }
   function remotePlace(r) {
@@ -225,6 +225,14 @@
   // turf look "freeroam" — Hot Zone siren sweep every day, blocky Territory zone on the crew's meet day — free TRIAL for any crew's
   // leaders until Jan 2, 00:00 (crew_trial_looks). Not in PLUS_STYLES (so it never shows in the regular shop lists).
   // ?frclaim=1 shows the claim card any time (the database still enforces the dates).
+  // 🛠 Custom Shop (update-89, Dec 27): 10 shape looks drawn inside the turf. ₱349 each, ₱799 for all 10 (minus singles already paid).
+  // Not in the monthly, not on profiles. Shown in the shop from CS_SALE (date set below, or ?customshop=1 to test); crews that own one always see it.
+  var SHAPES = { circuit: "Circuit", plate: "Plate", tagged: "Tagged", badge: "Badge", hive: "Hive", pitcrew: "Pit Crew", drift: "Drift", tread: "Tread", parking: "Parking Lot", turbo: "Turbo" };
+  var SHAPE_ICON = { circuit: "🏁", plate: "🔖", tagged: "🎨", badge: "🛡", hive: "⬡", pitcrew: "⚙️", drift: "💨", tread: "🛞", parking: "🅿️", turbo: "🌀" };
+  var CS_ONE = 349, CS_ALL = 799;
+  var SHAPE_TEST = (location.search.match(/[?&]shapetest=(\w+)/) || [])[1];   // test: every crew's own turf wears this shape, on this device only
+  var CS_SALE = /[?&]customshop=1\b/.test(location.search) || false;   // launch: replace false with Date.now() >= Date.parse("<launch date>")
+  Object.keys(SHAPES).forEach(function (k) { PLUS_STYLES[k] = SHAPES[k]; PREMIUM[k] = CS_ONE; });
   var FR_END = Date.parse("2027-01-02T00:00:00+08:00");
   // On sale from Jan 2 (update-87): crews ₱299 (own forever, members get the map), a person ₱99 for the map only. ?frsale=1 = test the shop.
   PREMIUM.freeroam = 299; PLUS_STYLES.freeroam = "Free Roam";
@@ -253,7 +261,7 @@
   // Event looks leave the shop when the event ends (Dec 21, 6 AM). Crews that own one still see and wear it.
   // To sell them again later: move this date, or add ?evsale=1 to the address to test.
   var EV_SALE = /[?&]evsale=1\b/.test(location.search) || Date.now() < Date.parse("2026-12-21T06:00:00+08:00");
-  function lookShown(k, c) { return !PREMIUM[k] || (k === "ember" || k === "freeroam" ? false : EV_SALE) || !!(c && plusOwned(c.id).indexOf(k) > -1); }
+  function lookShown(k, c) { return !PREMIUM[k] || (k === "ember" || k === "freeroam" || SHAPES[k] ? false : EV_SALE) || !!(c && plusOwned(c.id).indexOf(k) > -1); }
   function sharedEvPicks(list) {   // the different event looks picked by the crews on a shared turf (none if anyone opted out)
     if (!list.every(function (c) { return !c.event_optout; })) return [];
     return list.map(function (c) { return EVENT_LOOKS.indexOf(c.event_look) > -1 ? c.event_look : null; }).filter(function (k, i, a) { return k && a.indexOf(k) === i; });
@@ -771,6 +779,139 @@
       }
       return { fillColor: "url(#" + id + ")", color: "#fdba74", weight: 3, opacity: 0.95, dashArray: "8 6", className: "turf-plus turf-portal" };
     }
+    if (SHAPES[st]) return shapeTurf();
+    function shapeTurf() {   // 🛠 Custom Shop shapes (update-89): everything is drawn in a bbox pattern (0..1, centre .5, radius .5)
+      var sp = bboxPat(), meet = !!(FR_PREVIEW_MEET || (c.id && frMeetDay(c.id))), C = col, c2s = c.plus && c.plus.color2 || col;
+      var P = function (r, a) { return [(0.5 + Math.cos(a) * r).toFixed(4), (0.5 + Math.sin(a) * r).toFixed(4)]; };
+      var E = function (tag, at) { return svgEl(tag, at, sp); };
+      var name = String(c.name || "").toUpperCase().slice(0, 14);
+      var spin = function (el, dur) { anim(el, { tag: "animateTransform", attributeName: "transform", type: "rotate", from: "0 0.5 0.5", to: "360 0.5 0.5", dur: dur }); };
+      var base = { fillColor: "url(#" + id + ")", color: C, weight: 0, opacity: 0, className: "turf-plus turf-shape turf-" + st + (meet ? " turf-shape-meet" : "") };
+      if (st === "pitcrew") {
+        var g = E("g", {}), N = 18, d = "";
+        for (var k = 0; k < N; k++) { var a = k / N * 2 * Math.PI, w = Math.PI / N; [[0.43, a - w * 0.95], [0.49, a - w * 0.55], [0.49, a + w * 0.55], [0.43, a + w * 0.95]].forEach(function (p, j) { var q = P(p[0], p[1]); d += (k === 0 && j === 0 ? "M" : "L") + q[0] + " " + q[1]; }); }
+        svgEl("path", { d: d + "Z", fill: C, "fill-opacity": "0.16", stroke: "#14171b", "stroke-width": "0.016", "stroke-linejoin": "round" }, g);
+        svgEl("path", { d: d + "Z", fill: "none", stroke: C, "stroke-width": "0.008", "stroke-linejoin": "round" }, g);
+        svgEl("circle", { cx: 0.5, cy: 0.5, r: 0.31, fill: "none", stroke: C, "stroke-opacity": "0.55", "stroke-width": "0.006", "stroke-dasharray": "0.026 0.019" }, g);
+        for (var b = 0; b < 6; b++) { var q2 = P(0.37, b / 6 * 2 * Math.PI + 0.26); svgEl("circle", { cx: q2[0], cy: q2[1], r: 0.0175, fill: "#14171b", stroke: c2s, "stroke-width": "0.006" }, g); }
+        svgEl("circle", { cx: 0.5, cy: 0.5, r: 0.1, fill: "none", stroke: C, "stroke-opacity": "0.7", "stroke-width": "0.008" }, g);
+        spin(g, meet ? "8s" : "40s");
+        return base;
+      }
+      if (st === "circuit") {
+        E("circle", { cx: 0.5, cy: 0.5, r: 0.5, fill: C, "fill-opacity": "0.07" });
+        var pts = [], dd = "";
+        for (var k2 = 0; k2 <= 180; k2++) { var a2 = k2 / 180 * 2 * Math.PI, r2 = 0.5 * (0.7 + 0.13 * Math.sin(3 * a2 + 0.6) + 0.07 * Math.cos(5 * a2) + 0.04 * Math.sin(7 * a2 + 1)); pts.push(P(r2, a2)); dd += (k2 ? "L" : "M") + pts[k2][0] + " " + pts[k2][1]; }
+        E("path", { d: dd + "Z", fill: C, "fill-opacity": "0.12" });
+        E("path", { d: dd + "Z", fill: "none", stroke: "#f2f2f2", "stroke-width": "0.055", "stroke-linejoin": "round" });
+        E("path", { d: dd + "Z", fill: "none", stroke: "#1d2026", "stroke-width": "0.047", "stroke-linejoin": "round" });
+        E("path", { d: dd + "Z", fill: "none", stroke: C, "stroke-width": "0.005", "stroke-dasharray": "0.022 0.022" });
+        var s0 = pts[0], s2 = pts[2], ang = Math.atan2(s2[1] - s0[1], s2[0] - s0[0]) * 180 / Math.PI, W = 0.047, sz = W / 4, ch = E("g", { transform: "translate(" + s0[0] + " " + s0[1] + ") rotate(" + (ang + 90) + ")" });
+        for (var ci = 0; ci < 4; ci++) for (var cj = 0; cj < 2; cj++) svgEl("rect", { x: (-W / 2 + ci * sz).toFixed(4), y: (-sz + cj * sz).toFixed(4), width: sz.toFixed(4), height: sz.toFixed(4), fill: (ci + cj) % 2 ? "#fff" : "#111" }, ch);
+        (meet ? [0, 0.33, 0.66] : [0]).forEach(function (off) {
+          var car = E("circle", { r: 0.016, fill: c2s, stroke: "#111", "stroke-width": "0.005" });
+          var mp = svgEl("animateMotion", { dur: meet ? "6s" : "14s", repeatCount: "indefinite", path: dd + "Z", begin: (-off * (meet ? 6 : 14)).toFixed(2) + "s" }, car);
+        });
+        return base;
+      }
+      if (st === "tagged") {
+        var seed = (c.id || "x").split("").reduce(function (t, ch2) { return (t * 31 + ch2.charCodeAt(0)) % 2147483647; }, 11) || 11;
+        var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+        var nz = []; for (var z = 0; z < 24; z++) nz.push(rnd());
+        var rad = function (a) { var t = a / (2 * Math.PI) * 24, i = Math.floor(t) % 24, f = t - Math.floor(t), n = nz[i] * (1 - f) + nz[(i + 1) % 24] * f; return 0.5 * (0.70 + 0.08 * Math.sin(3 * a + 1) + 0.05 * Math.sin(7 * a + 0.4) + 0.08 * n); };
+        var td = ""; for (var k3 = 0; k3 <= 160; k3++) { var a3 = k3 / 160 * 2 * Math.PI, q3 = P(Math.min(rad(a3), 0.475), a3); td += (k3 ? "L" : "M") + q3[0] + " " + q3[1]; }
+        E("path", { d: td + "Z", fill: C, "fill-opacity": "0.30", stroke: C, "stroke-width": "0.006", "stroke-linejoin": "round" });
+        [[0.35, 0.43, 0.035], [2.4, 0.45, 0.025], [4.1, 0.44, 0.03], [5.4, 0.43, 0.022]].forEach(function (v) { var q = P(v[1], v[0]); E("circle", { cx: q[0], cy: q[1], r: v[2], fill: C, "fill-opacity": "0.38" }); });
+        [[1.25, 0.08], [1.42, 0.12], [1.58, 0.065], [1.75, 0.1], [1.9, 0.055]].forEach(function (v) {
+          var p = P(rad(v[0]) - 0.008, v[0]), x = +p[0], y0 = +p[1], ymax = 0.5 + Math.sqrt(Math.max(0, 0.25 - (x - 0.5) * (x - 0.5))) - 0.015, y1 = Math.min(y0 + v[1], ymax);
+          var dr = E("path", { d: "M" + (x - 0.008).toFixed(4) + " " + y0.toFixed(4) + "L" + (x - 0.008).toFixed(4) + " " + y1.toFixed(4) + "A0.008 0.008 0 0 0 " + (x + 0.008).toFixed(4) + " " + y1.toFixed(4) + "L" + (x + 0.008).toFixed(4) + " " + y0.toFixed(4) + "Z", fill: C, "fill-opacity": "0.55" });
+          if (meet) anim(dr, { attributeName: "opacity", values: "0.3;1;0.3", dur: "2.4s" });
+        });
+        for (var sp2 = 0; sp2 < 60; sp2++) { var q4 = P(0.4 + rnd() * 0.085, rnd() * 6.283); E("circle", { cx: q4[0], cy: q4[1], r: (0.002 + rnd() * 0.006).toFixed(4), fill: C, "fill-opacity": (0.25 + rnd() * 0.5).toFixed(2) }); }
+        if (name) E("text", { x: 0.5, y: 0.36, "text-anchor": "middle", "font-family": "Rajdhani, sans-serif", "font-weight": "700", "font-size": "0.085", fill: "#f2f2f2", "fill-opacity": "0.2", transform: "rotate(-8 0.5 0.5)" }).textContent = name;
+        return base;
+      }
+      if (st === "plate") {
+        E("rect", { x: 0.075, y: 0.2625, width: 0.85, height: 0.475, rx: 0.045, fill: "#f2f2f2", "fill-opacity": "0.1", stroke: "#14171b", "stroke-width": "0.02" });
+        var pr = E("rect", { x: 0.075, y: 0.2625, width: 0.85, height: 0.475, rx: 0.045, fill: C, "fill-opacity": "0.16", stroke: C, "stroke-width": "0.01" });
+        E("rect", { x: 0.105, y: 0.2925, width: 0.79, height: 0.415, rx: 0.03, fill: "none", stroke: c2s, "stroke-opacity": "0.6", "stroke-width": "0.005" });
+        [[0.14, 0.33], [0.86, 0.33], [0.14, 0.67], [0.86, 0.67]].forEach(function (v) { var bl = E("circle", { cx: v[0], cy: v[1], r: 0.015, fill: "#14171b", stroke: C, "stroke-width": "0.005" }); if (meet) anim(bl, { attributeName: "fill", values: "#14171b;" + C + ";#14171b", dur: "1.2s" }); });
+        E("text", { x: 0.5, y: 0.355, "text-anchor": "middle", "font-family": "Rajdhani, sans-serif", "font-weight": "700", "font-size": "0.045", "letter-spacing": "0.012", fill: c2s, "fill-opacity": "0.9" }).textContent = (String(c.area || "").toUpperCase().slice(0, 18) || "STREET ARCHIVE") + " · PH";
+        E("text", { x: 0.5, y: 0.64, "text-anchor": "middle", "font-family": "Rajdhani, sans-serif", "font-weight": "700", "font-size": name.length > 10 ? "0.085" : "0.115", "letter-spacing": "0.008", fill: "#f2f2f2", "fill-opacity": "0.85", stroke: "#14171b", "stroke-width": "0.006", "paint-order": "stroke" }).textContent = name || "CREW";
+        return base;
+      }
+      if (st === "hive") {
+        E("circle", { cx: 0.5, cy: 0.5, r: 0.5, fill: "#0b0d12", "fill-opacity": "0.25" });
+        var hs = 0.5 / 7.5, outerG = E("g", {});
+        var hx = function (x, y) { var d2 = ""; for (var k4 = 0; k4 < 6; k4++) { var a4 = Math.PI / 3 * k4; d2 += (k4 ? "L" : "M") + (x + Math.cos(a4) * hs * 0.93).toFixed(4) + " " + (y + Math.sin(a4) * hs * 0.93).toFixed(4); } return d2 + "Z"; };
+        for (var i = -10; i <= 10; i++) for (var j = -10; j <= 10; j++) {
+          var x = 0.5 + i * hs * 1.5, y = 0.5 + j * hs * Math.sqrt(3) + (i % 2 ? hs * Math.sqrt(3) / 2 : 0), dist = Math.hypot(x - 0.5, y - 0.5); if (dist > 0.5 - hs) continue;
+          var out = dist > 0.5 - hs * 2.6;
+          svgEl("path", { d: hx(x, y), fill: C, "fill-opacity": out ? "0.38" : "0.12", stroke: C, "stroke-opacity": out ? "0.95" : "0.5", "stroke-width": out ? "0.005" : "0.003" }, out ? outerG : sp);
+        }
+        anim(outerG, { attributeName: "opacity", values: "0.55;1;0.55", dur: meet ? "1.2s" : "3s" });
+        return base;
+      }
+      if (st === "badge") {
+        var tt = 0.17, wd = 0.34, bd = "M" + (0.5 - wd) + " " + tt + " L" + (0.5 + wd) + " " + tt + " L" + (0.5 + wd) + " 0.59 Q" + (0.5 + wd) + " 0.81 0.5 0.975 Q" + (0.5 - wd) + " 0.81 " + (0.5 - wd) + " 0.59 Z";
+        E("path", { d: bd, fill: C, "fill-opacity": "0.2", stroke: "#14171b", "stroke-width": "0.02", "stroke-linejoin": "round" });
+        var bp = E("path", { d: bd, fill: "none", stroke: C, "stroke-width": "0.01", "stroke-linejoin": "round" });
+        if (meet) anim(bp, { attributeName: "stroke-opacity", values: "0.5;1;0.5", dur: "1.4s" });
+        var k5 = 0.86, bd2 = "M" + (0.5 - wd * k5) + " " + (0.5 - (0.5 - tt) * k5) + " L" + (0.5 + wd * k5) + " " + (0.5 - (0.5 - tt) * k5) + " L" + (0.5 + wd * k5) + " 0.58 Q" + (0.5 + wd * k5) + " 0.78 0.5 0.915 Q" + (0.5 - wd * k5) + " 0.78 " + (0.5 - wd * k5) + " 0.58 Z";
+        E("path", { d: bd2, fill: "none", stroke: C, "stroke-opacity": "0.6", "stroke-width": "0.005" });
+        E("rect", { x: 0.5 - wd * 0.95, y: tt - 0.01, width: wd * 1.9, height: 0.08, fill: C, "fill-opacity": "0.85" });
+        E("text", { x: 0.5, y: tt + 0.05, "text-anchor": "middle", "font-family": "Rajdhani, sans-serif", "font-weight": "700", "font-size": "0.05", "letter-spacing": "0.012", fill: "#14171b" }).textContent = c.founded ? "EST. " + c.founded : (name || "CREW");
+        [[0.35, 0.64], [0.65, 0.64]].forEach(function (v) { var st2 = ""; for (var k6 = 0; k6 < 10; k6++) { var a6 = -Math.PI / 2 + k6 * Math.PI / 5, r6 = k6 % 2 ? 0.0125 : 0.03; st2 += (k6 ? "L" : "M") + (v[0] + Math.cos(a6) * r6).toFixed(4) + " " + (v[1] + Math.sin(a6) * r6).toFixed(4); } E("path", { d: st2 + "Z", fill: c2s, "fill-opacity": "0.85" }); });
+        return base;
+      }
+      if (st === "drift") {
+        E("circle", { cx: 0.5, cy: 0.5, r: 0.5, fill: C, "fill-opacity": "0.05" });
+        var lem = function (off) { var d3 = ""; for (var k7 = 0; k7 <= 200; k7++) { var t = k7 / 200 * 2 * Math.PI, den = 1 + Math.sin(t) * Math.sin(t), x = Math.cos(t) / den, y = Math.sin(t) * Math.cos(t) / den, nx = -Math.sin(t), ny = Math.cos(2 * t), L = Math.hypot(nx, ny) || 1; d3 += (k7 ? "L" : "M") + (0.5 + x * 0.45 + nx / L * off).toFixed(4) + " " + (0.5 + y * 0.575 + ny / L * off).toFixed(4); } return d3; };
+        var smoke = E("path", { d: lem(0), fill: "none", stroke: "#f2f2f2", "stroke-opacity": meet ? "0.28" : "0.16", "stroke-width": "0.11" });
+        if (meet) anim(smoke, { attributeName: "stroke-opacity", values: "0.12;0.32;0.12", dur: "2s" });
+        [-0.019, -0.0095, 0.0095, 0.019].forEach(function (o, i2) { E("path", { d: lem(o), fill: "none", stroke: i2 % 3 ? C : "#14171b", "stroke-opacity": i2 % 3 ? "0.85" : "0.7", "stroke-width": i2 % 3 ? "0.0065" : "0.009", "stroke-linecap": "round" }); });
+        return base;
+      }
+      if (st === "tread") {
+        E("circle", { cx: 0.5, cy: 0.5, r: 0.44, fill: "none", stroke: "#1b1d22", "stroke-opacity": "0.92", "stroke-width": "0.085" });
+        var tg = E("g", {});
+        for (var k8 = 0; k8 < 48; k8++) { var a8 = k8 / 48 * 2 * Math.PI, p1 = P(0.465, a8), p2 = P(0.485, a8 + 0.03); svgEl("line", { x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stroke: "#3a3e46", "stroke-width": "0.008" }, tg); }
+        svgEl("circle", { cx: 0.5, cy: 0.5, r: 0.3975, fill: "none", stroke: C, "stroke-width": "0.0225" }, tg);
+        svgEl("circle", { cx: 0.5, cy: 0.5, r: 0.375, fill: "#0b0d12", "fill-opacity": "0.28", stroke: C, "stroke-opacity": "0.5", "stroke-width": "0.004" }, tg);
+        var N2 = 10, r0 = 0.095, r1 = 0.37, dl = 2 * Math.PI / N2 * 1.05;
+        for (var k9 = 0; k9 < N2; k9++) { var a9 = k9 / N2 * 2 * Math.PI; [1, -1].forEach(function (sg) { var A = P(r0, a9), B = P(r1, a9 + sg * dl); svgEl("line", { x1: A[0], y1: A[1], x2: B[0], y2: B[1], stroke: "#14171b", "stroke-width": "0.017", "stroke-linecap": "round" }, tg); svgEl("line", { x1: A[0], y1: A[1], x2: B[0], y2: B[1], stroke: C, "stroke-width": "0.009", "stroke-linecap": "round" }, tg); }); }
+        svgEl("circle", { cx: 0.5, cy: 0.5, r: 0.085, fill: C, "fill-opacity": "0.35", stroke: C, "stroke-width": "0.006" }, tg);
+        for (var kn = 0; kn < 5; kn++) { var qn = P(0.055, kn / 5 * 2 * Math.PI - 1.57); svgEl("circle", { cx: qn[0], cy: qn[1], r: 0.011, fill: "#14171b", stroke: c2s, "stroke-width": "0.004" }, tg); }
+        if (meet) spin(tg, "3s");
+        return base;
+      }
+      if (st === "parking") {
+        E("circle", { cx: 0.5, cy: 0.5, r: 0.5, fill: "#1d2026", "fill-opacity": "0.5" });
+        var swd = 0.065, sl = 0.13, rows = [-0.31, -0.18, 0.04, 0.17], filled = meet ? [[0, 0], [0, 1], [0, 3], [0, 4], [1, 0], [1, 2], [1, 3], [1, 5], [2, 0], [2, 1], [2, 3], [2, 4], [3, 1], [3, 2], [3, 4]] : [[0, 1], [0, 4], [1, 2], [1, 5], [2, 0], [2, 3], [3, 2], [3, 4], [1, 0]];
+        rows.forEach(function (fy, ri) {
+          var y = 0.5 + fy, half = Math.sqrt(Math.max(0, 0.215 - Math.pow(Math.max(Math.abs(fy), Math.abs(fy + 0.13)), 2))), n = Math.floor(half * 2 / swd), x0 = 0.5 - n * swd / 2;
+          for (var i3 = 0; i3 <= n; i3++) E("line", { x1: (x0 + i3 * swd).toFixed(4), y1: y.toFixed(4), x2: (x0 + i3 * swd).toFixed(4), y2: (y + sl).toFixed(4), stroke: "#f2f2f2", "stroke-opacity": "0.85", "stroke-width": "0.005" });
+          E("line", { x1: x0.toFixed(4), y1: (ri % 2 ? y : y + sl).toFixed(4), x2: (x0 + n * swd).toFixed(4), y2: (ri % 2 ? y : y + sl).toFixed(4), stroke: "#f2f2f2", "stroke-opacity": "0.85", "stroke-width": "0.005" });
+          filled.filter(function (f) { return f[0] === ri && f[1] < n; }).forEach(function (f) { E("rect", { x: (x0 + f[1] * swd + swd * 0.18).toFixed(4), y: (y + sl * 0.12).toFixed(4), width: (swd * 0.64).toFixed(4), height: (sl * 0.76).toFixed(4), rx: (swd * 0.18).toFixed(4), fill: C, "fill-opacity": "0.85", stroke: "#14171b", "stroke-width": "0.004" }); });
+        });
+        [[0.35, 0.485, 1], [0.65, 0.485, 1], [0.425, 0.85, -1]].forEach(function (v) { var x = v[0], y = v[1], dr2 = v[2]; E("path", { d: "M" + (x - dr2 * 0.06) + " " + y + "L" + (x + dr2 * 0.025) + " " + y + "M" + (x + dr2 * 0.025) + " " + (y - 0.02) + "L" + (x + dr2 * 0.06) + " " + y + "L" + (x + dr2 * 0.025) + " " + (y + 0.02) + "Z", stroke: c2s, "stroke-width": "0.008", fill: c2s }); });
+        return base;
+      }
+      if (st === "turbo") {
+        var hd = ""; for (var k10 = 0; k10 <= 120; k10++) { var t2 = k10 / 120, a10 = -1.2 + t2 * 5.6, q10 = P(0.5 * (0.58 + 0.36 * t2), a10); hd += (k10 ? "L" : "M") + q10[0] + " " + q10[1]; }
+        var e2 = P(0.29, 4.4);
+        E("path", { d: hd + "L" + e2[0] + " " + e2[1] + "Z", fill: c2s, "fill-opacity": "0.18", stroke: "#14171b", "stroke-width": "0.018", "stroke-linejoin": "round" });
+        E("path", { d: hd + "L" + e2[0] + " " + e2[1] + "Z", fill: "none", stroke: C, "stroke-width": "0.008", "stroke-linejoin": "round" });
+        E("circle", { cx: 0.5, cy: 0.5, r: 0.26, fill: "#0b0d12", "fill-opacity": "0.45", stroke: C, "stroke-opacity": "0.7", "stroke-width": "0.006" });
+        var wg = E("g", {});
+        for (var k11 = 0; k11 < 11; k11++) { var a11 = k11 / 11 * 2 * Math.PI, bd3 = ""; for (var j2 = 0; j2 <= 12; j2++) { var t3 = j2 / 12, q11 = P(0.06 + 0.185 * t3, a11 + t3 * 1.1); bd3 += (j2 ? "L" : "M") + q11[0] + " " + q11[1]; } svgEl("path", { d: bd3, fill: "none", stroke: C, "stroke-width": k11 % 2 ? "0.006" : "0.01", "stroke-linecap": "round" }, wg); }
+        svgEl("circle", { cx: 0.5, cy: 0.5, r: 0.06, fill: C, "fill-opacity": "0.4", stroke: C, "stroke-width": "0.006" }, wg);
+        spin(wg, meet ? "1.5s" : "6s");
+        if (meet) { var glow = E("circle", { cx: 0.5, cy: 0.5, r: 0.26, fill: "#ff6a00", "fill-opacity": "0.12" }); anim(glow, { attributeName: "fill-opacity", values: "0.05;0.22;0.05", dur: "1.4s" }); }
+        return base;
+      }
+      return base;
+    }
     if (st === "freeroam") {   // 🎮 Free Roam (update-86): Hot Zone siren sweep every day; blocky Territory zone on the crew's meet day
       if (FR_PREVIEW_MEET || (c.id && frMeetDay(c.id))) {
         var tz = bboxPat(), N = 16, g = 1 / N, cells = {}, zfill = "", zedge = "", f4 = function (v) { return v.toFixed(4); };
@@ -909,6 +1050,7 @@
     // Crew Plus look on a crew's own turf (shared spots keep the normal mixed stripes so nobody takes them over)
     var solo = t.crews.length === 1 ? t.crews[0] : null;
     if (solo && solo.plus) Object.assign(style, plusTurf("plus-" + i, solo, lookOf(t, solo)));
+    if (solo && SHAPE_TEST && SHAPES[SHAPE_TEST]) Object.assign(style, plusTurf("shp-" + i, { id: solo.id, name: solo.name, area: solo.area, founded: solo.founded, color: solo.color, plus: { style: SHAPE_TEST, color2: solo.color } }, SHAPE_TEST));
     var frT = solo && TRIAL[solo.id] ? solo : null;   // update-86: Free Roam turf trial (any crew, until Jan 2)
     if (frT) Object.assign(style, plusTurf("fr-" + i, { id: solo.id, color: solo.color, plus: { style: "freeroam", color2: solo.color } }, "freeroam"));
     var evT = !EVENT_EMERALD ? null : solo ? evLookOf(solo) : sharedEvLook(t.crews);   // shared turfs: see sharedEvLook
@@ -925,8 +1067,8 @@
     if (t.center && ((solo && solo.plus) || frT || evT || evStyles)) {   // Dec 17: event turfs too, so smaller ones sit on top of bigger ones
       // Crew Plus turfs sit on top of other crews' turfs: a dark "cut-out" disc hides the stripes underneath,
       // so the Plus look reads clearly where turfs overlap (raisePlusTurfs puts both on top).
-      var frLook = solo && (frT || (solo.plus && lookOf(t, solo) === "freeroam"));   // Free Roam: lighter backing disc, none on meet days (the blocky zone stands alone)
-      var baseOp = frLook ? (frMeetDay(solo.id) ? 0 : 0.35) : 0.82;
+      var frLook = solo && (frT || (solo.plus && (lookOf(t, solo) === "freeroam" || SHAPES[lookOf(t, solo)])));   // Free Roam + Custom Shop shapes   // Free Roam: lighter backing disc, none on meet days (the blocky zone stands alone)
+      var baseOp = frLook ? (frMeetDay(solo.id) || SHAPES[lookOf(t, solo)] ? 0 : 0.35) : 0.82;
       t._fr = !!frLook;
       if (baseOp) { t._base = L.circle(t.center, { renderer: turfRenderer, radius: t.radius, stroke: false, fillColor: "#0b0d12", fillOpacity: baseOp, interactive: false }); turfLayer.addLayer(t._base); }
     }
@@ -2508,7 +2650,7 @@
     if (adminTab === "payments") {   // Crew Plus orders: match the GCash message code, then Confirm
       var pend = plusItems.filter(function (o) { return o.status === "pending"; }), done = plusItems.filter(function (o) { return o.status !== "pending"; }).slice(0, 20);
       var row = function (o) {
-        var what = o.plan === "p_skin" ? "<b>🎮 Free Roam map (person)</b>" : o.plan === "p_look" ? "<b>♾ Own " + esc(PLUS_STYLES[o.style] || o.style) + " (profile)</b>" : o.plan === "p_bundle" ? "<b>♾ All looks (profile)</b>" : o.plan === "p_crew" ? "<b>Crew's looks on their profile</b>"
+        var what = o.plan === "shape" ? "<b>🛠 Own " + esc(SHAPES[o.style] || o.style) + " (Custom Shop)</b>" : o.plan === "shape_bundle" ? "<b>🛠 All 10 Custom Shop shapes</b>" : o.plan === "p_skin" ? "<b>🎮 Free Roam map (person)</b>" : o.plan === "p_look" ? "<b>♾ Own " + esc(PLUS_STYLES[o.style] || o.style) + " (profile)</b>" : o.plan === "p_bundle" ? "<b>♾ All looks (profile)</b>" : o.plan === "p_crew" ? "<b>Crew's looks on their profile</b>"
           : o.plan === "look" ? "<b>♾ Own " + esc(PLUS_STYLES[o.style] || o.style) + "</b>" : o.plan === "premium" ? "<b>✦ Own " + esc(PLUS_STYLES[o.style] || o.style) + " (event look)</b>" : o.plan === "ev_bundle" ? "<b>✦ All 6 event looks</b>" : o.plan === "bundle" ? "<b>♾ All looks</b>" : esc(o.days) + " days";
         return "<li class='admin-item'><div class='ai-main'><span class='tag tag-type'>" + (o.profile ? "Profile look" : "Crew Plus") + "</span>" + (o.gift ? "<span class='tag tag-type'>🎁 Gift</span>" : "") + "<b>" + esc(o.code) + "</b> · " + esc(o.crew) +
           "<div class='muted'>₱" + esc(o.amount) + " · " + what + (o.plan === "p_crew" ? "" : " · " + esc(PLUS_STYLES[o.style] || o.style)) + (o.gcash_name ? " · GCash name: <b>" + esc(o.gcash_name) + "</b>" : "") + "</div>" +
@@ -3017,7 +3159,7 @@
     var ae = document.activeElement;   // don't rebuild while they're dragging the colour picker in the bar
     if (ae && chip.contains(ae) && ae.matches("[data-plus-c2],[data-plus-c1]")) return;
     var oldRow = chip.querySelector(".pp-looks"), keepX = oldRow ? oldRow.scrollLeft : 0;   // phones: don't jump back to the first look (Dec 16)
-    var short = { neon: "Neon", carbon: "Carbon", checker: "Checker", twotone: "Two-tone", burnout: "Burnout", smoke: "Smoke", tacho: "Tacho", stripes: "Stripes", underglow: "Underglow", chameleon: "Chameleon", emerald: "✦ Steel Sovereign", cosmic: "✦ Cosmic Blue", academy: "✦ Gold Academy", thunder: "✦ Thunder Strike", shield: "✦ Force Field", portal: "✦ Mystic Portal", ember: "🔥 Ember", freeroam: "🎮 Free Roam" };
+    var short = { neon: "Neon", carbon: "Carbon", checker: "Checker", twotone: "Two-tone", burnout: "Burnout", smoke: "Smoke", tacho: "Tacho", stripes: "Stripes", underglow: "Underglow", chameleon: "Chameleon", emerald: "✦ Steel Sovereign", cosmic: "✦ Cosmic Blue", academy: "✦ Gold Academy", thunder: "✦ Thunder Strike", shield: "✦ Force Field", portal: "✦ Mystic Portal", ember: "🔥 Ember", freeroam: "🎮 Free Roam", circuit: "🏁 Circuit", plate: "🔖 Plate", tagged: "🎨 Tagged", badge: "🛡 Badge", hive: "⬡ Hive", pitcrew: "⚙️ Pit Crew", drift: "💨 Drift", tread: "🛞 Tread", parking: "🅿️ Parking", turbo: "🌀 Turbo" };
     chip.innerHTML = "<span class='pp-eye' title='Preview — only you see this'>👀</span><div class='pp-looks'>" + Object.keys(PLUS_STYLES).filter(function (k) { return lookShown(k, crewById[PLUSPREV.crewId]); }).map(function (k) {
         return "<button type='button' class='pp-look" + (k === PLUSPREV.style ? " on" : "") + "' data-plus-prev-pick='" + k + "'>" + short[k] + "</button>";
       }).join("") + "</div>" +
@@ -3063,7 +3205,7 @@
     if (c && c._pos) map.flyTo(c._pos, Math.max(map.getZoom(), 12));
   });
   function plusLead(id) { return runsCrew(id) || ROLE.admin; }   // owner / crew admin / site admin; other members preview, suggest and gift (update-64)
-  function premBtnStyle(id) { var k = plusPick.style; return PREMIUM[k] && k !== "ember" && k !== "freeroam" && plusOwned(id).indexOf(k) < 0 ? k : ""; }   // update-69
+  function premBtnStyle(id) { var k = plusPick.style; return PREMIUM[k] && k !== "ember" && k !== "freeroam" && !SHAPES[k] && plusOwned(id).indexOf(k) < 0 ? k : ""; }   // update-69
   function premBtnText(id) { var k = premBtnStyle(id); return k ? (plusLead(id) ? "✦ Own " : "🎁 Gift ") + PLUS_STYLES[k] + " · ₱" + PREMIUM[k] : ""; }
   function plusLookBtnText(id) { return plusOwned(id).indexOf(plusPick.style) > -1 || PREMIUM[plusPick.style] ? "" : (plusLead(id) ? "♾ Own " : "🎁 Gift ") + (PLUS_STYLES[plusPick.style] || "this look") + " · ₱" + PLUS_LOOK; }
   var LOOKIDEAS = {};   // crew id -> [{ style, n, last_name, mine }]
@@ -3169,7 +3311,7 @@
         "<div class='ev-picks'>" + EVENT_LOOKS.map(function (k) {
           return "<button type='button' class='ev-pick plus-sw-" + k + (k === evCur ? " on" : "") + "' data-ev-look='" + k + "' data-ev-crew='" + esc(id) + "'><i></i>" + esc(PLUS_STYLES[k]) + "</button>";
         }).join("") + "<button type='button' class='ev-pick ev-normal" + (evCur ? "" : " on") + "' data-ev-look='normal' data-ev-crew='" + esc(id) + "'><i></i>Our normal look</button></div></div>" : "";
-      box.innerHTML = ev + wrap(tag, h, PLUSOPEN[id] != null ? PLUSOPEN[id] : pend.length > 0) + emberCard(id, owned, lead, canBuy, pend) + frPackCard(id, owned, lead, canBuy, pend);
+      box.innerHTML = ev + wrap(tag, h, PLUSOPEN[id] != null ? PLUSOPEN[id] : pend.length > 0) + emberCard(id, owned, lead, canBuy, pend) + frPackCard(id, owned, lead, canBuy, pend) + customShopCard(id, owned, lead, canBuy, pend, orders);
     }).catch(function () { box.innerHTML = wrap("", "<p class='muted small'>Couldn't load Crew Plus right now.</p>", false); });
   }
   // 🔥 Ember pack card (Dec 22): its own section under Crew Plus — turf look + both Shattered World maps, ₱299, own forever.
@@ -3192,6 +3334,41 @@
     else h += "<p class='muted small'>Get it on the website: streetarchivemap.com</p>";
     return h + "</details>";
   }
+  // 🛠 Custom Shop card (update-89): the 10 shape looks — preview any, buy one (₱349) or all 10 (₱799 minus singles already paid)
+  var CSPICK = {};
+  function customShopCard(id, owned, lead, canBuy, pend, orders) {
+    var mine = Object.keys(SHAPES).filter(function (k) { return owned.indexOf(k) > -1; });
+    if (!CS_SALE && !mine.length) return "";
+    var pick = CSPICK[id] && SHAPES[CSPICK[id]] ? CSPICK[id] : (Object.keys(SHAPES).filter(function (k) { return mine.indexOf(k) < 0; })[0] || "circuit");
+    var paidS = (orders || []).filter(function (o) { return o.status === "confirmed" && o.plan === "shape"; }).reduce(function (t, o) { return t + (+o.amount_php || 0); }, 0);
+    var all = Math.max(1, CS_ALL - paidS), allOwned = mine.length >= 10;
+    var wait = pend.some(function (o) { return o.plan === "shape" || o.plan === "shape_bundle"; });
+    var h = "<details class='ember-pack cs-pack' data-cs-acc><summary class='ep-head'><span class='ep-flame'>🛠</span><div class='ep-t'><b>Custom Shop</b><small>10 shape looks for your turf · yours forever</small></div>" +
+      (allOwned ? "<span class='plus-tag on'>✓ All 10</span>" : mine.length ? "<span class='plus-tag on'>✓ " + mine.length + "</span>" : "<span class='ep-price'>₱" + CS_ALL + "</span>") + "<span class='chev'>›</span></summary>" +
+      "<p class='small muted'>Your turf, drawn as a shape: in your crew colour, same size as now. Each has a meet-day version. Tap one to preview it on your turf.</p>" +
+      "<div class='cs-grid'>" + Object.keys(SHAPES).map(function (k) {
+        return "<button type='button' class='cs-shape" + (k === pick ? " on" : "") + "' data-cs-pick='" + k + "' data-cs-crew='" + esc(id) + "'><i>" + SHAPE_ICON[k] + "</i><span>" + esc(SHAPES[k]) + (mine.indexOf(k) > -1 ? " ✓" : "") + "</span></button>";
+      }).join("") + "</div>";
+    if (mine.length) h += "<p class='small muted'>" + (lead ? "To wear an owned shape, pick it in the looks above and tap Save look." : "Your crew's leaders can switch your turf to an owned shape.") + "</p>";
+    if (allOwned) return h + "</details>";
+    if (wait) h += "<p class='small'>⏳ Your Custom Shop order is waiting for payment. The details are in Crew Plus above.</p>";
+    else if (canBuy) {
+      h += "<label class='plus-gname'>Your GCash name (so we can match the payment)<input data-cs-gname maxlength='60' placeholder='e.g. Juan D.'></label><div class='crew-actions'>";
+      if (mine.indexOf(pick) < 0) h += "<button class='btn sm' data-cs-buy data-plus-buy='" + esc(id) + "' data-plan='shape' data-style='" + pick + "' data-price='" + CS_ONE + "'>" + (lead ? "" : "🎁 Gift ") + SHAPE_ICON[pick] + " " + esc(SHAPES[pick]) + " · ₱" + CS_ONE + "</button>";
+      h += "<button class='btn sm btn-accent' data-cs-buy data-plus-buy='" + esc(id) + "' data-plan='shape_bundle' data-style='" + pick + "' data-price='" + all + "'>" + (lead ? "🛠 All 10 shapes · ₱" : "🎁 Gift all 10 · ₱") + all + (paidS ? " (₱" + paidS + " already paid)" : "") + "</button></div>" +
+        (lead ? "" : "<p class='small muted'>A gift unlocks it for the whole crew. No refunds once confirmed.</p>");
+    } else h += "<p class='muted small'>Get it on the website: streetarchivemap.com</p>";
+    return h + "</details>";
+  }
+  document.addEventListener("click", function (e) {   // Custom Shop: pick a shape = preview it on the crew's turf + update the buy button
+    var b = e.target.closest("[data-cs-pick]"); if (!b) return;
+    e.preventDefault();
+    var id = b.dataset.csCrew, k = b.dataset.csPick; CSPICK[id] = k;
+    var box = b.closest(".cs-pack"); if (box) $$(".cs-shape", box).forEach(function (x) { x.classList.toggle("on", x === b); });
+    var one = box && box.querySelector("[data-plan='shape']");
+    if (one) { one.dataset.style = k; one.textContent = (plusLead(id) ? "" : "🎁 Gift ") + SHAPE_ICON[k] + " " + SHAPES[k] + " · ₱" + CS_ONE; one.hidden = plusOwned(id).indexOf(k) > -1; }
+    var c = crewById[id]; previewPlus(id, k, (c && c.plus && c.plus.color2) || (c && c.color));
+  });
   // 🎮 Free Roam pack card (update-87): under Crew Plus, from Jan 2 (FR_SALE) or for crews that own it. ₱299, own forever.
   function frPackCard(id, owned, lead, canBuy, pend) {
     var own = owned.indexOf("freeroam") > -1;
@@ -3402,7 +3579,7 @@
     }).catch(function (er) { b.disabled = false; toast("Couldn't save", (er && er.message) || ""); });
   });
   function plusOrderCard(o) {
-    return "<div class='plus-order'><div><b>Waiting for payment</b> · order <b class='plus-code'>" + esc(o.code) + "</b>" + (o.plan === "look" || o.plan === "premium" ? " · " + (o.plan === "premium" ? "✦ " : "♾ ") + esc(PLUS_STYLES[o.style] || "look") + " forever" : o.plan === "bundle" ? " · ♾ All looks forever" : o.plan === "ev_bundle" ? " · ✦ All 6 event looks forever" : " · 30 days") + "</div>" +
+    return "<div class='plus-order'><div><b>Waiting for payment</b> · order <b class='plus-code'>" + esc(o.code) + "</b>" + (o.plan === "shape" ? " · 🛠 " + esc(SHAPES[o.style] || "shape") + " forever" : o.plan === "shape_bundle" ? " · 🛠 All 10 Custom Shop shapes forever" : o.plan === "look" || o.plan === "premium" ? " · " + (o.plan === "premium" ? "✦ " : "♾ ") + esc(PLUS_STYLES[o.style] || "look") + " forever" : o.plan === "bundle" ? " · ♾ All looks forever" : o.plan === "ev_bundle" ? " · ✦ All 6 event looks forever" : " · 30 days") + "</div>" +
       "<ol class='small'><li>Scan the QR with GCash (or any bank app via InstaPay).</li><li>Send <b>₱" + esc(o.amount_php) + "</b>.</li>" +
       "<li>Put <b>" + esc(o.code) + "</b> in the message.</li></ol>" +
       (CFG.gcashQr && TIP_SHOWN ? "<img class='plus-qr' src='" + esc(CFG.gcashQr) + "' alt='GCash QR for Street Archive'>" +
@@ -3475,7 +3652,7 @@
     var buy = e.target.closest("[data-plus-buy]");
     if (buy) {
       e.preventDefault();
-      var gn = buy.hasAttribute("data-ember") ? $("[data-ember-gname]") : buy.hasAttribute("data-frpack") ? $("[data-fr-gname]") : $("[data-plus-gname]");
+      var gn = buy.hasAttribute("data-ember") ? $("[data-ember-gname]") : buy.hasAttribute("data-frpack") ? $("[data-fr-gname]") : buy.hasAttribute("data-cs-buy") ? $("[data-cs-gname]") : $("[data-plus-gname]");
       if (gn && !gn.value.trim()) { toast("Add your GCash name first", "So we can match your payment to your crew."); gn.focus(); return; }
       if (!buy.classList.contains("confirm")) {   // second tap needed, so a stray tap doesn't create an order
         var was = buy.textContent; buy.classList.add("confirm"); buy.textContent = "Tap again to order · ₱" + (buy.dataset.price || PLUS_PRICE);
@@ -3567,7 +3744,7 @@
     var h = "", c = crewById[id] || {}, link = safeUrl(c.link);
     var extras = EXTRA_TURFS.filter(function (x) { return x.crew_id === id; });
     h += "<div class='crew-head' style='--c:" + esc(c.color || "#ffd400") + "'>" + (c.logo ? "<img src='" + esc(thumb(c.logo)) + "' alt=''>" : "") +
-      "<div><div class='muted small'>" + clubOf(c).icon + " " + esc(clubOf(c).label) + " · " + esc([c.area].concat(extras.map(function (x) { return x.area; })).filter(Boolean).join(" · ")) +
+      "<div><div class='muted small'>" + clubOf(c).icon + " " + esc(clubOf(c).label) + (c.founded ? " · Est. " + c.founded : "") + " · " + esc([c.area].concat(extras.map(function (x) { return x.area; })).filter(Boolean).join(" · ")) +
       (c.verified ? " · <span class='verified'>✔</span> Verified crew" : "") + (c.plus ? " ·" + plusBadge(c) + plusLook(c) : "") + "</div>" +
       socialRow(c.links && c.links.length ? c.links : [link], c.name) + "</div>" +
       (c.turf ? "<button class='btn sm' data-goto-crew='" + esc(id) + "'>Show on map</button>" : "") + "</div>";
@@ -5604,7 +5781,7 @@
       var ls = m.links && m.links.length ? m.links : (m.link ? [m.link] : []);
       set("club", m.club || "car");
       set("logo", (m.logo || "").replace(/^club_logos\//, "")); set("pagelink", ls[0] || ""); set("pagelink2", ls[1] || ""); set("pagelink3", ls[2] || ""); set("tags", m.tags);
-      set("about", m.about || ""); set("join_rules", m.join_rules || ""); set("join_mode", m.join_mode || "open");
+      set("about", m.about || ""); set("join_rules", m.join_rules || ""); set("join_mode", m.join_mode || "open"); set("founded", m.founded || "");
       logoChoice = null; renderLogoPreview(); $("#logo-note").textContent = "Crew logo — square images look best, we'll crop it for you.";
     } else {
       set("pname", m.name); set("pcategory", m.category || "mechanic"); renderTagChips();
@@ -6009,7 +6186,7 @@
             hours: f.hours, phone: f.phone, link: f.plink, details: f.pdetails, photo: f.pphoto || "" }
         : { kind: "crew", name: f.name, club: f.club || "car", area: f.area, color: f.color, radius: f.radius, logo: logoPath, link: f.pagelink,
             links: [f.pagelink, f.pagelink2, f.pagelink3].filter(function (x) { return x && x.trim(); }), tags: f.tags,
-            about: f.about || "", join_rules: f.join_rules || "", join_mode: f.join_mode || "open" };
+            about: f.about || "", join_rules: f.join_rules || "", join_mode: f.join_mode || "open", founded: f.founded || "" };
       pl.lat = picked[0]; pl.lng = picked[1];
       return pl;
     }
