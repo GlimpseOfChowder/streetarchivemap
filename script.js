@@ -2137,7 +2137,7 @@
     CREWS.forEach(function (c) { if (c.club !== "motor") nClub.car++; if (c.club === "motor" || c.club === "mixed") nClub.motor++; });
     var hasMotor = CREWS.some(function (c) { return c.club === "motor" || c.club === "mixed"; });
     $("#crew-filters").hidden = !hasMotor;
-    $("#crew-filters").innerHTML = [["all", "All"], ["car", "🚗 Car clubs"], ["motor", "🏍 Motor clubs"]].map(function (x) {
+    $("#crew-filters").innerHTML = [["all", "All"], ["car", "🚗 Cars"], ["motor", "🏍 Motors"]].map(function (x) {
       return "<button class='chip" + (crewClub === x[0] ? " active" : "") + "' data-club='" + x[0] + "'>" + x[1] + " <span class='chip-n'>" + nClub[x[0]] + "</span></button>"; }).join("");
     $$("#crew-filters .chip").forEach(function (b) { b.onclick = function () { crewClub = b.dataset.club; renderCrews(); renderRanks(); }; });
     var groups = {};   // key -> { name, items: { crewId: { crew, areas: [], spots: [] } } }

@@ -1770,3 +1770,7 @@ body.lb-open { overflow: hidden; }
 .cs-shape.on { border-color: #ffd400; background: rgba(255,212,0,.1); }
 @media (max-width: 480px) { .cs-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } .cs-shape span { font-size: 10px; } }
 .map-moving .turf-shape { filter: none !important; }
+/* Dec 27: crew filters always on one row (short labels; scrolls sideways if ever too narrow) */
+#crew-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+#crew-filters::-webkit-scrollbar { display: none; }
+#crew-filters .chip { flex: none; }
