@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261227k";
+  var BUILD = "20261228a";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -1642,6 +1642,42 @@
     map.fitBounds(L.latLngBounds(e.route.concat([e.coords])), { padding: [50, 50], maxZoom: 16 });
   });
 
+  // Dec 28: 📸 media only — a meet they tapped "I'm pulling up" on ended (last 7 days) and they haven't posted their album yet.
+  // Once a day at most; "Not this one" hides that meet for good. One tiny read (signed-in media only).
+  var albumNudged = false;
+  function albumNudge(tries) {
+    if (albumNudged || !MEDIA_ON || !BE || !authValid() || !(MYBASICS && MYBASICS.media)) return;
+    if ($("#car-nudge") && (tries || 0) < 3) { setTimeout(function () { albumNudge((tries || 0) + 1); }, 22000); return; }   // don't stack on the ride-photo card
+    albumNudged = true;
+    var seen = store.get("albumNudge", {}), day = new Date().toISOString().slice(0, 10), now = Date.now(), off = seen.off || {};
+    if (seen.day === day) return;
+    var cands = Object.keys(MYRSVP || {}).map(function (id) { return eventById[id]; }).filter(function (e) {
+      if (!e || e._src !== "sheet" || off[e.id] || !e.startD) return false;
+      var end = e.endD ? e.endD.getTime() : e.startD.getTime() + 6 * 36e5;
+      return end < now && end > now - 7 * 864e5;
+    }).sort(function (a, b) { return b.startD - a.startD; });
+    if (!cands.length) return;
+    api({ action: "my_album_meets", ids: cands.map(function (e) { return e.id; }) }).then(function (r) {
+      var have = r && r.ok ? r.items : null; if (!have) return;
+      var e = cands.filter(function (x) { return have.indexOf(x.id) < 0; })[0];
+      if (!e || $("#album-nudge")) return;
+      seen.day = day; store.set("albumNudge", seen);
+      var el = document.createElement("div"); el.id = "album-nudge"; el.className = "toast car-nudge";
+      el.innerHTML = "<b>📸 " + esc(e.title) + " is done. Got shots?</b><span class='muted'>You pulled up, so post your album link on the meet and everyone checking it can find your photos.</span>" +
+        "<div class='cn-btns'><button type='button' class='btn sm btn-accent' data-an-add>📸 Add album</button><button type='button' class='btn sm' data-an-no>Not this one</button></div>";
+      $("#toasts").appendChild(el);
+      el.querySelector("[data-an-add]").onclick = function () {
+        el.remove(); focusMeet(e.id);
+        var n = 0, t = setInterval(function () {   // the album box loads with the meet; open the paste box when it's there
+          var b = document.querySelector("[data-album-add='" + e.id + "']");
+          if (b) { clearInterval(t); b.click(); setTimeout(function () { var i = document.querySelector(".album-form input"); if (i) i.focus(); }, 50); }
+          else if (++n > 25) clearInterval(t);
+        }, 200);
+      };
+      el.querySelector("[data-an-no]").onclick = function () { el.remove(); off[e.id] = 1; seen.off = off; store.set("albumNudge", seen); };
+      setTimeout(function () { if (el.isConnected) el.remove(); }, 25000);
+    }).catch(function () {});
+  }
   /* ---------------- popup / list click delegation ---------------- */
   document.addEventListener("click", function (ev) {
     var t = ev.target.closest("[data-goto-meet],[data-goto-crew],[data-goto-place],[data-remind],[data-ics],[data-share]");
@@ -3992,7 +4028,7 @@
   }
   function loadMyBasics() {
     if (!AUTH_ON || !authValid()) { MYBASICS = null; return Promise.resolve(); }
-    return api({ action: "my_basics" }).then(function (r) { if (r && r.ok) { MYBASICS = r; applyBasics(); setTimeout(carPhotoNudge, 6000); } }).catch(function () {});
+    return api({ action: "my_basics" }).then(function (r) { if (r && r.ok) { MYBASICS = r; applyBasics(); setTimeout(carPhotoNudge, 6000); setTimeout(albumNudge, 9000); } }).catch(function () {});
   }
   // Dec 23: reminder to add a photo to a ride that has none (photo uploads were broken Dec 22-23).
   // At most once a day, each ride at most 3 times, "Later" waits 3 days. One tiny read per visit (signed in only).
@@ -4113,7 +4149,8 @@
       if (MYRSVP[id] === undefined) GOING[id] = (GOING[id] || 0) + 1;
       MYRSVP[id] = carId || "";
       refreshRsvpBox(id);
-      toast("See you there 🚗", "Tap 🔔 Remind me so you don't miss it.", 3500);
+      if (MEDIA_ON && MYBASICS && MYBASICS.media) toast("See you there 🚗", "After the meet, post your album link right here on the meet 📸", 5000);   // Dec 28: media only
+      else toast("See you there 🚗", "Tap 🔔 Remind me so you don't miss it.", 3500);
     });
   }
   document.addEventListener("click", function (ev) {
