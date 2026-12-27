@@ -606,6 +606,9 @@
     return sb.rpc("post_announcement", { p_title: d.title || "", p_body: d.body || "", p_link: d.link || "" })
       .then(function (r) { if (r.error) throw r.error; return { ok: true, id: r.data }; });
   }
+  function updateNotify(id) {   // Dec 28 (update-92): send an update to everyone's phone, once
+    return sb.rpc("notify_announcement", { p_id: Number(id) }).then(function (r) { if (r.error) throw r.error; return { ok: true, sent: !!r.data }; });
+  }
   function updateDelete(id) {
     return sb.rpc("delete_announcement", { p_id: Number(id) }).then(function (r) { if (r.error) throw r.error; return { ok: true }; });
   }
@@ -1240,6 +1243,7 @@
       if (d.action === "digest_pings_set") return digestPingsSet(d);
       if (d.action === "updates_list") return updatesList();
       if (d.action === "update_post") return updatePost(d);
+      if (d.action === "update_notify") return updateNotify(d.id);
       if (d.action === "update_delete") return updateDelete(d.id);
       if (d.action === "track_visit") return trackVisit(d.visit, d.phone);
       if (d.action === "admin_stats") return adminStats(d.days);
