@@ -1774,3 +1774,5 @@ body.lb-open { overflow: hidden; }
 #crew-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 #crew-filters::-webkit-scrollbar { display: none; }
 #crew-filters .chip { flex: none; }
+/* Dec 28: reminder cards (gift claim, ride photo, album) wait while a form or panel is open, instead of covering it */
+body:has(.modal:not([hidden])) #toasts .car-nudge { visibility: hidden; pointer-events: none; }
