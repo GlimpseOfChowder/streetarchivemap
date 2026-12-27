@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261228e";
+  var BUILD = "20261228f";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -2846,7 +2846,12 @@
       api({ action: "update_post", title: t, body: $("#upd-body").value, link: $("#upd-link").value.trim() }).then(function (r) {
         if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't post");
         $("#upd-title").value = ""; $("#upd-body").value = ""; $("#upd-link").value = "";
-        toast("Update posted 📢", "It's in everyone's Feed now."); loadUpdatesAdmin(); checkFeedDot();
+        var pn = $("#upd-notify");
+        if (pn && pn.checked && r.id) api({ action: "update_notify", id: r.id }).then(function (n) {   // Dec 28: phone notification too
+          toast(n && n.ok && n.sent ? "Update posted + sent to phones 📲" : "Update posted 📢", n && n.ok && n.sent ? "It's in everyone's Feed, and phones with notifications on are getting it now." : "It's in everyone's Feed. The phone notification didn't go out.");
+        }).catch(function () { toast("Update posted 📢", "It's in everyone's Feed. The phone notification didn't go out."); });
+        else toast("Update posted 📢", "It's in everyone's Feed now.");
+        loadUpdatesAdmin(); checkFeedDot();
       }).catch(function (e) { toast("Couldn't post", (e && e.message) || ""); }).then(function () { btn.disabled = false; });
     };
     $("#upd-list").addEventListener("click", function (e) {
@@ -6697,6 +6702,12 @@
   function confirmSoft(q) { try { return window.confirm(q); } catch (e) { return true; } }
   // check for unread crew messages a few seconds after the map loads (one small read, then every 2 minutes at most)
   setTimeout(function () { if (chatOn() && authValid()) loadChats(); }, 4000);
+  // Dec 28: open the Feed from an update notification: #feed
+  setTimeout(function () {
+    if (location.hash !== "#feed") return;
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    var t = $(".tab[data-tab='feed']"); if (t) t.click();
+  }, 1500);
   // open from a phone notification: #chat=<crew id>
   setTimeout(function () {
     var m = /^#chat=(.+)$/.exec(location.hash); if (!m || !chatOn()) return;

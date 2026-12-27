@@ -32,7 +32,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&family=Audiowide&family=Orbitron:wght@700&family=Racing+Sans+One&family=Bungee&family=Rubik+Burned&family=Rubik+Dirt&family=Share+Tech+Mono&family=Russo+One&family=Righteous&family=Exo+2:ital,wght@1,800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">   <!-- Dec 27: fonts no longer hold up the first paint on slow data -->
   <noscript><link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&family=Audiowide&family=Orbitron:wght@700&family=Racing+Sans+One&family=Bungee&family=Rubik+Burned&family=Rubik+Dirt&family=Share+Tech+Mono&family=Russo+One&family=Righteous&family=Exo+2:ital,wght@1,800&display=swap" rel="stylesheet"></noscript>
 
-  <link rel="stylesheet" href="styles.css?v=20261228e">
+  <link rel="stylesheet" href="styles.css?v=20261228f">
 </head>
 <body>
 
@@ -538,6 +538,7 @@
           <label>Title<input id="upd-title" maxlength="120" placeholder="New: follow people + the Feed tab"></label>
           <label>Message <span class="muted">(optional)</span><textarea id="upd-body" rows="3" maxlength="1500" placeholder="What's new and how to use it"></textarea></label>
           <label>Link <span class="muted">(optional)</span><input id="upd-link" type="url" maxlength="300" placeholder="https://…"></label>
+          <label class="alerts-toggle"><input type="checkbox" id="upd-notify" checked> <span>📲 Also send a phone notification to everyone <small class="muted">(people with notifications on, unless they turned off updates)</small></span></label>
           <button id="upd-post" type="button" class="btn sm btn-accent">Post update</button>
         </div>
         <ul id="upd-list" class="admin-list upd-list"></ul>
@@ -595,10 +596,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261228e"></script>
-  <script src="js/backend.js?v=20261228e"></script>
-  <script src="data/crews.js?v=20261228e"></script>
-  <script src="data/events.js?v=20261228e"></script>
+  <script src="js/config.js?v=20261228f"></script>
+  <script src="js/backend.js?v=20261228f"></script>
+  <script src="data/crews.js?v=20261228f"></script>
+  <script src="data/events.js?v=20261228f"></script>
   <div id="tip-panel" class="modal" hidden>
     <div class="modal-card tip-card" role="dialog" aria-modal="true" aria-labelledby="tip-title">
       <button class="modal-x" data-tip-close aria-label="Close">×</button>
@@ -633,7 +634,7 @@
       <p id="alerts-status" class="muted small"></p>
       </form>
       <label class="alerts-toggle alerts-follow"><input type="checkbox" id="alerts-follow" checked> <span>Pings from people I follow <small class="muted">(when they post or pull up to a crew meet, and 🔥 respect on your rides · saved right away)</small></span></label>
-      <label class="alerts-toggle alerts-follow"><input type="checkbox" id="alerts-digest" checked> <span>Weekend digest <small class="muted">(Thursday 6 PM: what's on this weekend · saved right away)</small></span></label>
+      <label class="alerts-toggle alerts-follow"><input type="checkbox" id="alerts-digest" checked> <span>Weekend digest &amp; Street Archive updates <small class="muted">(Thursday 6 PM: what's on this weekend, plus the occasional big update · saved right away)</small></span></label>
       <div class="modal-actions"><button type="button" class="btn" data-alerts-close>Cancel</button><button type="button" class="btn btn-accent" id="alerts-save">Save</button></div>
     </div>
   </div>
@@ -647,7 +648,7 @@
     </div>
   </div>
   <datalist id="ph-areas"></datalist>
-  <script src="data/ph-places.js?v=20261228e"></script>
-  <script src="script.js?v=20261228e"></script>
+  <script src="data/ph-places.js?v=20261228f"></script>
+  <script src="script.js?v=20261228f"></script>
 </body>
 </html>
