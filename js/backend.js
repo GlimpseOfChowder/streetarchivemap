@@ -476,6 +476,13 @@
       return { ok: true };
     });
   }
+  function myAlbumMeets(d) {   // Dec 28: which of these meets already have MY album link (for the media album nudge)
+    var ids = (d.ids || []).slice(0, 40);
+    if (!ids.length) return Promise.resolve({ ok: true, items: [] });
+    return sb.from("meet_albums").select("meet_id").eq("user_id", uid()).in("meet_id", ids).then(function (r) {
+      if (r.error) throw r.error; return { ok: true, items: (r.data || []).map(function (x) { return x.meet_id; }) };
+    });
+  }
   function pushSave(d) {
     return sb.rpc("save_push_sub", { p_endpoint: d.endpoint, p_p256dh: d.p256dh, p_auth: d.auth }).then(function (r) {
       if (r.error) throw r.error; return { ok: true };
@@ -1186,7 +1193,7 @@
   // Actions that only read. Anything else may change what the map shows, so the saved map copy (script.js, 2 min) is marked stale.
   var READS = {}; ("admin_counts admin_list admin_stats alerts_get crew_panel crew_rankings digest_pings_get feed feed_newest feedback_list follow_list " +
     "follow_pings_get follow_state get goal_get join_requests media_requests mine my_basics my_crews my_follows my_rsvps plook_mine plus_admin plus_orders " +
-    "profile respect_counts rotw suggestions people_search chat_list chat_page chat_send chat_read chat_delete chat_report updates_list whoami track_visit look_suggestions").split(" ").forEach(function (k) { READS[k] = 1; });
+    "profile respect_counts rotw suggestions people_search chat_list chat_page chat_send chat_read chat_delete chat_report my_album_meets updates_list whoami track_visit look_suggestions").split(" ").forEach(function (k) { READS[k] = 1; });
   function call(d) {
     if (d && !READS[d.action]) { MYD = null; ADC = null; try { localStorage.setItem("sa:dirty", "1"); } catch (e) {} }
     return ready.then(function () {
@@ -1205,6 +1212,7 @@
       if (d.action === "upload_logo") return uploadLogo(d);
       if (d.action === "upload_shop_photo") return uploadShopPhoto(d);
       if (d.action === "push_save") return pushSave(d);
+      if (d.action === "my_album_meets") return myAlbumMeets(d);
       if (d.action === "push_remove") return pushRemove(d);
       if (d.action === "my_basics") return mine_("my_basics", myBasics);
       if (d.action === "upload_car_photo") return uploadCarPhoto(d);
