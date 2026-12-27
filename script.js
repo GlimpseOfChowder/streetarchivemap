@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261228d";
+  var BUILD = "20261228e";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -1047,7 +1047,7 @@
   var turfLayer = L.layerGroup().addTo(map);
   var blipLayer = L.layerGroup().addTo(map);
   var crewMarker = {}; // crew id -> marker
-  var CLUB = { car: { icon: "🚗", label: "Car club" }, motor: { icon: "🏍", label: "Motor club" }, mixed: { icon: "🚗🏍", label: "Car & motor club" } };
+  var CLUB = { car: { icon: "🚗", label: "Car club" }, motor: { icon: "🏍️", label: "Motor club" }, mixed: { icon: "🚗🏍️", label: "Car & motor club" } };
   function clubOf(c) { return CLUB[c.club] || CLUB.car; }
   function clubTag(c) { var k = clubOf(c); return "<span class='club-tag'>" + k.icon + " " + esc(k.label) + "</span>"; }
 
@@ -1300,7 +1300,7 @@
     gas:       []
   };
   // Spot features (Dec 9): a separate group from specialties — is this a good place for a meet? Stored in tags as "spot:<key>".
-  var SPOT_FEATS = [["welcome", "✅", "Meet spot"], ["lowered", "🛞", "Lowered-friendly"], ["bigpark", "🅿️", "Big parking"], ["motor", "🏍", "Motor parking"],
+  var SPOT_FEATS = [["welcome", "✅", "Meet spot"], ["lowered", "🛞", "Lowered-friendly"], ["bigpark", "🅿️", "Big parking"], ["motor", "🏍️", "Motor parking"],
     ["late", "🌙", "Open late"], ["guarded", "🛡️", "Guarded"], ["cr", "🚻", "Restrooms"], ["photo", "📸", "Photo spot"],
     ["ev", "⚡", "EV charging"]];   // Dec 23: EV chargers, any place type (gas stations, malls, hotels, dealers…)
   var FEAT = {}; SPOT_FEATS.forEach(function (f) { FEAT[f[0]] = { icon: f[1], label: f[2] }; });
@@ -1495,7 +1495,7 @@
   }
 
   /* ---------------- meets ---------------- */
-  var AUD = { all: { icon: "🚗🏍", label: "Everyone" }, car: { icon: "🚗", label: "Cars" }, motor: { icon: "🏍", label: "Motors" } };
+  var AUD = { all: { icon: "🚗🏍️", label: "Everyone" }, car: { icon: "🚗", label: "Cars" }, motor: { icon: "🏍️", label: "Motors" } };
   function audOf(e) { return AUD[e.audience] || AUD.all; }
   var FLAG = "<svg viewBox='0 0 24 24'><path d='M5 3h2v18H5V3Zm3 1h11l-2 4 2 4H8V4Z'/></svg>";
   var meetLayer = L.layerGroup().addTo(map);
@@ -2060,7 +2060,7 @@
           (an ? "<span class='album-n'>📸 " + an + (an > 1 ? " albums" : " album") + "</span>" : "") +
           "<div class='date'><b>" + esc(fmtDay.format(e.startD)) + "</b><span>" + esc(fmtMon.format(e.startD)) + "</span></div>" +
           "<div class='meta'><h4>" + esc(e.title) + "</h4><p>" + audOf(e).icon + " " + esc(fmtTime.format(e.startD)) +
-          (GOING[e.id] ? " · <span class='going-n'>🚗 " + GOING[e.id] + " pulled up</span>" : "") + "</p><p>" + [host ? esc(host.name) : "", esc(e.place || "")].filter(Boolean).join(" · ") + "</p></div></li>";
+          (GOING[e.id] ? " · <span class='going-n'>👥 " + GOING[e.id] + " pulled up</span>" : "") + "</p><p>" + [host ? esc(host.name) : "", esc(e.place || "")].filter(Boolean).join(" · ") + "</p></div></li>";
       }).join("") + "</ul></details></li>" : "";
     if (!list.length) {
       $("#meet-list").innerHTML = "<li class='empty'>" + (meetFilter === "saved" ? "No reminders yet. Open a meet and tap 🔔." : "No meets here yet.<br>Hit <b>+ Submit</b> to post one.") + "</li>" + past;
@@ -2073,7 +2073,7 @@
         "<div class='date'><b>" + esc(fmtDay.format(e.startD)) + "</b><span>" + esc(fmtMon.format(e.startD)) + "</span></div>" +
         "<div class='meta'><h4>" + (isNew(e) ? "<span class='tag tag-new'>New</span>" : "") + (e.sample ? "<span class='tag tag-sample'>Sample</span>" : "") + (rem[e.id] ? "🔔 " : "") + esc(e.title) + "</h4>" +
         "<p>" + audOf(e).icon + " <span class='countdown'>" + esc(countdown(e)) + "</span> · " + esc(fmtTime.format(e.startD)) + dist +   // Dec 28: short facts first so the 🚗 count never gets cut off
-        (GOING[e.id] ? " · <span class='going-n'>🚗 " + GOING[e.id] + "</span>" : "") + (MYRSVP && MYRSVP[e.id] !== undefined ? " <span class='going-me'>✓ going</span>" : "") + "</p>" +
+        (GOING[e.id] ? " · <span class='going-n'>👥 " + GOING[e.id] + "</span>" : "") + (MYRSVP && MYRSVP[e.id] !== undefined ? " <span class='going-me'>✓ going</span>" : "") + "</p>" +
         "<p>" + [host ? esc(host.name) : "", esc(e.place || "")].filter(Boolean).join(" · ") + "</p></div></li>";
     }).join("") + past;
   }
@@ -2135,7 +2135,7 @@
   function renderRanks() {
     var box = $("#crew-rank"); if (!box) return;
     if (!RANKS) { box.innerHTML = ""; return; }
-    // Dec 16: the Crews tab's 🚗 / 🏍 filter also filters the rankings (mixed clubs count in both); ranks renumbered within the filter
+    // Dec 16: the Crews tab's 🚗 / 🏍️ filter also filters the rankings (mixed clubs count in both); ranks renumbered within the filter
     var clubOk = function (x) {
       if (crewClub === "all") return true;
       var k = (crewById[x.crew_id] || {}).club || x.club || "car";
@@ -2148,7 +2148,7 @@
       });
     };
     var mon = monthName(RANKS.month), list = pick((RANKS.boards || {})[rankBoard]), top = pick((RANKS.boards || {}).active)[0], info = RANK_INFO[rankBoard];
-    var clubTxt = crewClub === "car" ? " · 🚗" : crewClub === "motor" ? " · 🏍" : "";
+    var clubTxt = crewClub === "car" ? " · 🚗" : crewClub === "motor" ? " · 🏍️" : "";
     var open = box.querySelector("details") && box.querySelector("details").open;
     var mine = {}; Object.keys(MY || {}).forEach(function (k) { if (MY[k] && MY[k].status === "active") mine[k] = 1; });
     box.innerHTML = "<details class='rank-box'" + (open ? " open" : "") + "><summary><span class='rank-h'>🏆 Crew rankings <small>· " + esc(mon) + clubTxt + "</small></span>" +
@@ -2183,7 +2183,7 @@
     CREWS.forEach(function (c) { if (c.club !== "motor") nClub.car++; if (c.club === "motor" || c.club === "mixed") nClub.motor++; });
     var hasMotor = CREWS.some(function (c) { return c.club === "motor" || c.club === "mixed"; });
     $("#crew-filters").hidden = !hasMotor;
-    $("#crew-filters").innerHTML = [["all", "All"], ["car", "🚗 Cars"], ["motor", "🏍 Motors"]].map(function (x) {
+    $("#crew-filters").innerHTML = [["all", "All"], ["car", "🚗 Cars"], ["motor", "🏍️ Motors"]].map(function (x) {
       return "<button class='chip" + (crewClub === x[0] ? " active" : "") + "' data-club='" + x[0] + "'>" + x[1] + " <span class='chip-n'>" + nClub[x[0]] + "</span></button>"; }).join("");
     $$("#crew-filters .chip").forEach(function (b) { b.onclick = function () { crewClub = b.dataset.club; renderCrews(); renderRanks(); }; });
     var groups = {};   // key -> { name, items: { crewId: { crew, areas: [], spots: [] } } }
@@ -3898,7 +3898,7 @@
       h += "<h5>Crew garage <b>" + cars.length + "</b></h5><div class='garage crew-garage'>" + cars.map(function (x, i) {
         var later = i >= GARAGE_FIRST;
         return "<div class='car-card'" + (later ? " data-garage-more hidden" : "") + ">" +
-          (x.photo_url ? "<img " + (later ? "data-src" : "src") + "='" + esc(thumb(x.photo_url)) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (x.vehicle === "motorcycle" ? "🏍" : "🚗") + "</div>") +
+          (x.photo_url ? "<img " + (later ? "data-src" : "src") + "='" + esc(thumb(x.photo_url)) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (x.vehicle === "motorcycle" ? "🏍️" : "🚗") + "</div>") +
           "<div class='car-meta'><b>" + esc(nickOf(x) || carName(x)) + "</b>" + (nickOf(x) ? "<small>" + esc(carName(x)) + "</small>" : "") +
           "<a href='#' class='car-owner' data-profile='" + esc(x.owner) + "'>" + esc(names[x.owner]) + "</a>" + respectBtn(x.id, !!(auth && auth.id === x.owner)) + "</div></div>";
       }).join("") + "</div>" +
@@ -3909,7 +3909,7 @@
       if (up.length) h += "<h5>Upcoming meets</h5><ul class='member-list'>" + up.reverse().map(function (m) {
         var d = parseDate(m.start);
         return "<li><a href='#' class='mname' data-goto-meet='" + esc(m.id) + "'>" + esc(m.title) + "<small>" + esc(d ? fmtFull.format(d) : "") + "</small></a>" +
-          (m.visibility === "crew" ? "<span class='tag tag-type'>Crew only</span>" : "") + (GOING[m.id] ? "<span class='going-n small'>🚗 " + GOING[m.id] + "</span>" : "") + "</li>";
+          (m.visibility === "crew" ? "<span class='tag tag-type'>Crew only</span>" : "") + (GOING[m.id] ? "<span class='going-n small'>👥 " + GOING[m.id] + "</span>" : "") + "</li>";
       }).join("") + "</ul>";
     }
     if (canMembers) {
@@ -4066,7 +4066,7 @@
     if (e._src !== "sheet" || !BE) return "";
     var n = GOING[e.id] || 0, mine = MYRSVP[e.id] !== undefined, over = meetOver(e), id = esc(e.id);
     var h = "<div class='rsvp' data-rsvp-box='" + id + "'><div class='rsvp-top'>" +
-      "<span class='rsvp-n'>🚗 <b>" + n + "</b> " + (over ? "pulled up" : "pulling up") + "</span>" +
+      "<span class='rsvp-n'>👥 <b>" + n + "</b> " + (over ? "pulled up" : "pulling up") + "</span>" +
       (n ? "<a href='#' data-going='" + id + "'>See who</a>" : "") + "</div>";
     if (GOINGLIST[e.id] && GOINGLIST[e.id].length !== Math.min(n, 100)) delete GOINGLIST[e.id];   // someone joined / left since
     if (n) {   // which crews are rolling in (filled in once the list loads)
@@ -4322,7 +4322,7 @@
     // garage
     h += "<h5>Garage <b>" + r.cars.length + "</b></h5>";
     h += r.cars.length ? "<div class='garage'>" + r.cars.map(function (c) {
-      return "<div class='car-card'>" + (c.photo_url ? "<img src='" + esc(thumb(c.photo_url)) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (c.vehicle === "motorcycle" ? "🏍" : "🚗") +
+      return "<div class='car-card'>" + (c.photo_url ? "<img src='" + esc(thumb(c.photo_url)) + "' alt='' loading='lazy'>" : "<div class='car-ph'>" + (c.vehicle === "motorcycle" ? "🏍️" : "🚗") +
           (r.me ? "<button type='button' class='btn sm car-ph-add' data-car-edit='" + esc(c.id) + "' data-car-photo='1'>📷 Add a photo</button>" : "") + "</div>") +   // owner only (Dec 7)
         "<div class='car-meta'><b>" + esc(nickOf(c) || carName(c)) + "</b>" + (nickOf(c) ? "<small>" + esc(carName(c)) + "</small>" : "") +
         "<div class='car-tags'><span class='tag tag-type'>" + esc(KIND_LABEL[c.kind] || c.kind) + "</span>" + respectBtn(c.id, r.me) + "</div>" +
@@ -4576,7 +4576,7 @@
     if (it.kind === "newmeet") {   // a new upcoming meet, shown to everyone (Dec 17, update-68)
       var xm = it.extra || {}, ml = goodLogo(xm.logo || ""), sd = xm.start ? new Date(xm.start) : null;
       var when = sd && !isNaN(sd) ? new Intl.DateTimeFormat("en-PH", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" }).format(sd) : "";
-      var aud = xm.audience === "car" ? "🚗 Cars" : xm.audience === "motor" ? "🏍 Motors" : "";
+      var aud = xm.audience === "car" ? "🚗 Cars" : xm.audience === "motor" ? "🏍️ Motors" : "";
       return "<li class='feed-item feed-new'><a href='#' data-goto-meet='" + esc(it.ref) + "' class='feed-crewlogo' style='--c:" + esc(xm.color || "#ffd60a") + "'>" +
         (ml ? "<img src='" + esc(thumb(ml)) + "' alt='' loading='lazy'>" : "<b>🏁</b>") + "</a>" +
         "<div class='feed-txt'>🏁 New meet: <a href='#' data-goto-meet='" + esc(it.ref) + "'><b>" + esc(it.title) + "</b></a>" +
@@ -4595,7 +4595,7 @@
     var who = "<a href='#' data-profile='" + esc(it.user.id) + "'><b>" + pnameHtml(it.user.name, it.user.look) + "</b></a>", x = it.extra || {}, h = "", pic = "";
     var foot = "", ico = "";
     if (it.kind === "car") {   // Dec 17: sentence style — "Name added a ride" + photo; the ride's name isn't repeated
-      ico = x.vehicle === "motorcycle" ? "🏍" : "🚗";
+      ico = x.vehicle === "motorcycle" ? "🏍️" : "🚗";
       h = " <span class='feed-act'>added a ride</span>";
       foot = respectBtn(it.ref, !!(auth && auth.id === it.user.id));
       if (x.photo) pic = "<a href='#' data-profile='" + esc(it.user.id) + "' class='feed-pic'><img src='" + esc(thumb(x.photo)) + "' alt='' loading='lazy'></a>";
@@ -5131,7 +5131,7 @@
     }).then(function (r) {
       if (!r.ok) throw new Error(r.error);
       var moto = (f.querySelector("[name=vehicle]:checked") || {}).value === "motorcycle";
-      toast(carEditing ? "Ride updated ✅" : "Added to your garage " + (moto ? "🏍" : "🚗"));
+      toast(carEditing ? "Ride updated ✅" : "Added to your garage " + (moto ? "🏍️" : "🚗"));
       closeCarForm(); MYCARS = null; openProfile(auth && auth.id);
     }).catch(function (err) { toast("Couldn't save", err.message); })
       .then(function () { btn.disabled = false; btn.textContent = "Save"; });

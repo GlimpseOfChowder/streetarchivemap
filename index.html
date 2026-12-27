@@ -32,7 +32,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&family=Audiowide&family=Orbitron:wght@700&family=Racing+Sans+One&family=Bungee&family=Rubik+Burned&family=Rubik+Dirt&family=Share+Tech+Mono&family=Russo+One&family=Righteous&family=Exo+2:ital,wght@1,800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">   <!-- Dec 27: fonts no longer hold up the first paint on slow data -->
   <noscript><link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&family=Audiowide&family=Orbitron:wght@700&family=Racing+Sans+One&family=Bungee&family=Rubik+Burned&family=Rubik+Dirt&family=Share+Tech+Mono&family=Russo+One&family=Righteous&family=Exo+2:ital,wght@1,800&display=swap" rel="stylesheet"></noscript>
 
-  <link rel="stylesheet" href="styles.css?v=20261228d">
+  <link rel="stylesheet" href="styles.css?v=20261228e">
 </head>
 <body>
 
@@ -172,7 +172,7 @@
       <svg viewBox="0 0 24 24"><path d="M3 5h18v2H3V5Zm3 6h12v2H6v-2Zm3 6h6v2H9v-2Z"/></svg>
     </button>
     <button id="btn-car" class="round active emo" title="Show / hide car clubs" aria-pressed="true"><span>🚗</span></button>
-    <button id="btn-motor" class="round active emo" title="Show / hide motor clubs" aria-pressed="true"><span>🏍</span></button>
+    <button id="btn-motor" class="round active emo" title="Show / hide motor clubs" aria-pressed="true"><span>🏍️</span></button>
     <button id="btn-meets" class="round active emo" title="Show / hide meets" aria-pressed="true"><span>🏁</span></button>
     <button id="btn-places" class="round active" title="Show / hide places (shops, gas stations, malls…)">
       <svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.6A2.6 2.6 0 1 1 12 6.4a2.6 2.6 0 0 1 0 5.2Z"/></svg>
@@ -187,7 +187,7 @@
   <!-- ===== Legend ===== -->
   <div class="legend">
     <span><i class="lg-emoji">🚗</i>Car club</span>
-    <span><i class="lg-emoji">🏍</i>Motor club</span>
+    <span><i class="lg-emoji">🏍️</i>Motor club</span>
     <span><i class="lg lg-meet"></i>Meet</span>
     <span><i class="lg lg-place"></i>Places</span>
     <div class="goal-fab" data-goal-fab hidden>
@@ -241,9 +241,9 @@
           </div>
           <label>Who's it for?
             <select name="audience">
-              <option value="all">🚗🏍 Everyone</option>
+              <option value="all">🚗🏍️ Everyone</option>
               <option value="car">🚗 Cars</option>
-              <option value="motor">🏍 Motors</option>
+              <option value="motor">🏍️ Motors</option>
             </select>
           </label>
           <label>Who can see it
@@ -275,8 +275,8 @@
             <label>Club type
               <select name="club">
                 <option value="car">🚗 Car club</option>
-                <option value="motor">🏍 Motor club</option>
-                <option value="mixed">🚗🏍 Car &amp; motor club</option>
+                <option value="motor">🏍️ Motor club</option>
+                <option value="mixed">🚗🏍️ Car &amp; motor club</option>
               </select>
             </label>
           </div>
@@ -480,7 +480,7 @@
       <form id="car-form" class="car-form">
         <div class="ride-pick" role="radiogroup" aria-label="Car or motorcycle">
           <label><input type="radio" name="vehicle" value="car" checked><span>🚗 Car</span></label>
-          <label><input type="radio" name="vehicle" value="motorcycle"><span>🏍 Motorcycle</span></label>
+          <label><input type="radio" name="vehicle" value="motorcycle"><span>🏍️ Motorcycle</span></label>
         </div>
         <div class="row">
           <label>Year<input name="year" type="number" inputmode="numeric" min="1950" max="2030" placeholder="1998"></label>
@@ -595,10 +595,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261228d"></script>
-  <script src="js/backend.js?v=20261228d"></script>
-  <script src="data/crews.js?v=20261228d"></script>
-  <script src="data/events.js?v=20261228d"></script>
+  <script src="js/config.js?v=20261228e"></script>
+  <script src="js/backend.js?v=20261228e"></script>
+  <script src="data/crews.js?v=20261228e"></script>
+  <script src="data/events.js?v=20261228e"></script>
   <div id="tip-panel" class="modal" hidden>
     <div class="modal-card tip-card" role="dialog" aria-modal="true" aria-labelledby="tip-title">
       <button class="modal-x" data-tip-close aria-label="Close">×</button>
@@ -647,7 +647,7 @@
     </div>
   </div>
   <datalist id="ph-areas"></datalist>
-  <script src="data/ph-places.js?v=20261228d"></script>
-  <script src="script.js?v=20261228d"></script>
+  <script src="data/ph-places.js?v=20261228e"></script>
+  <script src="script.js?v=20261228e"></script>
 </body>
 </html>
