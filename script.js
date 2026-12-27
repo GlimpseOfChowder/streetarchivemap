@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261228c";
+  var BUILD = "20261228d";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -2059,8 +2059,8 @@
         return "<li class='card past" + (an ? " has-album" : "") + "' data-goto-meet='" + esc(e.id) + "' style='--c:" + esc(host ? host.color : "var(--acc)") + "'>" +
           (an ? "<span class='album-n'>📸 " + an + (an > 1 ? " albums" : " album") + "</span>" : "") +
           "<div class='date'><b>" + esc(fmtDay.format(e.startD)) + "</b><span>" + esc(fmtMon.format(e.startD)) + "</span></div>" +
-          "<div class='meta'><h4>" + esc(e.title) + "</h4><p>" + audOf(e).icon + " " + esc(fmtTime.format(e.startD)) + (host ? " · " + esc(host.name) : "") +
-          (GOING[e.id] ? " · <span class='going-n'>🚗 " + GOING[e.id] + " pulled up</span>" : "") + "</p><p>" + esc(e.place || "") + "</p></div></li>";
+          "<div class='meta'><h4>" + esc(e.title) + "</h4><p>" + audOf(e).icon + " " + esc(fmtTime.format(e.startD)) +
+          (GOING[e.id] ? " · <span class='going-n'>🚗 " + GOING[e.id] + " pulled up</span>" : "") + "</p><p>" + [host ? esc(host.name) : "", esc(e.place || "")].filter(Boolean).join(" · ") + "</p></div></li>";
       }).join("") + "</ul></details></li>" : "";
     if (!list.length) {
       $("#meet-list").innerHTML = "<li class='empty'>" + (meetFilter === "saved" ? "No reminders yet. Open a meet and tap 🔔." : "No meets here yet.<br>Hit <b>+ Submit</b> to post one.") + "</li>" + past;
@@ -2072,9 +2072,9 @@
       return "<li class='card' data-goto-meet='" + esc(e.id) + "' style='--c:" + esc(host ? host.color : "var(--acc)") + "'>" +
         "<div class='date'><b>" + esc(fmtDay.format(e.startD)) + "</b><span>" + esc(fmtMon.format(e.startD)) + "</span></div>" +
         "<div class='meta'><h4>" + (isNew(e) ? "<span class='tag tag-new'>New</span>" : "") + (e.sample ? "<span class='tag tag-sample'>Sample</span>" : "") + (rem[e.id] ? "🔔 " : "") + esc(e.title) + "</h4>" +
-        "<p>" + audOf(e).icon + " <span class='countdown'>" + esc(countdown(e)) + "</span> · " + esc(fmtTime.format(e.startD)) + (host ? " · " + esc(host.name) : "") + dist +
+        "<p>" + audOf(e).icon + " <span class='countdown'>" + esc(countdown(e)) + "</span> · " + esc(fmtTime.format(e.startD)) + dist +   // Dec 28: short facts first so the 🚗 count never gets cut off
         (GOING[e.id] ? " · <span class='going-n'>🚗 " + GOING[e.id] + "</span>" : "") + (MYRSVP && MYRSVP[e.id] !== undefined ? " <span class='going-me'>✓ going</span>" : "") + "</p>" +
-        "<p>" + esc(e.place || "") + "</p></div></li>";
+        "<p>" + [host ? esc(host.name) : "", esc(e.place || "")].filter(Boolean).join(" · ") + "</p></div></li>";
     }).join("") + past;
   }
 
