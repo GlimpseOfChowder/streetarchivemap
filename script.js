@@ -8,6 +8,15 @@
    ===================================================================== */
 (function () {
   "use strict";
+  // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
+  var BUILD = "20261227k";
+  (function () {
+    var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
+    try {
+      if (v && v !== BUILD && !sessionStorage.getItem("sa-vfix")) { sessionStorage.setItem("sa-vfix", "1"); location.reload(); }
+      else if (v === BUILD) sessionStorage.removeItem("sa-vfix");
+    } catch (e) {}
+  })();
 
   /* ---------------- load the map data from Supabase (js/backend.js) ----------------
      Waits up to ~6 s; if the database is slow or down we use the last copy saved
