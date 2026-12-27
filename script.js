@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261228b";
+  var BUILD = "20261228c";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -208,6 +208,7 @@
     el.innerHTML = "<b>" + esc(title) + "</b>" + (body ? "<span class='muted'>" + esc(body) + "</span>" : "");
     $("#toasts").appendChild(el);
     setTimeout(function () { el.remove(); }, ms || 4500);
+    return el;
   }
   function initials(name) { return name.split(/\s+/).map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase(); }
 
@@ -1355,7 +1356,7 @@
     html += "<div class='actions'>";
     if (phone) html += "<a class='btn sm btn-accent' href='tel:" + esc(phone.replace(/[^\d+]/g, "")) + "'>📞 Call</a>";
     if (link) html += "<a class='btn sm' target='_blank' rel='noopener' href='" + esc(link) + "'>Page ↗</a>";
-    html += "<button class='btn sm' data-share='place=" + esc(p.id) + "'>Share</button>";
+    html += "<button class='btn sm' data-share='place=" + esc(p.id) + "'>Share</button>" + chatShareBtn("place", p.id);
     html += dirMenu(dest);
     html += "</div>";
     // all locations of this shop (+ add / edit / remove for whoever added it, or the admin)
@@ -1557,7 +1558,7 @@
       html += "<a class='btn sm btn-accent' target='_blank' rel='noopener' href='" + routeUrl(e) + "'>🏁 Ride the route</a>";
       html += "<button class='btn sm' data-route-fit='" + esc(e.id) + "'>🗺 Show route</button>";
     }
-    html += "<button class='btn sm' data-share='meet=" + esc(e.id) + "'>Share</button>";
+    html += "<button class='btn sm' data-share='meet=" + esc(e.id) + "'>Share</button>" + chatShareBtn("meet", e.id);
     if (!meetOver(e) && e.visibility !== "crew") html += "<button class='btn sm' data-card='" + esc(e.id) + "'>🖼 Share card</button>";   // Dec 22
     html += "<button class='btn sm' data-qr='meet=" + esc(e.id) + "'>QR code</button>";
     if (link) html += "<a class='btn sm' target='_blank' rel='noopener' href='" + esc(link) + "'>Event page ↗</a>";
@@ -6465,7 +6466,7 @@
     sec.innerHTML = "<div class='chat-sec" + (shut ? " shut" : "") + "'><button type='button' class='feed-h chat-sec-h' data-chat-shut>" +
       "<span>💬 Crew chats</span>" + (CHAT_UNREAD ? "<b class='chat-badge'>" + (CHAT_UNREAD > 98 ? "99+" : CHAT_UNREAD) + "</b>" : "") + "<i class='chev'>›</i></button>" +
       "<ul class='chat-list'>" + CHATS.map(function (c) {
-        var last = c.last_at ? (c.last_mine ? "You: " : (c.last_name ? c.last_name.split(" ")[0] + ": " : "")) + (c.last_body || "") : "Say hi to your crew 👋";
+        var last = c.last_at ? (c.last_mine ? "You: " : (c.last_name ? c.last_name.split(" ")[0] + ": " : "")) + shareText(c.last_body || "") : "Say hi to your crew 👋";
         return "<li><button type='button' class='chat-row" + (c.unread ? " unread" : "") + "' data-chat-open='" + esc(c.id) + "'>" +
           "<span class='chat-logo'>" + chatLogo(c) + "</span><span class='chat-mid'><b>" + esc(c.name) + "</b><small>" + esc(last) + "</small></span>" +
           "<span class='chat-end'>" + (c.last_at ? "<small>" + esc(agoText(c.last_at)) + "</small>" : "") + (c.unread ? "<b class='chat-badge'>" + (c.unread > 98 ? "99+" : c.unread) + "</b>" : "") + "</span></button></li>";
@@ -6535,6 +6536,70 @@
       if (!("ontouchstart" in window)) $("#chat-in").focus();
     });
   }
+  // Dec 28: 📍 share a meet or place into a crew chat. Stored as a normal message: a readable first line + a [[meet:id]] / [[place:id]] tag,
+  // drawn as a card with the item's live info (no new tables). Members-only meets can only go to the hosting crew's chat.
+  var SHARE_RE = /\[\[(meet|place):([^\]\s]{1,160})\]\]/;
+  function shareText(b) { return String(b || "").replace(/\s*\[\[(meet|place):[^\]]*\]\]\s*/g, " ").trim(); }
+  function chatShareBtn(kind, id) {
+    if (!chatOn() || !authValid()) return "";
+    return "<button class='btn sm' data-chat-share='" + kind + ":" + esc(id) + "'>💬 Send to crew</button>";
+  }
+  function chatBodyHtml(body) {
+    var mt = SHARE_RE.exec(body || "");
+    if (!mt) return esc(body || "").replace(/\n/g, "<br>");
+    var kind = mt[1], id = mt[2], note = shareText(String(body).replace(/^📍 Shared an? (meet|place): .*$/m, ""));
+    return (note ? esc(note).replace(/\n/g, "<br>") + "<br>" : "") + shareCardHtml(kind, id);
+  }
+  function shareCardHtml(kind, id) {
+    if (kind === "meet") {
+      var e = eventById[id];
+      if (!e) return "<div class='sh-card gone'><small>🏁 Meet</small><b>This meet isn't on the map anymore</b></div>";
+      var over = meetOver(e), n = GOING[e.id] || 0, mine = MYRSVP[e.id] !== undefined;
+      return "<div class='sh-card'><small>🏁 " + esc(TYPE_LABEL[e.type] || "Meet") + (over ? " · ended" : "") + "</small><b>" + esc(e.title) + "</b>" +
+        "<span>" + esc(fmtFull.format(e.startD)) + (e.place ? " · " + esc(e.place) : "") + (n ? " · " + n + (over ? " pulled up" : " pulling up") : "") + "</span>" +
+        "<div class='sh-btns'><button type='button' class='btn sm' data-chat-goto='meet:" + esc(e.id) + "'>Open on map</button>" +
+        (!over && e._src === "sheet" && BE ? (mine ? "<span class='sh-going'>✓ You're pulling up</span>" : "<button type='button' class='btn sm btn-accent' data-chat-rsvp='" + esc(e.id) + "'>I'm pulling up</button>") : "") + "</div></div>";
+    }
+    var p = placeById[id];
+    if (!p) return "<div class='sh-card gone'><small>📍 Place</small><b>This place isn't on the map anymore</b></div>";
+    return "<div class='sh-card'><small>📍 " + esc(catOf(p).label) + "</small><b>" + esc(p.name) + "</b>" + (p.area ? "<span>" + esc(p.area) + "</span>" : "") +
+      "<div class='sh-btns'><button type='button' class='btn sm' data-chat-goto='place:" + esc(p.id) + "'>Open on map</button></div></div>";
+  }
+  function sendShare(crewId, kind, id) {
+    var it = kind === "meet" ? eventById[id] : placeById[id]; if (!it) return;
+    var title = String(kind === "meet" ? it.title : it.name).replace(/\s+/g, " ").slice(0, 120);
+    var body = "📍 Shared a" + (kind === "meet" ? " meet: " : " place: ") + title + "\n[[" + kind + ":" + id + "]]";
+    var name = ((CHATS || []).filter(function (c) { return c.id === crewId; })[0] || {}).name || "your crew";
+    api({ action: "chat_send", crew_id: crewId, body: body }).then(function (r) {
+      if (!r || !r.ok) { toast("Couldn't send", (r && r.error) || ""); return; }
+      CHAT_AT = 0;
+      var t = toast("Sent to " + name + " 💬", "Tap to open the chat.", 5000);
+      if (t && t.addEventListener) t.addEventListener("click", function () { openChat(crewId); });
+    }).catch(function (er) { toast("Couldn't send", (er && er.message) || ""); });
+  }
+  function pickShareCrew(kind, id) {
+    var e = kind === "meet" ? eventById[id] : null;
+    loadChats(true).then(function (list) {
+      var crews = (list || []).filter(function (c) { return !(e && e.visibility === "crew") || c.id === e.host; });
+      if (!crews.length) { toast(e && e.visibility === "crew" ? "Members-only meet" : "No crew chat yet", e && e.visibility === "crew" ? "This meet can only be sent to its own crew's chat." : "Join a crew to use crew chats."); return; }
+      if (crews.length === 1) { sendShare(crews[0].id, kind, id); return; }
+      var o = $("#chat-pick");
+      if (!o) { o = document.createElement("div"); o.id = "chat-pick"; o.className = "modal"; document.body.appendChild(o);
+        o.addEventListener("click", function (ev) { var b = ev.target.closest("[data-pick-crew]"); if (b) { o.hidden = true; sendShare(b.dataset.pickCrew, o.dataset.kind, o.dataset.id); } else if (ev.target === o || ev.target.closest("[data-pick-x]")) o.hidden = true; }); }
+      o.dataset.kind = kind; o.dataset.id = id;
+      o.innerHTML = "<div class='modal-card chat-pick-card'><button class='modal-x' data-pick-x aria-label='Close'>×</button><h2>Send to which crew?</h2>" +
+        crews.map(function (c) { return "<button type='button' class='btn chat-pick-row' data-pick-crew='" + esc(c.id) + "'>" + mavHtml("", c.logo, c.name) + "<span>" + esc(c.name) + "</span></button>"; }).join("") + "</div>";
+      o.hidden = false;
+    });
+  }
+  document.addEventListener("click", function (ev) {
+    var sh = ev.target.closest("[data-chat-share]"), go = ev.target.closest("[data-chat-goto]"), rv = ev.target.closest("[data-chat-rsvp]");
+    if (!sh && !go && !rv) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (sh) { var v = sh.dataset.chatShare.split(":"); pickShareCrew(v[0], v.slice(1).join(":")); return; }
+    if (go) { var g = go.dataset.chatGoto.split(":"), gid = g.slice(1).join(":"); closeChat(); setTimeout(function () { if (g[0] === "meet") focusMeet(gid); else focusPlace(gid); }, 250); return; }
+    if (rv) { rv.disabled = true; sendRsvp(rv.dataset.chatRsvp, "").then(function () { if (CHAT) drawChat(false); }).catch(function (er) { rv.disabled = false; toast("Couldn't save", (er && er.message) || ""); }); }
+  });
   function closeChat(fromPop) {
     var s = $("#chat-sheet"); if (!s || s.hidden) return;
     if (CHAT && CHAT.stop) CHAT.stop();
@@ -6580,7 +6645,7 @@
       h += "<div class='cm" + (mine ? " mine" : "") + (gap ? " first" : "") + "'>" +
         (!mine ? "<span class='cm-av'>" + (gap ? "<a href='#' data-profile='" + esc(m.user_id || "") + "'>" + mavHtml("", m.avatar, m.name) + "</a>" : "") + "</span>" : "") +
         "<div class='cm-col'>" + (!mine && gap ? "<span class='cm-name'>" + esc(m.name || "Member") + "</span>" : "") +
-        "<div class='cm-b" + (m.deleted ? " gone" : "") + "' title='" + esc(chatTime(m.at)) + "'>" + (m.deleted ? "Message removed" : esc(m.body).replace(/\n/g, "<br>")) + "</div>" +
+        "<div class='cm-b" + (m.deleted ? " gone" : SHARE_RE.test(m.body || "") ? " cm-share" : "") + "' title='" + esc(chatTime(m.at)) + "'>" + (m.deleted ? "Message removed" : chatBodyHtml(m.body)) + "</div>" +
         (acts ? "<div class='cm-acts'><small>" + esc(chatTime(m.at)) + "</small>" + acts + "</div>" : "") + "</div></div>";
       prev = m;
     });
