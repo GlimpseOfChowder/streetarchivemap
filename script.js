@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261229c";
+  var BUILD = "20261229d";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -3323,7 +3323,7 @@
   function plusSwatches(cur, c) {
     return "<div class='plus-styles'>" + Object.keys(PLUS_STYLES).filter(function (k) { return lookShown(k, c); }).map(function (k) {
       var own = (c.plus && c.plus.owned ? c.plus.owned : PLUS_OWNED[c.id] || []).indexOf(k) > -1, open = own || (c.plus && c.plus.monthly && !PREMIUM[k]);
-      return "<button type='button' class='plus-sw plus-sw-" + k + (k === cur ? " on" : "") + (open ? "" : " locked") + (PREMIUM[k] ? " premium" : "") + "' data-plus-pick='" + k + "' style='--c:" + esc(crewCol(c)) + ";--c2:" + esc(plusPick.color2) + "'><i></i><span>" + esc(PLUS_STYLES[k]) +
+      return "<button type='button' class='plus-sw plus-sw-" + k + (k === cur ? " on" : "") + (open ? "" : " locked") + (PREMIUM[k] ? " premium" : "") + (SHAPES[k] ? " is-shape" : "") + "' data-plus-pick='" + k + "' style='--c:" + esc(crewCol(c)) + ";--c2:" + esc(plusPick.color2) + "'><i>" + (SHAPES[k] ? SHAPE_ICON[k] : "") + "</i><span>" + esc(PLUS_STYLES[k]) +
         (own ? " <b class='plus-own'>✓</b>" : PREMIUM[k] ? " <b class='plus-prem'>✦ ₱" + PREMIUM[k] + "</b>" : "") + "</span></button>";
     }).join("") + "</div>" +
       (plusLead(c.id) ? "<label class='plus-c2'>Crew colour <input type='color' data-plus-c1 value='" + esc(crewCol(c)) + "'>" +
