@@ -1810,3 +1810,5 @@ body:has(.modal:not([hidden])) #toasts .car-nudge { visibility: hidden; pointer-
 .chat-sec.has-new .chat-sec-t small { color: var(--text); font-weight: 600; }
 .chat-sec-h .chev { font-size: 20px; }
 .chat-sec:not(.shut) .chat-sec-logos { display: none; }
+.feed-h.sug-h > span { white-space: nowrap; flex: none; }   /* Dec 29: keep "People you may know" on one line; the search box shrinks instead */
+.feed-h.sug-h .people-q { flex: 1 1 auto; max-width: 170px; width: auto; }

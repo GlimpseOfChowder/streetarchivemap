@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261229a";
+  var BUILD = "20261229b";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -4675,7 +4675,7 @@
       if (!f || !f.ok) throw new Error((f && f.error) || "Couldn't load");
       var sug = (sg && sg.ok ? sg.items : []).filter(function (x) { return !MYFOLLOWS[x.user.id]; });
       SUG_HTML = sug.length ? sug.map(function (x) { return sugCard(x.user, x.reason); }).join("") : "<p class='muted small sug-empty'>No suggestions right now. Search for someone above.</p>";
-      h += "<div class='feed-h sug-h'><span>People you may know</span><input type='search' id='people-q' class='people-q' placeholder='Find people' autocomplete='off' maxlength='40'></div>" +   // Dec 20: search
+      h += "<div class='feed-h sug-h'><span>People you may know</span><input type='search' id='people-q' class='people-q' placeholder='🔍 Search' autocomplete='off' maxlength='40'></div>" +   // Dec 20: search
         (Object.keys(MYFOLLOWS).length ? "" : "<p class='sug-intro'>👥 <b>New:</b> follow people to see their rides, meets and crews right here in your Feed.</p>") +   // nobody followed yet (Dec 8)
         "<div class='sug-row' id='sug-row'>" + SUG_HTML + "</div>";
       h += "<div class='feed-h'>What's new</div>";
