@@ -32,6 +32,7 @@
   // Not when someone else signed in, or after this browser changed anything (backend.js marks "sa:dirty").
   // Dec 28: 🪫 "Save data" mode (update-93). Marc switches it on in Admin → Goal bar only if we're near the free limits.
   // The switch arrives with the goal bar (every ~10 min) and is saved here; it applies from the next time the app opens.
+  var SD_ADMIN = false;   // true while the admin panel is open: admins always see real photos when reviewing
   var SAVE_DATA = false; try { SAVE_DATA = localStorage.getItem("sa:saveData") === "1"; } catch (e) {}
   function cacheFresh(uid) {
     var c = cacheGet(), dirty = false; try { dirty = !!localStorage.getItem("sa:dirty"); } catch (e) {}
@@ -117,8 +118,8 @@
   }, true);
   function thumb(u) {
     u = str(u);
-    if (SAVE_DATA && /\/storage\/v1\/object\/public\/avatars\//i.test(u)) return SD_AV;   // save-data mode: no profile photos in lists
-    if (SAVE_DATA && /\/storage\/v1\/object\/public\/cars\//i.test(u)) return SD_CAR + "#" + encodeURIComponent(/-[ts]\.jpg$/i.test(u) ? u : u.replace(/\.jpg$/i, "-s.jpg"));   // ...car photos load on tap
+    if (SAVE_DATA && !SD_ADMIN && /\/storage\/v1\/object\/public\/avatars\//i.test(u)) return SD_AV;   // save-data mode: no profile photos in lists
+    if (SAVE_DATA && !SD_ADMIN && /\/storage\/v1\/object\/public\/cars\//i.test(u)) return SD_CAR + "#" + encodeURIComponent(/-[ts]\.jpg$/i.test(u) ? u : u.replace(/\.jpg$/i, "-s.jpg"));   // ...car photos load on tap
     if (!/\/storage\/v1\/object\/public\/(cars|avatars)\/.+\.jpg$/i.test(u) || /-[ts]\.jpg$/i.test(u)) return u;
     return u.replace(/\.jpg$/i, /\/public\/cars\//i.test(u) ? "-s.jpg" : "-t.jpg");
   }
@@ -2830,11 +2831,11 @@
   }
   function openAdmin() {
     $("#acct-menu").hidden = true;
-    $("#admin-panel").hidden = false; adminDirty = false;
+    $("#admin-panel").hidden = false; adminDirty = false; SD_ADMIN = true;
     loadAdmin(); loadGoalAdmin();
   }
   function closeAdmin() {
-    $("#admin-panel").hidden = true;
+    $("#admin-panel").hidden = true; SD_ADMIN = false;
     if (adminDirty) { toast("Refreshing the map…"); setTimeout(function () { location.reload(); }, 600); }
   }
   // Admin "Goal" box: the month's total and the goal for the "Keep Street Archive alive" bar
