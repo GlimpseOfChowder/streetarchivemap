@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261228h";
+  var BUILD = "20261228i";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -3245,7 +3245,7 @@
     // Dec 27: looks are grouped (Looks / Premium / Shapes) so the bar stays a sensible size on desktop and phones
     var cPP = crewById[PLUSPREV.crewId], grpOf = function (k) { return SHAPES[k] ? "shape" : PREMIUM[k] ? "prem" : "reg"; };
     var avail = Object.keys(PLUS_STYLES).filter(function (k) { return lookShown(k, cPP) || (SHAPES[k] && (CS_SALE || SHAPES[PLUSPREV.style])); });
-    var GRP = [["reg", "Looks"], ["prem", "✦ Premium"], ["shape", "🛠 Shapes"]].filter(function (g) { return avail.some(function (k) { return grpOf(k) === g[0]; }); });
+    var GRP = [["reg", "Looks"], ["prem", "✦ Premium"], ["shape", "🛠 Custom"]].filter(function (g) { return avail.some(function (k) { return grpOf(k) === g[0]; }); });
     var curG = PP_GROUP && GRP.some(function (g) { return g[0] === PP_GROUP; }) ? PP_GROUP : grpOf(PLUSPREV.style);
     if (!GRP.some(function (g) { return g[0] === curG; }) && GRP.length) curG = GRP[0][0];
     chip.innerHTML = "<div class='pp-head'><span class='pp-eye' title='Preview — only you see this'>👀</span>" +
