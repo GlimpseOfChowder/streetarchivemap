@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261228f";
+  var BUILD = "20261228g";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -30,9 +30,12 @@
   }
   // Dec 16: reopening / refreshing within 2 minutes reuses the saved copy instead of asking the database again (fewer requests + log lines).
   // Not when someone else signed in, or after this browser changed anything (backend.js marks "sa:dirty").
+  // Dec 28: 🪫 "Save data" mode (update-93). Marc switches it on in Admin → Goal bar only if we're near the free limits.
+  // The switch arrives with the goal bar (every ~10 min) and is saved here; it applies from the next time the app opens.
+  var SAVE_DATA = false; try { SAVE_DATA = localStorage.getItem("sa:saveData") === "1"; } catch (e) {}
   function cacheFresh(uid) {
     var c = cacheGet(), dirty = false; try { dirty = !!localStorage.getItem("sa:dirty"); } catch (e) {}
-    return c && !dirty && c._at && Date.now() - c._at < 2 * 60 * 1000 && c._uid === uid && Array.isArray(c.events) ? c : null;
+    return c && !dirty && c._at && Date.now() - c._at < (SAVE_DATA ? 10 : 2) * 60 * 1000 && c._uid === uid && Array.isArray(c.events) ? c : null;
   }
   var started = false;
   function go(remote, note) {
@@ -105,8 +108,17 @@
   function goodLogo(v) { v = str(v); return /^https:\/\//i.test(v) || /^club_logos\/[\w.\-]+$/i.test(v) ? v : ""; }
   // Small copy of an uploaded photo ("-t.jpg", update 28). Anything else (Google photos, club_logos/) is left alone.
   // Car photos use the lighter "-s.jpg" (update-58); if it isn't there yet, the error handler below tries "-t.jpg", then the full photo.
+  var SD_AV = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' fill='#262c38'/><circle cx='20' cy='15' r='7' fill='#4a5263'/><path d='M7 37c2-8 8-11 13-11s11 3 13 11z' fill='#4a5263'/></svg>");
+  var SD_CAR = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 100'><rect width='160' height='100' fill='#1a1f29'/><text x='80' y='60' font-size='30' text-anchor='middle'>📷</text></svg>");
+  if (SAVE_DATA) document.addEventListener("click", function (ev) {   // save-data mode: tap a 📷 placeholder to load that one car photo
+    var im = ev.target && ev.target.closest && ev.target.closest("img"), src = im && im.getAttribute("src") || "";
+    if (src.indexOf(SD_CAR + "#") !== 0) return;
+    ev.preventDefault(); ev.stopPropagation(); im.src = decodeURIComponent(src.slice(SD_CAR.length + 1));
+  }, true);
   function thumb(u) {
     u = str(u);
+    if (SAVE_DATA && /\/storage\/v1\/object\/public\/avatars\//i.test(u)) return SD_AV;   // save-data mode: no profile photos in lists
+    if (SAVE_DATA && /\/storage\/v1\/object\/public\/cars\//i.test(u)) return SD_CAR + "#" + encodeURIComponent(/-[ts]\.jpg$/i.test(u) ? u : u.replace(/\.jpg$/i, "-s.jpg"));   // ...car photos load on tap
     if (!/\/storage\/v1\/object\/public\/(cars|avatars)\/.+\.jpg$/i.test(u) || /-[ts]\.jpg$/i.test(u)) return u;
     return u.replace(/\.jpg$/i, /\/public\/cars\//i.test(u) ? "-s.jpg" : "-t.jpg");
   }
@@ -2872,11 +2884,24 @@
         return;
       }
       $("#goal-raised").value = r.raised; $("#goal-goal").value = r.goal; $("#goal-save").disabled = false;
+      var sd = $("#save-data"); if (sd) { sd.checked = !!r.saveData; sd.disabled = false; }
       $("#goal-sum").textContent = peso(r.raised) + " raised"; if ($("#goal-sum-t")) $("#goal-sum-t").textContent = peso(r.raised);
       $("#goal-msg").textContent = (GOAL_BAR_LIVE ? "The bar is ON for everyone." : "The bar turns ON for everyone by itself on Jan 1, 2027. Preview it now by opening the site with #goaltest. Only \"Raised this month\" is shown to visitors (no goal amount); it shows as ₱0 again from the 1st of each month until you update it here.") +
         " Type the new total when tips come in; start a new month by setting \u201cRaised\u201d back to 0.";
     }).catch(function () {});
   }
+  if ($("#save-data")) $("#save-data").onchange = function () {   // Dec 28: 🪫 save-data mode switch
+    var box = this, on = box.checked;
+    if (on && !window.confirm("Turn on Save data mode for everyone?\n\nProfile photos and car photos in lists are replaced with simple placeholders, and map data refreshes less often. Use it only if we're close to Supabase's free limits.")) { box.checked = false; return; }
+    box.disabled = true;
+    api({ action: "save_data_set", on: on }).then(function (r) {
+      box.disabled = false;
+      if (!r || !r.ok) { box.checked = !on; toast("Couldn't save", (r && r.error) || ""); return; }
+      try { if (on) localStorage.setItem("sa:saveData", "1"); else localStorage.removeItem("sa:saveData"); } catch (e) {}
+      store.set("sdAt", 0);
+      toast(on ? "🪫 Save data mode is ON" : "Save data mode is OFF", on ? "Everyone gets it within about 10 minutes, the next time they open the app." : "Photos come back for everyone within about 10 minutes.", 7000);
+    }).catch(function (e) { box.disabled = false; box.checked = !on; toast("Couldn't save", (e && e.message) || ""); });
+  };
   if ($("#goal-save")) $("#goal-save").onclick = function () {
     var btn = this; btn.disabled = true;
     api({ action: "goal_set", raised: $("#goal-raised").value, goal: $("#goal-goal").value }).then(function (r) {
@@ -6390,6 +6415,18 @@
     });
   })();
 
+  // Dec 28: check the 🪫 Save data switch (one tiny row, at most every 10 min). Works even while the goal bar is hidden.
+  (function () {
+    if (!BE || !BE.goalGet) return;
+    if (Date.now() - (+store.get("sdAt", 0) || 0) < 10 * 60 * 1000) return;
+    setTimeout(function () {
+      BE.goalGet().then(function (r) {
+        if (!r || !r.ok) return;
+        store.set("sdAt", Date.now());
+        try { if (r.saveData) localStorage.setItem("sa:saveData", "1"); else localStorage.removeItem("sa:saveData"); } catch (e) {}
+      }).catch(function () {});
+    }, 5000);
+  })();
   // "Keep Street Archive alive" goal bar. Off until GOAL_BAR_LIVE = true (or #goaltest on this device). Never shown in the Play app
   // (it follows the tip link's rule). One tiny read of the goal row, remembered for 10 minutes; nothing is requested while it's off.
   (function () {
@@ -6427,7 +6464,8 @@
     if (cached && Date.now() - (cached.ts || 0) < TTL) return;
     setTimeout(function () {
       BE.goalGet().then(function (r) {
-        if (r && r.ok) { var g = { raised: r.raised, goal: r.goal, at: r.at, ts: Date.now() }; store.set("goal", g); paint(g); }
+        if (r && r.ok) { var g = { raised: r.raised, goal: r.goal, at: r.at, ts: Date.now() }; store.set("goal", g); paint(g);
+          try { if (r.saveData) localStorage.setItem("sa:saveData", "1"); else localStorage.removeItem("sa:saveData"); } catch (e) {} }
         else if (!cached && !GOAL_BAR_LIVE) paint({ raised: 0, goal: 1500 });   // preview before update-30 is run: show the design with 0
       }).catch(function () {});
     }, 1500);
