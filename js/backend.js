@@ -932,10 +932,17 @@
   /* ---------- "Keep Street Archive alive" goal bar (update-30) ---------- */
   // Everyone may read the one row; only admins can change it (the database enforces that).
   function goalGet() {
-    return sb.from("goal_bar").select("raised_php,goal_php,updated_at").eq("id", 1).maybeSingle().then(function (r) {
+    return sb.from("goal_bar").select("raised_php,goal_php,updated_at,save_data").eq("id", 1).maybeSingle().then(function (r) {
       if (r.error) throw r.error;
       if (!r.data) return { ok: false, error: "No goal row yet." };
-      return { ok: true, raised: r.data.raised_php, goal: r.data.goal_php, at: r.data.updated_at };
+      return { ok: true, raised: r.data.raised_php, goal: r.data.goal_php, at: r.data.updated_at, saveData: !!r.data.save_data };
+    });
+  }
+  function saveDataSet(d) {   // Dec 28 (update-93): admins switch save-data mode on/off for everyone
+    return sb.from("goal_bar").update({ save_data: !!d.on }).eq("id", 1).select("save_data").then(function (r) {
+      if (r.error) throw r.error;
+      if (!r.data || !r.data.length) return { ok: false, error: "Not saved - only site admins can change this." };
+      return { ok: true, on: !!r.data[0].save_data };
     });
   }
   function goalSet(d) {
@@ -1302,6 +1309,7 @@
       if (d.action === "album_delete") return albumDelete(d);
       if (d.action === "goal_get") return goalGet();
       if (d.action === "goal_set") return goalSet(d);
+      if (d.action === "save_data_set") return saveDataSet(d);
       if (d.action === "admin_list") return adminList();
       if (String(d.action || "").indexOf("admin_") === 0) return adminAction(d);
       return { ok: false, error: "Unknown action." };
