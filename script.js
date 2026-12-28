@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261229b";
+  var BUILD = "20261229c";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -1431,8 +1431,7 @@
     var n = lfCount();
     b.classList.toggle("on", LF_ON); b.setAttribute("aria-pressed", LF_ON ? "true" : "false");
     $("#lf-label").textContent = LF_ON ? "On · showing only these" : "Show only these";
-    $("#lf-sub").textContent = !n ? "No spots tagged yet. Know a mall or spot? Add it below."
-      : n + " spot" + (n > 1 ? "s" : "") + " easy on low cars" + (LF_ON ? " · the map shows only these" : "");
+    // Dec 29: the small line under "Lowered-friendly spots" was removed (title is enough)
   }
   function lfMap() {   // only Lowered-friendly places (and their branches) on the map while the switch is on
     PLACES.forEach(function (p) {
