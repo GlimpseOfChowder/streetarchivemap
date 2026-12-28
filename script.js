@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261228i";
+  var BUILD = "20261229a";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -6509,8 +6509,13 @@
     var sec = $("#chat-sec"); if (!sec) return;
     if (!CHATS || !CHATS.length) { sec.innerHTML = ""; return; }
     var shut = store.get("chatShut", false);
-    sec.innerHTML = "<div class='chat-sec" + (shut ? " shut" : "") + "'><button type='button' class='feed-h chat-sec-h' data-chat-shut>" +
-      "<span>💬 Crew chats</span>" + (CHAT_UNREAD ? "<b class='chat-badge'>" + (CHAT_UNREAD > 98 ? "99+" : CHAT_UNREAD) + "</b>" : "") + "<i class='chev'>›</i></button>" +
+    // Dec 29: the whole section is a card (blue chat tint), so it stands out from the Feed headings; when folded it still shows the crews + what's new
+    var names = CHATS.map(function (c) { return c.name; }).slice(0, 2).join(", ") + (CHATS.length > 2 ? " +" + (CHATS.length - 2) : "");
+    var sub = CHAT_UNREAD ? CHAT_UNREAD + " new message" + (CHAT_UNREAD === 1 ? "" : "s") : names;
+    sec.innerHTML = "<div class='chat-sec" + (shut ? " shut" : "") + (CHAT_UNREAD ? " has-new" : "") + "'><button type='button' class='chat-sec-h' data-chat-shut>" +
+      "<span class='chat-sec-logos'>" + CHATS.slice(0, 3).map(function (c) { return "<span class='chat-logo'>" + chatLogo(c) + "</span>"; }).join("") + "</span>" +
+      "<span class='chat-sec-t'><b>💬 Crew chats</b><small>" + esc(sub) + "</small></span>" +
+      (CHAT_UNREAD ? "<b class='chat-badge'>" + (CHAT_UNREAD > 98 ? "99+" : CHAT_UNREAD) + "</b>" : "") + "<i class='chev'>›</i></button>" +
       "<ul class='chat-list'>" + CHATS.map(function (c) {
         var last = c.last_at ? (c.last_mine ? "You: " : (c.last_name ? c.last_name.split(" ")[0] + ": " : "")) + shareText(c.last_body || "") : "Say hi to your crew 👋";
         return "<li><button type='button' class='chat-row" + (c.unread ? " unread" : "") + "' data-chat-open='" + esc(c.id) + "'>" +

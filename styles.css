@@ -1796,3 +1796,17 @@ body:has(.modal:not([hidden])) #toasts .car-nudge { visibility: hidden; pointer-
 .goal-admin label.save-data-row, .save-data-row { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 4px; font-weight: 400; text-transform: none; letter-spacing: 0; cursor: pointer; }
 .save-data-row input { margin-top: 3px; flex: none; }
 .save-data-row small { display: block; margin-top: 2px; line-height: 1.4; }
+
+/* Dec 29: Crew chats section as a card so it's easy to spot in the Feed (folded or open) */
+.chat-sec { border: 1px solid rgba(77,141,255,.45); background: linear-gradient(180deg, rgba(77,141,255,.10), rgba(77,141,255,.03)); border-radius: 14px; padding: 10px 12px; }
+.chat-sec.has-new { border-color: rgba(255,212,0,.6); box-shadow: 0 0 0 1px rgba(255,212,0,.15), 0 0 18px rgba(255,212,0,.08); }
+.chat-sec-h { gap: 10px; }
+.chat-sec-logos { display: flex; flex: none; }
+.chat-sec-logos .chat-logo { width: 34px; height: 34px; border: 2px solid #121722; }
+.chat-sec-logos .chat-logo + .chat-logo { margin-left: -12px; }
+.chat-sec-t { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.chat-sec-t b { font-size: 15px; font-weight: 800; color: var(--text); }
+.chat-sec-t small { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-sec.has-new .chat-sec-t small { color: var(--text); font-weight: 600; }
+.chat-sec-h .chev { font-size: 20px; }
+.chat-sec:not(.shut) .chat-sec-logos { display: none; }
