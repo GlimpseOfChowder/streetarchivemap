@@ -32,7 +32,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&family=Audiowide&family=Orbitron:wght@700&family=Racing+Sans+One&family=Bungee&family=Rubik+Burned&family=Rubik+Dirt&family=Share+Tech+Mono&family=Russo+One&family=Righteous&family=Exo+2:ital,wght@1,800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">   <!-- Dec 27: fonts no longer hold up the first paint on slow data -->
   <noscript><link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&family=Audiowide&family=Orbitron:wght@700&family=Racing+Sans+One&family=Bungee&family=Rubik+Burned&family=Rubik+Dirt&family=Share+Tech+Mono&family=Russo+One&family=Righteous&family=Exo+2:ital,wght@1,800&display=swap" rel="stylesheet"></noscript>
 
-  <link rel="stylesheet" href="styles.css?v=20261228g">
+  <link rel="stylesheet" href="styles.css?v=20261228h">
 </head>
 <body>
 
@@ -530,6 +530,7 @@
         <button type="button" class="btn sm" data-adm-tool="upd-admin">📣 Update <b id="upd-n-t" class="muted"></b></button>
         <button type="button" class="btn sm" data-adm-tool="goal-admin">☕ Goal · <span id="goal-sum-t">…</span></button>
         <button type="button" class="btn sm" data-adm-tool="stats">📊 Stats</button>
+        <button type="button" class="btn sm" data-adm-tool="sd-admin">🪫 Save data · <span id="sd-sum-t">…</span></button>
       </div>
       <details id="upd-admin" class="goal-admin adm-pane">
         <summary>📣 Post an update <b id="upd-n" class="muted"></b></summary>
@@ -543,6 +544,10 @@
         </div>
         <ul id="upd-list" class="admin-list upd-list"></ul>
       </details>
+      <details id="sd-admin" class="goal-admin adm-pane">
+        <summary>🪫 Save data mode · <span id="sd-sum">…</span></summary>
+        <label class="save-data-row"><input type="checkbox" id="save-data" disabled> <span>🪫 <b>Save data mode</b> <small class="muted">Keep OFF normally. Turn ON only if a usage check says we're close to Supabase's free limits: profile and car photos in lists become placeholders, and map data refreshes less often. Reaches everyone within ~10 minutes.</small></span></label>
+      </details>
       <details id="goal-admin" class="goal-admin adm-pane">
         <summary>☕ Goal bar · <span id="goal-sum">loading…</span></summary>
         <div class="goal-admin-row">
@@ -551,7 +556,6 @@
           <button id="goal-save" type="button" class="btn sm btn-accent" disabled>Save</button>
         </div>
         <p id="goal-msg" class="muted small"></p>
-        <label class="alerts-toggle save-data-row"><input type="checkbox" id="save-data" disabled> <span>🪫 <b>Save data mode</b> <small class="muted">· keep OFF normally. Turn ON only if a usage check says we're close to Supabase's free limits: profile and car photos in lists become placeholders, and map data refreshes less often. Reaches everyone within ~10 minutes.</small></span></label>
       </details>
       <div class="chips" id="admin-tabs">
         <button class="chip active need" data-t="pending">Pending <b>0</b></button>
@@ -597,10 +601,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261228g"></script>
-  <script src="js/backend.js?v=20261228g"></script>
-  <script src="data/crews.js?v=20261228g"></script>
-  <script src="data/events.js?v=20261228g"></script>
+  <script src="js/config.js?v=20261228h"></script>
+  <script src="js/backend.js?v=20261228h"></script>
+  <script src="data/crews.js?v=20261228h"></script>
+  <script src="data/events.js?v=20261228h"></script>
   <div id="tip-panel" class="modal" hidden>
     <div class="modal-card tip-card" role="dialog" aria-modal="true" aria-labelledby="tip-title">
       <button class="modal-x" data-tip-close aria-label="Close">×</button>
@@ -649,7 +653,7 @@
     </div>
   </div>
   <datalist id="ph-areas"></datalist>
-  <script src="data/ph-places.js?v=20261228g"></script>
-  <script src="script.js?v=20261228g"></script>
+  <script src="data/ph-places.js?v=20261228h"></script>
+  <script src="script.js?v=20261228h"></script>
 </body>
 </html>

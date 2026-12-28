@@ -1791,6 +1791,8 @@ body:has(.modal:not([hidden])) #toasts .car-nudge { visibility: hidden; pointer-
 .chat-pick-row { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 6px; text-align: left; justify-content: flex-start; }
 .chat-pick-row .mav { width: 28px; height: 28px; flex: none; }
 /* Dec 28: 🪫 Save data switch in Admin → Goal bar */
-.save-data-row { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 4px; font-weight: 400; text-transform: none; letter-spacing: 0; cursor: pointer; }
+.goal-admin label.save-data-row { color: var(--text); font-size: 14px; }
+.goal-admin .save-data-row input { width: 20px; height: 20px; padding: 0; }
+.goal-admin label.save-data-row, .save-data-row { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 4px; font-weight: 400; text-transform: none; letter-spacing: 0; cursor: pointer; }
 .save-data-row input { margin-top: 3px; flex: none; }
 .save-data-row small { display: block; margin-top: 2px; line-height: 1.4; }

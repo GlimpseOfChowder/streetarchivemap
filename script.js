@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261228g";
+  var BUILD = "20261228h";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -2886,11 +2886,13 @@
       }
       $("#goal-raised").value = r.raised; $("#goal-goal").value = r.goal; $("#goal-save").disabled = false;
       var sd = $("#save-data"); if (sd) { sd.checked = !!r.saveData; sd.disabled = false; }
+      sdSum(!!r.saveData);
       $("#goal-sum").textContent = peso(r.raised) + " raised"; if ($("#goal-sum-t")) $("#goal-sum-t").textContent = peso(r.raised);
       $("#goal-msg").textContent = (GOAL_BAR_LIVE ? "The bar is ON for everyone." : "The bar turns ON for everyone by itself on Jan 1, 2027. Preview it now by opening the site with #goaltest. Only \"Raised this month\" is shown to visitors (no goal amount); it shows as ₱0 again from the 1st of each month until you update it here.") +
         " Type the new total when tips come in; start a new month by setting \u201cRaised\u201d back to 0.";
     }).catch(function () {});
   }
+  function sdSum(on) { ["#sd-sum", "#sd-sum-t"].forEach(function (k) { var e = $(k); if (e) e.textContent = on ? "ON" : "OFF"; }); }
   if ($("#save-data")) $("#save-data").onchange = function () {   // Dec 28: 🪫 save-data mode switch
     var box = this, on = box.checked;
     if (on && !window.confirm("Turn on Save data mode for everyone?\n\nProfile photos and car photos in lists are replaced with simple placeholders, and map data refreshes less often. Use it only if we're close to Supabase's free limits.")) { box.checked = false; return; }
@@ -2899,7 +2901,7 @@
       box.disabled = false;
       if (!r || !r.ok) { box.checked = !on; toast("Couldn't save", (r && r.error) || ""); return; }
       try { if (on) localStorage.setItem("sa:saveData", "1"); else localStorage.removeItem("sa:saveData"); } catch (e) {}
-      store.set("sdAt", 0);
+      store.set("sdAt", 0); sdSum(on);
       toast(on ? "🪫 Save data mode is ON" : "Save data mode is OFF", on ? "Everyone gets it within about 10 minutes, the next time they open the app." : "Photos come back for everyone within about 10 minutes.", 7000);
     }).catch(function (e) { box.disabled = false; box.checked = !on; toast("Couldn't save", (e && e.message) || ""); });
   };
