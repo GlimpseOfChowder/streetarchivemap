@@ -1813,4 +1813,4 @@ body:has(.modal:not([hidden])) #toasts .car-nudge { visibility: hidden; pointer-
 .feed-h.sug-h > span { white-space: nowrap; flex: none; }   /* Dec 29: keep "People you may know" on one line; the search box shrinks instead */
 .feed-h.sug-h .people-q { flex: 1 1 auto; max-width: 170px; width: auto; }
 /* Dec 29: Custom Shop shapes in the Crew Plus grid show their own icon (they were all plain circles) */
-.plus-sw.is-shape i { display: grid; place-items: center; border-radius: 9px; border-width: 2px; background: #161b26; font-style: normal; font-size: 16px; line-height: 1; }
+.plus-sw.is-shape i { display: grid; place-items: center; border: 0; border-radius: 0; background: none; box-shadow: none; font-style: normal; font-size: 24px; line-height: 1; }   /* same as the Custom Shop icons: just the emoji */
