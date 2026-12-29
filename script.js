@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261229e";
+  var BUILD = "20261229f";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -6583,13 +6583,24 @@
       CHAT.items.forEach(function (m) { if (m.user_id) CHAT.who[m.user_id] = { name: m.name, avatar: m.avatar }; });
       drawChat(true); markRead();
       CHAT.stop = BE.chatSubscribe(crewId, onLive);
+      setTimeout(loadSeen, 3500);
       if (!("ontouchstart" in window)) $("#chat-in").focus();
     });
   }
   // Dec 28: 📍 share a meet or place into a crew chat. Stored as a normal message: a readable first line + a [[meet:id]] / [[place:id]] tag,
   // drawn as a card with the item's live info (no new tables). Members-only meets can only go to the hosting crew's chat.
   var SHARE_RE = /\[\[(meet|place):([^\]\s]{1,160})\]\]/;
-  function shareText(b) { return String(b || "").replace(/\s*\[\[(meet|place):[^\]]*\]\]\s*/g, " ").trim(); }
+  function shareText(b) { return String(b || "").replace(/\s*\[\[(meet|place|sys):[^\]]*\]\]\s*/g, " ").trim(); }
+  // Dec 29 (update-95): automatic posts in crew chats — 👥 pulling up, 🏁 new crew meet, 👋 joined. Drawn as a small centred line.
+  var SYS_RE = /\[\[sys:(go|meet|join)\]\]/;
+  function chatSysHtml(m, mine) {
+    var k = SYS_RE.exec(m.body || "")[1], mt = SHARE_RE.exec(m.body || ""), mid = mt && mt[1] === "meet" ? mt[2] : "";
+    var who = "<b>" + (mine ? "You" : esc(m.name || "A member")) + "</b>", e = mid ? eventById[mid] : null;
+    var title = e ? e.title : String(m.body || "").split("\n")[0].replace(/^\S+\s+(Pulling up to|New meet:)\s*/, "");
+    if (k === "go") return "👥 " + who + (mine ? " are" : " is") + " pulling up to " + (mid ? "<a href='#' data-chat-goto='meet:" + esc(mid) + "'>" + esc(title) + "</a>" : esc(title));
+    if (k === "meet") return "🏁 " + who + " posted a new meet" + (mid ? shareCardHtml("meet", mid) : "");
+    return "👋 " + who + " joined the crew";
+  }
   function chatShareBtn(kind, id) {
     if (!chatOn() || !authValid()) return "";
     return "<button class='btn sm' data-chat-share='" + kind + ":" + esc(id) + "'>💬 Send to crew</button>";
@@ -6653,7 +6664,7 @@
   function closeChat(fromPop) {
     var s = $("#chat-sheet"); if (!s || s.hidden) return;
     if (CHAT && CHAT.stop) CHAT.stop();
-    if (CHAT) markRead(true);
+    if (CHAT) { clearTimeout(CHAT.seenT); markRead(true); }
     CHAT = null; s.hidden = true; document.body.classList.remove("chat-open");
     if (!fromPop && /^#chat=/.test(location.hash)) { try { history.back(); } catch (e) {} }
     setTimeout(function () { loadChats(true); }, 600);
@@ -6668,6 +6679,7 @@
       CHAT.items.push({ id: row.id, user_id: row.user_id, body: row.body, deleted: row.deleted, at: row.created_at, name: w.name, avatar: w.avatar });
       CHAT.items.sort(function (a, b) { return a.id - b.id; });
       drawChat(nearBottom()); markRead();
+      if (CHAT.seenT) { clearTimeout(CHAT.seenT); CHAT.seenT = setTimeout(loadSeen, 4000); }
     };
     if (CHAT.who[row.user_id]) add(CHAT.who[row.user_id]);
     else BE.chatWho(row.user_id).then(function (w) { if (CHAT) CHAT.who[row.user_id] = w; add(w); });
@@ -6688,8 +6700,12 @@
     var h = CHAT.more ? "<p class='muted small chat-note'>Scroll up for older messages</p>" : "<p class='muted small chat-note'>Messages are kept for 60 days.</p>", prev = null;
     CHAT.items.forEach(function (m) {
       var mine = m.user_id && m.user_id === CHAT.me;
-      var gap = !prev || prev.user_id !== m.user_id || new Date(m.at) - new Date(prev.at) > 10 * 60000;
+      var gap = !prev || prev.user_id !== m.user_id || prev.sys || new Date(m.at) - new Date(prev.at) > 10 * 60000;
       if (!prev || new Date(m.at) - new Date(prev.at) > 30 * 60000) h += "<div class='chat-day'>" + esc(chatTime(m.at)) + "</div>";
+      if (!m.deleted && SYS_RE.test(m.body || "")) {   // automatic post (update-95)
+        h += "<div class='cm-sys' title='" + esc(chatTime(m.at)) + "'>" + chatSysHtml(m, mine) + "</div>";
+        prev = { user_id: m.user_id, at: m.at, sys: true }; return;
+      }
       var acts = m.deleted ? "" : (mine || CHAT.lead ? "<button type='button' data-chat-act='del' data-id='" + m.id + "'>Remove</button>" : "") +
         (!mine ? "<button type='button' data-chat-act='report' data-id='" + m.id + "'>Report</button>" : "");
       h += "<div class='cm" + (mine ? " mine" : "") + (gap ? " first" : "") + "'>" +
@@ -6699,8 +6715,33 @@
         (acts ? "<div class='cm-acts'><small>" + esc(chatTime(m.at)) + "</small>" + acts + "</div>" : "") + "</div></div>";
       prev = m;
     });
+    h += seenHtml();
     box.innerHTML = h;
     box.scrollTop = toBottom ? box.scrollHeight : box.scrollHeight - keep;
+  }
+  // Dec 29: 👀 "Seen by" under the latest message (like Messenger). Refreshed on open, when a message arrives, and every 30 s while open.
+  function seenHtml() {
+    if (!CHAT || !CHAT.seen || !CHAT.items.length) return "";
+    var last = CHAT.items[CHAT.items.length - 1];
+    var who = CHAT.seen.filter(function (s) { return s.read_id >= last.id && s.user_id !== CHAT.me && s.user_id !== last.user_id; });
+    if (!who.length) return "";
+    var names = who.map(function (s) { return (s.name || "Member").split(" ")[0]; });
+    var txt = names.length <= 2 ? names.join(" and ") : names.slice(0, 2).join(", ") + " and " + (names.length - 2) + " other" + (names.length > 3 ? "s" : "");
+    return "<div class='chat-seen" + (last.user_id === CHAT.me ? " mine" : "") + "'>" +
+      who.slice(0, 4).map(function (s) { return mavHtml("seen", s.avatar, s.name); }).join("") + "<span>Seen by " + esc(txt) + "</span></div>";
+  }
+  function loadSeen() {
+    if (!CHAT) return; var crew = CHAT.id;
+    clearTimeout(CHAT.seenT);
+    api({ action: "chat_seen", crew_id: crew }).then(function (r) {
+      if (!CHAT || CHAT.id !== crew || !r || !r.ok) return;
+      var before = seenHtml(); CHAT.seen = r.items || [];
+      if (seenHtml() !== before) {
+        var box = $("#chat-msgs"), old = box && box.querySelector(".chat-seen"), nb = nearBottom();
+        if (old) old.remove();
+        if (box) { box.insertAdjacentHTML("beforeend", seenHtml()); if (nb) box.scrollTop = box.scrollHeight; }
+      }
+    }).catch(function () {}).then(function () { if (CHAT && CHAT.id === crew) CHAT.seenT = setTimeout(loadSeen, 30000); });
   }
   function loadOlder() {
     if (!CHAT || !CHAT.items.length) return;
