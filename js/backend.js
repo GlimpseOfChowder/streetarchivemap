@@ -656,6 +656,7 @@
   function chatPage(d) { return rpcJ("crew_chat_page", { p_crew: d.crew_id, p_before: d.before || null }); }
   function chatSend(d) { return rpcJ("crew_chat_send", { p_crew: d.crew_id, p_body: d.body }); }
   function chatRead(d) { return rpcJ("crew_chat_read", { p_crew: d.crew_id, p_id: d.id || 0 }).then(function () { return { ok: true }; }); }
+  function chatSeen(d) { return rpcJ("crew_chat_seen", { p_crew: d.crew_id }); }   // Dec 29 (update-95)
   function chatDelete(d) { return rpcJ("crew_chat_delete", { p_id: d.id }); }
   function chatReport(d) { return rpcJ("crew_chat_report", { p_id: d.id, p_reason: d.reason || "" }); }
   // live updates for one crew chat while it's open; returns a function that stops them
@@ -1203,7 +1204,7 @@
   // Actions that only read. Anything else may change what the map shows, so the saved map copy (script.js, 2 min) is marked stale.
   var READS = {}; ("admin_counts admin_list admin_stats alerts_get crew_panel crew_rankings digest_pings_get feed feed_newest feedback_list follow_list " +
     "follow_pings_get follow_state get goal_get join_requests media_requests mine my_basics my_crews my_follows my_rsvps plook_mine plus_admin plus_orders " +
-    "profile respect_counts rotw suggestions people_search chat_list chat_page chat_send chat_read chat_delete chat_report my_album_meets updates_list whoami track_visit look_suggestions").split(" ").forEach(function (k) { READS[k] = 1; });
+    "profile respect_counts rotw suggestions people_search chat_list chat_page chat_send chat_read chat_seen chat_delete chat_report my_album_meets updates_list whoami track_visit look_suggestions").split(" ").forEach(function (k) { READS[k] = 1; });
   function call(d) {
     if (d && !READS[d.action]) { MYD = null; ADC = null; try { localStorage.setItem("sa:dirty", "1"); } catch (e) {} }
     return ready.then(function () {
@@ -1239,6 +1240,7 @@
       if (d.action === "chat_page") return chatPage(d);
       if (d.action === "chat_send") return chatSend(d);
       if (d.action === "chat_read") return chatRead(d);
+      if (d.action === "chat_seen") return chatSeen(d);
       if (d.action === "chat_delete") return chatDelete(d);
       if (d.action === "chat_report") return chatReport(d);
       if (d.action === "crew_rankings") return crewRankings();
