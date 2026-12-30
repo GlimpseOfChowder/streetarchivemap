@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261230a";
+  var BUILD = "20261230b";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -1629,10 +1629,16 @@
     if (pp && pp.isOpen() && pp._updateLayout) { pp._updateLayout(); pp._updatePosition(); if (window.innerWidth <= 700) pp._adjustPan(); }
   });
   map.on("popupclose", function () { setTimeout(function () { if (!map._popup || !map.hasLayer(map._popup)) document.body.classList.remove("pop-open"); }, 0); });
-  $("#btn-more").onclick = function () {
-    var hc = $(".hud-controls"), open = !hc.classList.contains("open");
-    hc.classList.toggle("open", open); this.setAttribute("aria-expanded", open ? "true" : "false"); this.classList.toggle("active", open);
-  };
+  function setTray(open) {
+    var hc = $(".hud-controls"), b = $("#btn-more");
+    hc.classList.toggle("open", open); b.setAttribute("aria-expanded", open ? "true" : "false"); b.classList.toggle("active", open);
+  }
+  $("#btn-more").onclick = function () { setTray(!$(".hud-controls").classList.contains("open")); };
+  // Dec 30: a yellow dot on the filter button while anything in the tray is switched off (so hidden pins are never a mystery)
+  function trayDot() { var off = $$("#hud-tray .round").some(function (b) { return !b.hidden && !b.classList.contains("active"); }); $("#btn-more").classList.toggle("has-off", off); }
+  try { new MutationObserver(trayDot).observe($("#hud-tray"), { subtree: true, attributes: true, attributeFilter: ["class", "hidden"] }); } catch (e) {}
+  map.on("click", function () { setTray(false); });
+  setTimeout(trayDot, 1500);
   map.on("popupopen", function (ev) {
     var el = ev.popup.getElement(), r = el && el.querySelector("[data-route-for]");
     if (r) showRouteLine(eventById[r.dataset.routeFor]); else hideRouteLine();

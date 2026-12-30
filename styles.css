@@ -757,7 +757,6 @@ a.mname { color: var(--text); text-decoration: none; }
 @keyframes nudge { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 
 /* ===== short screens: Facebook / Messenger in-app browser, phones in landscape ===== */
-#btn-more { display: none; }
 @media (max-height: 560px) {
   .install-banner { padding: 6px 8px 6px 10px; gap: 8px; top: calc(56px + env(safe-area-inset-top)); border-radius: 10px; }
   .install-banner img, .ib-text span { display: none; }
@@ -768,11 +767,7 @@ a.mname { color: var(--text); text-decoration: none; }
   .round svg { width: 18px; }
   .round.emo span { font-size: 16px; }
   .hud-controls { gap: 6px; }
-  #btn-more { display: grid; }
-  .hud-controls:not(.open) #btn-car, .hud-controls:not(.open) #btn-motor, .hud-controls:not(.open) #btn-meets,
-  .hud-controls:not(.open) #btn-places, .hud-controls:not(.open) #btn-turf { display: none; }
   .leaflet-popup-content { max-height: calc(100dvh - 190px); overflow-y: auto; overscroll-behavior: contain; }
-  .hud-controls.open #btn-locate, .hud-controls.open #btn-layer { display: none; }
   .hud-controls.open ~ .install-banner { display: none !important; }
   body.pop-open .hud-controls, body.pop-open .install-banner { display: none !important; }
 }
@@ -1823,3 +1818,12 @@ body:has(.modal:not([hidden])) #toasts .car-nudge { visibility: hidden; pointer-
 .chat-seen.mine { justify-content: flex-end; margin-left: 6px; }
 .chat-seen .mav.seen { width: 16px; height: 16px; font-size: 7px; }
 .chat-seen span { margin-left: 4px; }
+
+/* Dec 30: map filters (car / motor / meets / places / turf) live in a tray that slides out left of the filter button */
+.hud-more-wrap { position: relative; }
+.hud-tray { position: absolute; right: calc(100% + 8px); bottom: 0; display: none; gap: 8px; padding: 6px; border-radius: 30px;
+  background: rgba(12,14,20,.78); border: 1px solid var(--line); }
+.hud-controls.open .hud-tray { display: flex; }
+.hud-tray .round { width: 40px; height: 40px; }
+#btn-more { position: relative; }
+#btn-more.has-off::after { content: ""; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--acc); border: 2px solid #0d1016; }

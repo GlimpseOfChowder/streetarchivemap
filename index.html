@@ -32,7 +32,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&family=Audiowide&family=Orbitron:wght@700&family=Racing+Sans+One&family=Bungee&family=Rubik+Burned&family=Rubik+Dirt&family=Share+Tech+Mono&family=Russo+One&family=Righteous&family=Exo+2:ital,wght@1,800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">   <!-- Dec 27: fonts no longer hold up the first paint on slow data -->
   <noscript><link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Rajdhani:wght@500;600;700&family=Audiowide&family=Orbitron:wght@700&family=Racing+Sans+One&family=Bungee&family=Rubik+Burned&family=Rubik+Dirt&family=Share+Tech+Mono&family=Russo+One&family=Righteous&family=Exo+2:ital,wght@1,800&display=swap" rel="stylesheet"></noscript>
 
-  <link rel="stylesheet" href="styles.css?v=20261230a">
+  <link rel="stylesheet" href="styles.css?v=20261230b">
 </head>
 <body>
 
@@ -171,18 +171,22 @@
       <svg viewBox="0 0 24 24"><path d="m12 2 10 6-10 6L2 8l10-6Zm-8.3 9.9L12 17l8.3-5.1L22 13l-10 6-10-6 1.7-1.1Z"/></svg>
     </button>
     <button id="btn-skin" class="round emo" title="Shattered World map: on / off" aria-pressed="false" hidden><span>🔥</span></button>
-    <button id="btn-more" class="round" title="More map filters" aria-expanded="false">
+    <div class="hud-more-wrap">
+    <button id="btn-more" class="round" title="Map filters: car clubs, motor clubs, meets, places, turf" aria-expanded="false">
       <svg viewBox="0 0 24 24"><path d="M3 5h18v2H3V5Zm3 6h12v2H6v-2Zm3 6h6v2H9v-2Z"/></svg>
     </button>
-    <button id="btn-car" class="round active emo" title="Show / hide car clubs" aria-pressed="true"><span>🚗</span></button>
-    <button id="btn-motor" class="round active emo" title="Show / hide motor clubs" aria-pressed="true"><span>🏍️</span></button>
-    <button id="btn-meets" class="round active emo" title="Show / hide meets" aria-pressed="true"><span>🏁</span></button>
-    <button id="btn-places" class="round active" title="Show / hide places (shops, gas stations, malls…)">
+      <div class="hud-tray" id="hud-tray">
+      <button id="btn-car" class="round active emo" title="Show / hide car clubs" aria-pressed="true"><span>🚗</span></button>
+      <button id="btn-motor" class="round active emo" title="Show / hide motor clubs" aria-pressed="true"><span>🏍️</span></button>
+      <button id="btn-meets" class="round active emo" title="Show / hide meets" aria-pressed="true"><span>🏁</span></button>
+      <button id="btn-places" class="round active" title="Show / hide places (shops, gas stations, malls…)">
       <svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.6A2.6 2.6 0 1 1 12 6.4a2.6 2.6 0 0 1 0 5.2Z"/></svg>
-    </button>
-    <button id="btn-turf" class="round active" title="Show / hide turf">
+      </button>
+      <button id="btn-turf" class="round active" title="Show / hide turf">
       <svg viewBox="0 0 24 24"><path d="M3 3h8v8H3V3Zm10 0h8v8h-8V3ZM3 13h8v8H3v-8Zm10 0h8v8h-8v-8Z" opacity=".9"/></svg>
-    </button>
+      </button>
+      </div>
+    </div>
   </div>
 
   <div id="layer-name" class="layer-name"></div>
@@ -604,10 +608,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261230a"></script>
-  <script src="js/backend.js?v=20261230a"></script>
-  <script src="data/crews.js?v=20261230a"></script>
-  <script src="data/events.js?v=20261230a"></script>
+  <script src="js/config.js?v=20261230b"></script>
+  <script src="js/backend.js?v=20261230b"></script>
+  <script src="data/crews.js?v=20261230b"></script>
+  <script src="data/events.js?v=20261230b"></script>
   <div id="tip-panel" class="modal" hidden>
     <div class="modal-card tip-card" role="dialog" aria-modal="true" aria-labelledby="tip-title">
       <button class="modal-x" data-tip-close aria-label="Close">×</button>
@@ -656,7 +660,7 @@
     </div>
   </div>
   <datalist id="ph-areas"></datalist>
-  <script src="data/ph-places.js?v=20261230a"></script>
-  <script src="script.js?v=20261230a"></script>
+  <script src="data/ph-places.js?v=20261230b"></script>
+  <script src="script.js?v=20261230b"></script>
 </body>
 </html>
