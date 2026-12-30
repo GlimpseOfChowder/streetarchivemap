@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261231a";
+  var BUILD = "20261231b";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -2383,7 +2383,22 @@
     setPos: function (ll) { myPos = ll; },
     km: km, esc: esc, catOf: catOf, featsOf: featsOf, placeSpots: placeSpots,
     when: function (e) { try { return fmtFull.format(e.startD); } catch (er) { return ""; } },
-    focusMeet: focusMeet, focusPlace: function (id) { focusPlace(id); }, focusCrew: focusCrew
+    focusMeet: focusMeet, focusPlace: function (id) { focusPlace(id); }, focusCrew: focusCrew,
+    // Dec 31: 🏙️ 3D view (js/view3d.js) — same MapLibre engine the Night map already uses
+    loadGL: loadGL, attr: OFM_ATTR, thumb: thumb, toast: toast,
+    center: function () { var c = map.getCenter(); return [c.lat, c.lng]; },
+    nightStyle: function () {
+      if (NIGHT_RAW) return Promise.resolve(tuneNight(JSON.parse(NIGHT_RAW)));
+      return fetch("https://tiles.openfreemap.org/styles/dark").then(function (r) { if (!r.ok) throw new Error("style"); return r.json(); })
+        .then(function (st) { NIGHT_RAW = JSON.stringify(st); return tuneNight(st); });
+    },
+    open3d: function () {
+      if (window.SA_3D) { window.SA_3D.open(); return; }
+      var s = document.createElement("script"); s.src = "js/view3d.js?v=" + BUILD;
+      s.onload = function () { if (window.SA_3D) window.SA_3D.open(); };
+      s.onerror = function () { toast("Couldn't open the 3D view", "Check your connection and try again."); };
+      document.head.appendChild(s);
+    }
   };
   var radarLoading = false;
   if ($("#btn-radar")) $("#btn-radar").onclick = function () {
