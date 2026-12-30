@@ -26,6 +26,12 @@
     ".v3-pin{display:flex;flex-direction:column;align-items:center;cursor:pointer;--c:#ffd400}" +
     ".v3-head{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#10141c;border:2.5px solid var(--c);box-shadow:0 0 12px var(--c);font-size:20px;overflow:hidden}" +
     ".v3-head img{width:100%;height:100%;object-fit:cover}" +
+    // map skins (Dec 31): Free Roam = game-style blips; Shattered World = orange / gold glow
+    "#v3d.v3-fr .v3-head{background:var(--c);border-color:#fff;box-shadow:0 0 0 1.5px #14171b,0 2px 6px rgba(0,0,0,.7)}#v3d.v3-fr .v3-head path{fill:#14171b}" +
+    "#v3d.v3-fr .v3-beam{background:linear-gradient(#fff,transparent);box-shadow:none;opacity:.6}#v3d.v3-fr .v3-base{border-color:#fff}" +
+    "#v3d.v3-fr .v3-tag{background:#fff;border-color:#14171b}#v3d.v3-fr .v3-ini{color:#14171b}" +
+    "#v3d.v3-sw .v3-head{box-shadow:0 0 14px #ff6a00}#v3d.v3-sw .v3-beam{box-shadow:0 0 10px #ff6a00}" +
+    "#v3d.v3-gold .v3-head{box-shadow:0 0 14px #f5c542}#v3d.v3-gold .v3-beam{box-shadow:0 0 10px #f5c542}" +
     ".v3-beam{width:4px;height:70px;background:linear-gradient(var(--c),transparent);opacity:.85;box-shadow:0 0 10px var(--c)}" +
     ".v3-base{width:20px;height:7px;border-radius:50%;border:1.5px solid var(--c);margin-top:-2px;opacity:.8}" +
     ".v3-name{margin-bottom:3px;padding:2px 7px;border-radius:7px;background:rgba(13,16,22,.88);color:#e9ecf2;font-size:12px;font-weight:700;white-space:nowrap;max-width:230px;overflow:hidden;text-overflow:ellipsis;display:none}" +
@@ -225,7 +231,7 @@
       var under = road ? road.id : before;
       map.addSource("sa-turfs", { type: "geojson", data: g.area });
       map.addLayer({ id: "sa-turf-fill", type: "fill", source: "sa-turfs", filter: ["==", ["get", "p"], 1], paint: { "fill-color": ["get", "c"], "fill-opacity": 0.07 } }, under);
-      map.addLayer({ id: "sa-turf-glow", type: "line", source: "sa-turfs", paint: { "line-color": ["get", "c"], "line-width": 10, "line-blur": 8, "line-opacity": 0.45 } }, before);
+      map.addLayer({ id: "sa-turf-glow", type: "line", source: "sa-turfs", paint: { "line-color": SKIN3D[skinK].glow || ["get", "c"], "line-width": 10, "line-blur": 8, "line-opacity": 0.45 } }, before);
       map.addLayer({ id: "sa-turf-edge", type: "line", source: "sa-turfs", filter: ["==", ["get", "p"], 1], paint: { "line-color": ["get", "c"], "line-width": 1.6, "line-opacity": 0.9 } }, before);
       if (WALL) {
         map.addSource("sa-turf-wall", { type: "geojson", data: g.wall });
@@ -299,8 +305,17 @@
     else me.setLngLat([ll[1], ll[0]]);
   }
 
+  // Dec 31 (20261231q): map skins in 3D. The map colours already come from A.nightStyle() (same skinTune as the main map);
+  // this adds the parts the 3D view draws itself: building colour, sky, pin style and the turf glow colour.
+  //   3 = 🎮 Free Roam: grey game-map buildings, round game-style blips (solid colour, white rim, dark icon)
+  //   1 = 🔥 Shattered World · Before: indigo buildings, orange glows · 2 = 👑 After: black-gold buildings, gold glows
+  var SKIN3D = { 0: { bld: "#2a303b", sky: "#0d0e11" }, 1: { bld: "#1b2745", sky: "#070b18", glow: "#ff6a00" }, 2: { bld: "#27231a", sky: "#080705", glow: "#f5c542" }, 3: { bld: "#59606a", sky: "#2b2f34" } };
+  var skinK = 0;
   function open(target) {   // target (optional): { at:[lat,lng], kind, id } — opened from a popup's 🏙️ 3D button
     target = target && target.at ? target : null;
+    var sk = A.skin ? A.skin() : null; skinK = sk && SKIN3D[sk.k] ? sk.k : 0;
+    el.classList.toggle("v3-fr", skinK === 3); el.classList.toggle("v3-sw", skinK === 1); el.classList.toggle("v3-gold", skinK === 2);
+    el.style.background = SKIN3D[skinK].sky;
     el.hidden = false; heading = null; follow = !target; touched = !!target; document.body.classList.add("v3-open");
     try { q("#v3-warn").hidden = !!localStorage.getItem("sa:v3warn"); } catch (er) {}
     q("#v3-hint").textContent = "Loading the 3D map…";
@@ -318,7 +333,7 @@
           LY.forEach(function (l, i) { if (l.type === "line" && /transportation/.test(l["source-layer"] || "")) lastRoad = i; });
           var firstLabel = LY.filter(function (l, i) { return l.type === "symbol" && i > lastRoad; })[0];
           map.addLayer({ id: "sa-3d-buildings", type: "fill-extrusion", source: "openmaptiles", "source-layer": "building", minzoom: 13,
-            paint: { "fill-extrusion-color": "#2a303b", "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],
+            paint: { "fill-extrusion-color": SKIN3D[skinK].bld, "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],
               "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-opacity": 0.9 } }, firstLabel && firstLabel.id);
         } catch (er) {}
         addTurfs(map.getLayer("sa-3d-buildings") ? "sa-3d-buildings" : undefined);
