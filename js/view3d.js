@@ -312,7 +312,11 @@
       } catch (er) { close(); if (A.openRadar) A.openRadar(); else A.toast("3D isn't available on this phone", ""); return; }
       map.on("load", function () {
         try {   // 3D buildings from the same OpenFreeMap data (only where the map has building heights)
-          var firstLabel = (map.getStyle().layers || []).filter(function (l) { return l.type === "symbol"; })[0];
+          // Dec 31 (20261231o): buildings, light wall + turf glow go ABOVE every road/rail line (the style's first label,
+          // "water_name", sits below the roads, so roads used to draw over the floating ring), and under the road names.
+          var LY = map.getStyle().layers || [], lastRoad = -1;
+          LY.forEach(function (l, i) { if (l.type === "line" && /transportation/.test(l["source-layer"] || "")) lastRoad = i; });
+          var firstLabel = LY.filter(function (l, i) { return l.type === "symbol" && i > lastRoad; })[0];
           map.addLayer({ id: "sa-3d-buildings", type: "fill-extrusion", source: "openmaptiles", "source-layer": "building", minzoom: 13,
             paint: { "fill-extrusion-color": "#2a303b", "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],
               "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-opacity": 0.9 } }, firstLabel && firstLabel.id);
