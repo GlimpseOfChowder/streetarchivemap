@@ -145,7 +145,7 @@
     el.hidden = false; heading = null; sub();
     // listen right away (Android); only offer "Turn on compass" if nothing arrives and the browser wants a permission tap (iPhone)
     needPerm = false; startCompass();
-    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function")
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function" && ("ontouchstart" in window))   // phones only — computers have no compass
       setTimeout(function () { if (heading === null && !el.hidden) { needPerm = true; sub(); } }, 1200);
     var known = A.data().pos;
     if (known) gotPos(known);
