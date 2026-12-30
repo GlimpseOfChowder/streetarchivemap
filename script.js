@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261231j";
+  var BUILD = "20261231k";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -701,6 +701,28 @@
     return "url(#" + id + ")";
   }
 
+  // Dec 31: a turf's Crew Plus look as a standalone SVG picture (same artwork as the main map), for the 🏙️ 3D view.
+  // W x H px; poly = [[x,y],...] in px for polygon turfs (else a circle filling the picture). Returns { svg, anim } or null.
+  var L3_SEQ = 0;
+  function lookSvg(i, W, H, poly) {
+    var t = turfs[i]; if (!t || !t._l3) return null;
+    var keep = defs, tmp = document.createElementNS(svgNS, "defs"), st;
+    defs = tmp;
+    try { st = plusTurf("l3d" + (++L3_SEQ) + "-", t._l3.c, t._l3.k); } catch (e) { st = null; } finally { defs = keep; }
+    if (!st) return null;
+    var k = W / 320, wgt = (st.weight || 0) * k, pad = wgt / 2 + 1, sh = SHAPES[t._l3.k] || /turf-fr-meet/.test(st.className || "");
+    var geo = poly ? "<path d='M" + poly.map(function (p) { return p[0].toFixed(1) + " " + p[1].toFixed(1); }).join("L") + "Z'"
+                   : "<circle cx='" + W / 2 + "' cy='" + H / 2 + "' r='" + (Math.min(W, H) / 2 - pad) + "'";
+    var xs = new XMLSerializer(), d = "";
+    for (var n = tmp.firstChild; n; n = n.nextSibling) d += xs.serializeToString(n);
+    var dash = st.dashArray ? " stroke-dasharray='" + String(st.dashArray).split(/[ ,]+/).map(function (v) { return (+v * k).toFixed(1); }).join(" ") + "'" : "";
+    var svg = "<svg xmlns='" + svgNS + "' width='" + W + "' height='" + H + "' viewBox='0 0 " + W + " " + H + "'>" +
+      "<style>text{font-family:Rajdhani,Arial Narrow,sans-serif}</style><defs>" + d + "</defs>" +
+      (sh ? "" : geo + " fill='#0b0d12' fill-opacity='0.45'/>") +   // the dark backing disc the main map puts under Plus turfs (lighter here)
+      geo + " fill='" + (st.fillColor || "none") + "' fill-opacity='" + (st.fillOpacity == null ? 1 : st.fillOpacity) + "'" +
+      (wgt ? " stroke='" + st.color + "' stroke-width='" + wgt.toFixed(1) + "' stroke-opacity='" + (st.opacity == null ? 1 : st.opacity) + "'" + dash : " stroke='none'") + "/></svg>";
+    return { svg: svg, anim: /<animate/.test(d), shape: !!sh, edge: /^#/.test(st.color || "") ? st.color : t._l3.c.color };
+  }
   function svgEl(tag, attrs, parent) { var e = document.createElementNS(svgNS, tag); Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); }); if (parent) parent.appendChild(e); return e; }
   function plusTurf(id, c, look) {
     var col = c.color, c2 = c.plus.color2, st = look || c.plus.style;
@@ -1074,17 +1096,19 @@
     };
     // Crew Plus look on a crew's own turf (shared spots keep the normal mixed stripes so nobody takes them over)
     var solo = t.crews.length === 1 ? t.crews[0] : null;
-    if (solo && solo.plus) Object.assign(style, plusTurf("plus-" + i, solo, lookOf(t, solo)));
+    t._l3 = null;   // Dec 31: the look this turf wears, for the 🏙️ 3D view (lookSvg)
+    if (solo && solo.plus) { Object.assign(style, plusTurf("plus-" + i, solo, lookOf(t, solo))); t._l3 = { c: solo, k: lookOf(t, solo) }; }
     if (solo && SHAPE_TEST && SHAPES[SHAPE_TEST]) Object.assign(style, plusTurf("shp-" + i, { id: solo.id, name: solo.name, area: solo.area, founded: solo.founded, color: solo.color, plus: { style: SHAPE_TEST, color2: solo.color } }, SHAPE_TEST));
     var frT = solo && TRIAL[solo.id] ? solo : null;   // update-86: Free Roam turf trial (any crew, until Jan 2)
-    if (frT) Object.assign(style, plusTurf("fr-" + i, { id: solo.id, color: solo.color, plus: { style: "freeroam", color2: solo.color } }, "freeroam"));
+    if (frT) { Object.assign(style, plusTurf("fr-" + i, { id: solo.id, color: solo.color, plus: { style: "freeroam", color2: solo.color } }, "freeroam")); t._l3 = { c: { id: solo.id, color: solo.color, plus: { style: "freeroam", color2: solo.color } }, k: "freeroam" }; }
     var evT = !EVENT_EMERALD ? null : solo ? evLookOf(solo) : sharedEvLook(t.crews);   // shared turfs: see sharedEvLook
     var evAll = EVENT_EMERALD && !solo ? sharedEvPicks(t.crews) : [], evStyles = null;
     if (evAll.length > 1) {   // Dec 17: crews on a shared turf picked different looks -> the turf takes turns showing each one
       evStyles = evAll.map(function (k, j) { return plusTurf("ev-" + i + "-" + j, { color: colors[0], plus: { style: k, color2: "#3ddc84" } }, k); });
+      t._l3 = { c: { color: colors[0], plus: { style: evAll[0], color2: "#3ddc84" } }, k: evAll[0] };
       evT = null; Object.assign(style, evStyles[0]);
     }
-    if (evT) Object.assign(style, plusTurf("ev-" + i, { color: colors[0], plus: { style: evT, color2: "#3ddc84" } }, evT));   // event: every turf
+    if (evT) { Object.assign(style, plusTurf("ev-" + i, { color: colors[0], plus: { style: evT, color2: "#3ddc84" } }, evT)); t._l3 = { c: { color: colors[0], plus: { style: evT, color2: "#3ddc84" } }, k: evT }; }   // event: every turf
     var shape = t.center ? L.circle(t.center, Object.assign({ radius: t.radius }, style))
                          : L.polygon(t.polygon, style);
     var turfPopOpts = { maxWidth: Math.min(300, window.innerWidth - 50), maxHeight: Math.max(260, Math.round(window.innerHeight * 0.62)), autoPanPaddingTopLeft: [12, 80], autoPanPaddingBottomRight: [12, 90] };
@@ -2400,9 +2424,11 @@
     focusMeet: focusMeet, focusPlace: function (id) { focusPlace(id); }, focusCrew: focusCrew,
     // Dec 31: 🏙️ 3D view (js/view3d.js) — same MapLibre engine the Night map already uses
     loadGL: loadGL, attr: OFM_ATTR, thumb: thumb, toast: toast,
-    turfs: function () {   // Dec 31: simple turf outlines for the 3D view (crew colour only, no Crew Plus looks)
-      return turfs.map(function (t) { return { center: t.center, radius: t.radius, polygon: t.polygon, color: (t.crews[0] && t.crews[0].color) || "#ff3b3b" }; });
+    turfs: function () {   // Dec 31: turf outlines for the 3D view; i = index for lookSvg, look = Crew Plus look key (or null)
+      return turfs.map(function (t, i) { return { i: i, center: t.center, radius: t.radius, polygon: t.polygon, color: (t.crews[0] && t.crews[0].color) || "#ff3b3b",
+        look: t._l3 ? t._l3.k : null, shape: !!(t._l3 && (SHAPES[t._l3.k] || (t._l3.k === "freeroam" && t._l3.c.id && frMeetDay(t._l3.c.id)))) }; });
     },
+    lookSvg: lookSvg,
     center: function () { var c = map.getCenter(); return [c.lat, c.lng]; },
     nightStyle: function () {
       if (NIGHT_RAW) return Promise.resolve(tuneNight(JSON.parse(NIGHT_RAW)));
