@@ -34,6 +34,7 @@
     ".v3-me i{position:absolute;left:23px;top:23px;width:14px;height:14px;border-radius:50%;background:#3d8bff;border:2px solid #fff;box-shadow:0 0 0 6px rgba(61,139,255,.25)}" +
     ".v3-me b{position:absolute;left:0;top:0;width:60px;height:60px;background:conic-gradient(from -25deg,rgba(61,139,255,.55) 0 50deg,transparent 50deg);border-radius:50%;-webkit-mask:radial-gradient(circle,transparent 9px,#000 10px);mask:radial-gradient(circle,transparent 9px,#000 10px);display:none}" +
     ".v3-me.dir b{display:block}" +
+    ".v3-tag{position:absolute;top:-6px;right:-12px;width:22px;height:22px;border-radius:50%;background:#10141c;border:2px solid var(--c);display:grid;place-items:center;font-size:12px}" +
     ".v3-ini{font-size:14px;font-weight:800;color:#e9ecf2}.v3-hw{position:relative}.v3-more{position:absolute;top:-4px;right:-12px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#ffd400;color:#111;font-size:11px;font-weight:800;display:grid;place-items:center;border:2px solid #10141c}" +
     "#v3d .v3-pick{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,calc(100% - 32px));background:rgba(13,16,22,.97);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;color:#e9ecf2}" +
     "#v3d .v3-pick[hidden]{display:none}#v3d .v3-pick b{font-size:15px}" +
@@ -68,7 +69,9 @@
     d.places.forEach(function (p) {
       var f = A.featsOf(p), lo = f.indexOf("lowered") > -1 && !!LOW_CATS[p.category], ev = f.indexOf("ev") > -1;
       A.placeSpots(p).forEach(function (s) {
-        out.push({ k: "place", lo: lo, ev: ev, id: p.id, name: p.name, at: s, icon: lo ? "🛞" : ev ? "⚡" : "📍", c: lo ? COL.lowered : ev ? COL.ev : COL.place });
+        // Dec 31: the place's own category icon (gas pump, droplet, wrench…) in its category colour, like the normal map
+        var cat = A.catOf(p);
+        out.push({ k: "place", lo: lo, ev: ev, id: p.id, name: p.name, at: s, svg: cat.icon, c: cat.color || COL.place, tag: lo ? "🛞" : ev ? "⚡" : "" });
       });
     });
     d.crews.forEach(function (c) { if (c._pos) out.push({ k: "crew", id: c.id, name: c.name, at: c._pos, logo: c.logo, c: c.color || "#ff3b3b" }); });
@@ -102,8 +105,9 @@
     grouped().forEach(function (it) {
       var d = document.createElement("div"); d.className = "v3-pin " + it.k; d.style.setProperty("--c", it.c); d.title = it.name;
       d.innerHTML = "<span class='v3-name'>" + esc(it.name) + "</span><div class='v3-hw'><div class='v3-head'>" +
-        (it.logo ? "<img src='" + esc(A.thumb(it.logo)) + "' alt=''>" : it.icon || "<b class='v3-ini'>" + esc(String(it.name || "?").split(/\s+/).map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase()) + "</b>") + "</div>" +
-        (it.group && it.group.length > 1 ? "<span class='v3-more'>+" + (it.group.length - 1) + "</span>" : "") + "</div><div class='v3-beam'></div><div class='v3-base'></div>";
+        (it.logo ? "<img src='" + esc(A.thumb(it.logo)) + "' alt=''>" : it.svg ? "<svg viewBox='0 0 24 24' width='24' height='24'><path fill='" + esc(it.c) + "' d='" + esc(it.svg) + "'/></svg>" : it.icon || "<b class='v3-ini'>" + esc(String(it.name || "?").split(/\s+/).map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase()) + "</b>") + "</div>" +
+        (it.group && it.group.length > 1 ? "<span class='v3-more'>+" + (it.group.length - 1) + "</span>" : "") +
+        (it.tag ? "<span class='v3-tag'>" + it.tag + "</span>" : "") + "</div><div class='v3-beam'></div><div class='v3-base'></div>";
       d.addEventListener("click", function (ev) {
         ev.stopPropagation();
         if (it.group && it.group.length > 1) { pick(it.group); return; }
