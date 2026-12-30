@@ -213,15 +213,16 @@
     else me.setLngLat([ll[1], ll[0]]);
   }
 
-  function open() {
-    el.hidden = false; heading = null; follow = true; touched = false; document.body.classList.add("v3-open");
+  function open(target) {   // target (optional): { at:[lat,lng], kind, id } — opened from a popup's 🏙️ 3D button
+    target = target && target.at ? target : null;
+    el.hidden = false; heading = null; follow = !target; touched = !!target; document.body.classList.add("v3-open");
     try { q("#v3-warn").hidden = !!localStorage.getItem("sa:v3warn"); } catch (er) {}
     q("#v3-hint").textContent = "Loading the 3D map…";
-    var start = A.data().pos || A.center();
+    var start = target ? target.at : (A.data().pos || A.center());
     A.loadGL().then(function () { return A.nightStyle(); }).then(function (style) {
       if (el.hidden) return;
       try {
-        map = new maplibregl.Map({ container: "v3-map", style: style, center: [start[1], start[0]], zoom: 15.5, pitch: 62, bearing: 0, maxPitch: 75, attributionControl: false });
+        map = new maplibregl.Map({ container: "v3-map", style: style, center: [start[1], start[0]], zoom: target ? 16.4 : 15.5, pitch: 62, bearing: 0, maxPitch: 75, attributionControl: false });
       } catch (er) { close(); if (A.openRadar) A.openRadar(); else A.toast("3D isn't available on this phone", ""); return; }
       map.on("load", function () {
         try {   // 3D buildings from the same OpenFreeMap data (only where the map has building heights)
