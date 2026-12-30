@@ -59,7 +59,9 @@
       out.push({ kind: "meet", id: e.id, name: e.title, sub: "🏁 " + A.when(e) + (e.place ? " · " + e.place : ""), at: e.coords });
     });
     d.places.forEach(function (p) {
-      var f = A.featsOf(p), lo = f.indexOf("lowered") > -1, ev = f.indexOf("ev") > -1;
+      // 🛞 Lowered filter: only malls, food spots, coffee shops and gas stations (Dec 31 — Marc)
+      var LOW_CATS = { mall: 1, food: 1, cafe: 1, gas: 1 };
+      var f = A.featsOf(p), lo = f.indexOf("lowered") > -1 && !!LOW_CATS[p.category], ev = f.indexOf("ev") > -1;
       var spots = A.placeSpots(p), best = spots[0], bd = Infinity;
       spots.forEach(function (s) { var k = A.km(pos, s); if (k < bd) { bd = k; best = s; } });
       var tags = (lo ? "🛞 Lowered-friendly · " : "") + (ev ? "⚡ EV charging · " : "");
