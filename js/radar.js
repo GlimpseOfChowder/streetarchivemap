@@ -17,6 +17,7 @@
     "#radar .rd-top{display:flex;align-items:center;gap:10px;padding:14px 16px 8px}" +
     "#radar .rd-top b{font-size:17px;flex:1}" +
     "#radar .rd-x{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--text);font-size:20px;cursor:pointer}" +
+    "#radar .rd-3d{border:1px solid rgba(255,212,0,.5);background:rgba(255,212,0,.1);color:#ffd400;border-radius:99px;padding:7px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}" +
     "#radar .rd-sub{padding:0 16px;font-size:12px;color:var(--muted)}" +
     "#radar .rd-sub button{background:none;border:0;color:var(--acc);font:inherit;font-weight:700;cursor:pointer;padding:0}" +
     "#radar .rd-dial{position:relative;width:240px;height:240px;margin:8px auto 4px}" +
@@ -40,7 +41,7 @@
   document.head.appendChild(css);
 
   var el = document.createElement("div"); el.id = "radar"; el.hidden = true; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Nearby");
-  el.innerHTML = "<div class='rd-card'><div class='rd-top'><b>🧭 Nearby</b><button type='button' class='rd-x' data-rd-x aria-label='Close'>×</button></div>" +
+  el.innerHTML = "<div class='rd-card'><div class='rd-top'><b>🧭 Nearby</b><button type='button' class='rd-3d' data-rd-3d>🏙️ 3D view</button><button type='button' class='rd-x' data-rd-x aria-label='Close'>×</button></div>" +
     "<div class='rd-sub' id='rd-sub'>Finding you…</div><div class='rd-dial' id='rd-dial'></div>" +
     "<div class='rd-chips' id='rd-range'></div><div class='rd-chips' id='rd-filter'></div><div class='rd-list' id='rd-list'></div></div>";
   document.body.appendChild(el);
@@ -163,6 +164,7 @@
   }
   el.addEventListener("click", function (e) {
     if (e.target === el || e.target.closest("[data-rd-x]")) { close(); return; }
+    if (e.target.closest("[data-rd-3d]")) { close(); A.open3d && A.open3d(); return; }
     var r = e.target.closest("[data-rd-range]"); if (r) { range = +r.dataset.rdRange; draw(); return; }
     var f = e.target.closest("[data-rd-filter]"); if (f) { filter = f.dataset.rdFilter; draw(); return; }
     if (e.target.closest("[data-rd-perm]")) {

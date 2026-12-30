@@ -1,0 +1,156 @@
+/* Street Archive — 🏙️ 3D view (Dec 31, 2026)
+   Opened from the 🧭 Nearby panel. A tilted MapLibre map (the same engine + OpenFreeMap style the Night map uses) with
+   3D buildings and floating "beam" pins for meets, places and crews. No turfs here — the normal map keeps those.
+   Turns with the phone's compass when "Follow my phone" is on. Reads data through window.SA_APP; no database calls. */
+(function () {
+  "use strict";
+  var A = window.SA_APP; if (!A) return;
+  var esc = A.esc, map = null, markers = [], me = null, filter = "all", heading = null, follow = true, raf = 0, watch = null, pos = null;
+  var COL = { meet: "#ffd400", lowered: "#5dcaa5", ev: "#7f9cff", place: "#9aa3b5" };
+  var LOW_CATS = { mall: 1, food: 1, cafe: 1, gas: 1 };
+
+  var css = document.createElement("style");
+  css.textContent =
+    "#v3d{position:fixed;inset:0;z-index:3200;background:#0d0e11}#v3d[hidden]{display:none}" +
+    "#v3d .v3-map{position:absolute;inset:0}" +
+    "#v3d .v3-top{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:linear-gradient(#0d0e11ee,#0d0e1100);pointer-events:none}" +
+    "#v3d .v3-top>*{pointer-events:auto}" +
+    "#v3d .v3-btn{height:40px;min-width:40px;border-radius:20px;border:1px solid rgba(255,255,255,.14);background:rgba(13,16,22,.9);color:#e9ecf2;font:inherit;font-size:13px;font-weight:700;padding:0 14px;cursor:pointer}" +
+    "#v3d .v3-btn.on{border-color:#ffd400;color:#ffd400}" +
+    "#v3d .v3-title{flex:1;font-weight:800;font-size:15px;color:#e9ecf2;text-shadow:0 1px 4px #000}" +
+    "#v3d .v3-bot{position:absolute;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(#0d0e1100,#0d0e11ee);display:flex;flex-direction:column;gap:6px}" +
+    "#v3d .v3-chips{display:flex;gap:6px;flex-wrap:wrap}" +
+    "#v3d .v3-chips button{border:1px solid rgba(255,255,255,.14);background:rgba(13,16,22,.9);color:#e9ecf2;border-radius:99px;padding:6px 12px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}" +
+    "#v3d .v3-chips button.on{border-color:#ffd400;color:#ffd400}" +
+    "#v3d .v3-hint{font-size:11px;color:rgba(233,236,242,.55)}#v3d .v3-hint a{color:inherit}" +
+    ".v3-pin{display:flex;flex-direction:column;align-items:center;cursor:pointer;--c:#ffd400}" +
+    ".v3-head{width:44px;height:50px;display:grid;place-items:center;background:#10141c;border:2px solid var(--c);clip-path:polygon(50% 0,100% 22%,100% 74%,50% 100%,0 74%,0 22%);font-size:20px;overflow:hidden}" +
+    ".v3-head img{width:100%;height:100%;object-fit:cover}" +
+    ".v3-beam{width:4px;height:70px;background:linear-gradient(var(--c),transparent);opacity:.85;box-shadow:0 0 10px var(--c)}" +
+    ".v3-base{width:20px;height:7px;border-radius:50%;border:1.5px solid var(--c);margin-top:-2px;opacity:.8}" +
+    ".v3-name{margin-bottom:3px;padding:2px 7px;border-radius:7px;background:rgba(13,16,22,.88);color:#e9ecf2;font-size:12px;font-weight:700;white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis;display:none}" +
+    "#v3d.near .v3-name,.v3-pin.meet .v3-name{display:block}" +
+    ".v3-me{width:60px;height:60px;position:relative}" +
+    ".v3-me i{position:absolute;left:23px;top:23px;width:14px;height:14px;border-radius:50%;background:#3d8bff;border:2px solid #fff;box-shadow:0 0 0 6px rgba(61,139,255,.25)}" +
+    ".v3-me b{position:absolute;left:0;top:0;width:60px;height:60px;background:conic-gradient(from -25deg,rgba(61,139,255,.55) 0 50deg,transparent 50deg);border-radius:50%;-webkit-mask:radial-gradient(circle,transparent 9px,#000 10px);mask:radial-gradient(circle,transparent 9px,#000 10px);display:none}" +
+    ".v3-me.dir b{display:block}";
+  document.head.appendChild(css);
+
+  var el = document.createElement("div"); el.id = "v3d"; el.hidden = true; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "3D view");
+  el.innerHTML = "<div class='v3-map' id='v3-map'></div>" +
+    "<div class='v3-top'><button class='v3-btn' data-v3-x aria-label='Close'>✕</button><span class='v3-title'>🏙️ 3D view</span>" +
+    "<button class='v3-btn' data-v3-follow>🧭 Follow my phone</button></div>" +
+    "<div class='v3-bot'><div class='v3-chips' id='v3-chips'></div><div class='v3-hint' id='v3-hint'></div></div>";
+  document.body.appendChild(el);
+  function q(s) { return el.querySelector(s); }
+
+  function items() {
+    var d = A.data(), out = [];
+    d.meets.forEach(function (e) { out.push({ k: "meet", id: e.id, name: e.title, at: e.coords, icon: "🏁", c: COL.meet }); });
+    d.places.forEach(function (p) {
+      var f = A.featsOf(p), lo = f.indexOf("lowered") > -1 && !!LOW_CATS[p.category], ev = f.indexOf("ev") > -1;
+      A.placeSpots(p).forEach(function (s) {
+        out.push({ k: "place", lo: lo, ev: ev, id: p.id, name: p.name, at: s, icon: lo ? "🛞" : ev ? "⚡" : "📍", c: lo ? COL.lowered : ev ? COL.ev : COL.place });
+      });
+    });
+    d.crews.forEach(function (c) { if (c._pos) out.push({ k: "crew", id: c.id, name: c.name, at: c._pos, logo: c.logo, c: c.color || "#ff3b3b" }); });
+    return out.filter(function (it) {
+      return filter === "all" || (filter === "meet" && it.k === "meet") || (filter === "lowered" && it.lo) || (filter === "ev" && it.ev) ||
+        (filter === "place" && it.k === "place") || (filter === "crew" && it.k === "crew");
+    });
+  }
+  function drawPins() {
+    markers.forEach(function (m) { m.remove(); }); markers = [];
+    items().forEach(function (it) {
+      var d = document.createElement("div"); d.className = "v3-pin " + it.k; d.style.setProperty("--c", it.c); d.title = it.name;
+      d.innerHTML = "<span class='v3-name'>" + esc(it.name) + "</span><div class='v3-head'>" +
+        (it.logo ? "<img src='" + esc(A.thumb(it.logo)) + "' alt=''>" : it.icon) + "</div><div class='v3-beam'></div><div class='v3-base'></div>";
+      d.addEventListener("click", function (ev) {
+        ev.stopPropagation(); close();
+        setTimeout(function () { if (it.k === "meet") A.focusMeet(it.id); else if (it.k === "crew") A.focusCrew(it.id); else A.focusPlace(it.id); }, 150);
+      });
+      markers.push(new maplibregl.Marker({ element: d, anchor: "bottom" }).setLngLat([it.at[1], it.at[0]]).addTo(map));
+    });
+    q("#v3-chips").innerHTML = [["all", "All"], ["meet", "🏁 Meets"], ["lowered", "🛞 Lowered"], ["ev", "⚡ Chargers"], ["place", "📍 Places"], ["crew", "🚩 Crews"]].map(function (f) {
+      return "<button data-v3-f='" + f[0] + "' class='" + (f[0] === filter ? "on" : "") + "'>" + f[1] + "</button>"; }).join("");
+  }
+  function hint() {
+    q("#v3-hint").innerHTML = (heading === null ? "Drag to look around · two fingers to tilt or turn · pinch to zoom" : follow ? "Turn your phone to look around · pinch to zoom" : "Drag to look around · tap 🧭 to follow your phone") +
+      " · " + A.attr;
+    var b = q("[data-v3-follow]"); b.classList.toggle("on", follow && heading !== null); b.hidden = heading === null && !needPerm();
+  }
+  function needPerm() { return !!(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function" && ("ontouchstart" in window)); }
+
+  // compass → map bearing (smoothed)
+  function onOrient(e) {
+    var h = null;
+    if (typeof e.webkitCompassHeading === "number") h = e.webkitCompassHeading;
+    else if (e.absolute && typeof e.alpha === "number") h = 360 - e.alpha;
+    if (h === null) return;
+    var first = heading === null; heading = h; if (first) hint();
+    if (!raf) raf = requestAnimationFrame(tick);
+  }
+  function tick() {
+    raf = 0; if (!map) return;
+    if (me) me.getElement().classList.toggle("dir", heading !== null);
+    if (me && heading !== null) me.getElement().querySelector("b").style.transform = "rotate(" + (heading - map.getBearing()) + "deg)";
+    if (!follow || heading === null) return;
+    var b = map.getBearing(), diff = ((heading - b + 540) % 360) - 180;
+    if (Math.abs(diff) > 0.5) { map.setBearing(b + diff * 0.25); raf = requestAnimationFrame(tick); }
+  }
+  function startCompass() { window.addEventListener("ondeviceorientationabsolute" in window ? "deviceorientationabsolute" : "deviceorientation", onOrient); }
+  function stopCompass() { window.removeEventListener("deviceorientationabsolute", onOrient); window.removeEventListener("deviceorientation", onOrient); }
+
+  function setMe(ll) {
+    pos = ll; A.setPos(ll);
+    if (!me) { var d = document.createElement("div"); d.className = "v3-me"; d.innerHTML = "<b></b><i></i>"; me = new maplibregl.Marker({ element: d }).setLngLat([ll[1], ll[0]]).addTo(map); }
+    else me.setLngLat([ll[1], ll[0]]);
+  }
+
+  function open() {
+    el.hidden = false; heading = null; follow = true; document.body.classList.add("v3-open");
+    q("#v3-hint").textContent = "Loading the 3D map…";
+    var start = A.data().pos || A.center();
+    A.loadGL().then(function () { return A.nightStyle(); }).then(function (style) {
+      if (el.hidden) return;
+      try {
+        map = new maplibregl.Map({ container: "v3-map", style: style, center: [start[1], start[0]], zoom: 15.5, pitch: 62, bearing: 0, maxPitch: 75, attributionControl: false });
+      } catch (er) { close(); A.toast("3D isn't available on this phone", "Your browser doesn't support 3D maps."); return; }
+      map.on("load", function () {
+        try {   // 3D buildings from the same OpenFreeMap data (only where the map has building heights)
+          var firstLabel = (map.getStyle().layers || []).filter(function (l) { return l.type === "symbol"; })[0];
+          map.addLayer({ id: "sa-3d-buildings", type: "fill-extrusion", source: "openmaptiles", "source-layer": "building", minzoom: 13,
+            paint: { "fill-extrusion-color": "#2a303b", "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],
+              "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-opacity": 0.9 } }, firstLabel && firstLabel.id);
+        } catch (er) {}
+        drawPins(); if (A.data().pos) setMe(A.data().pos);
+      });
+      map.on("zoom", function () { el.classList.toggle("near", map.getZoom() >= 14.5); });
+      map.on("dragstart", function () { if (follow && heading !== null) { follow = false; hint(); } });
+      startCompass(); hint();
+      if (navigator.geolocation) watch = navigator.geolocation.watchPosition(function (p) {
+        var ll = [p.coords.latitude, p.coords.longitude], firstFix = !pos;
+        if (map) { setMe(ll); if (firstFix && !A.data().pos) map.jumpTo({ center: [ll[1], ll[0]] }); }
+      }, function () {}, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+    }).catch(function () { close(); A.toast("Couldn't load the 3D map", "Check your connection and try again."); });
+  }
+  function close() {
+    el.hidden = true; document.body.classList.remove("v3-open"); stopCompass();
+    if (watch !== null && navigator.geolocation) navigator.geolocation.clearWatch(watch); watch = null;
+    markers = []; me = null; pos = null;
+    if (map) { try { map.remove(); } catch (er) {} map = null; }   // free the phone's graphics memory
+  }
+  el.addEventListener("click", function (e) {
+    if (e.target.closest("[data-v3-x]")) { close(); return; }
+    var f = e.target.closest("[data-v3-f]"); if (f) { filter = f.dataset.v3F; if (map) drawPins(); return; }
+    if (e.target.closest("[data-v3-follow]")) {
+      if (heading === null && needPerm()) {
+        DeviceOrientationEvent.requestPermission().then(function () { stopCompass(); startCompass(); follow = true; hint(); }).catch(function () {});
+        return;
+      }
+      follow = !follow; if (follow && map) { map.easeTo({ pitch: 62, duration: 400 }); if (!raf) raf = requestAnimationFrame(tick); } hint();
+    }
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !el.hidden) close(); });
+  window.SA_3D = { open: open, close: close };
+})();
