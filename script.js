@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261231e";
+  var BUILD = "20261231f";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -2386,6 +2386,9 @@
     focusMeet: focusMeet, focusPlace: function (id) { focusPlace(id); }, focusCrew: focusCrew,
     // Dec 31: 🏙️ 3D view (js/view3d.js) — same MapLibre engine the Night map already uses
     loadGL: loadGL, attr: OFM_ATTR, thumb: thumb, toast: toast,
+    turfs: function () {   // Dec 31: simple turf outlines for the 3D view (crew colour only, no Crew Plus looks)
+      return turfs.map(function (t) { return { center: t.center, radius: t.radius, polygon: t.polygon, color: (t.crews[0] && t.crews[0].color) || "#ff3b3b" }; });
+    },
     center: function () { var c = map.getCenter(); return [c.lat, c.lng]; },
     nightStyle: function () {
       if (NIGHT_RAW) return Promise.resolve(tuneNight(JSON.parse(NIGHT_RAW)));
