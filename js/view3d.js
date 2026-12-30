@@ -182,7 +182,7 @@
             if (!map.getSource(L.id)) {
               map.addSource(L.id, { type: "image", url: cv.toDataURL("image/png"), coordinates: L.coords });
               map.addLayer({ id: L.id, type: "raster", source: L.id, paint: { "raster-opacity": 0.95, "raster-fade-duration": 0 },
-                layout: { visibility: turfsOn ? "visible" : "none" } }, map.getLayer("sa-turf-glow") ? "sa-turf-glow" : before);
+                layout: { visibility: turfsOn ? "visible" : "none" } }, before);   // before = the first road layer (see addTurfs)
             }
           } catch (er) {}
         };
@@ -219,16 +219,20 @@
   function addTurfs(before) {
     try {
       var g = turfGeo();
+      // Dec 31 (20261231n): turf colour + look pictures go UNDER the roads (streets stay crisp on top of the tint);
+      // the light wall floats as a band at mid-building height, so buildings look like they pass through it.
+      var road = (map.getStyle().layers || []).filter(function (l) { return l.type === "line" && /transportation/.test(l["source-layer"] || ""); })[0];
+      var under = road ? road.id : before;
       map.addSource("sa-turfs", { type: "geojson", data: g.area });
-      map.addLayer({ id: "sa-turf-fill", type: "fill", source: "sa-turfs", filter: ["==", ["get", "p"], 1], paint: { "fill-color": ["get", "c"], "fill-opacity": 0.07 } }, before);
+      map.addLayer({ id: "sa-turf-fill", type: "fill", source: "sa-turfs", filter: ["==", ["get", "p"], 1], paint: { "fill-color": ["get", "c"], "fill-opacity": 0.07 } }, under);
       map.addLayer({ id: "sa-turf-glow", type: "line", source: "sa-turfs", paint: { "line-color": ["get", "c"], "line-width": 10, "line-blur": 8, "line-opacity": 0.45 } }, before);
       map.addLayer({ id: "sa-turf-edge", type: "line", source: "sa-turfs", filter: ["==", ["get", "p"], 1], paint: { "line-color": ["get", "c"], "line-width": 1.6, "line-opacity": 0.9 } }, before);
       if (WALL) {
         map.addSource("sa-turf-wall", { type: "geojson", data: g.wall });
         map.addLayer({ id: "sa-turf-wall", type: "fill-extrusion", source: "sa-turf-wall",
-          paint: { "fill-extrusion-color": ["get", "c"], "fill-extrusion-height": 40, "fill-extrusion-base": 0, "fill-extrusion-opacity": 0.22 } }, before);
+          paint: { "fill-extrusion-color": ["get", "c"], "fill-extrusion-height": 18, "fill-extrusion-base": 12, "fill-extrusion-opacity": 0.55 } }, before);
       }
-      addLooks(before);
+      addLooks(under);
     } catch (er) {}
   }
   var turfsOn = true;
