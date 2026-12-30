@@ -1,6 +1,6 @@
 /* Street Archive — 🏙️ 3D view (Dec 31, 2026)
    Opened from the 🧭 Nearby panel. A tilted MapLibre map (the same engine + OpenFreeMap style the Night map uses) with
-   3D buildings and floating "beam" pins for meets, places and crews. No turfs here — the normal map keeps those.
+   3D buildings and floating "beam" pins for meets, places and crews. Turfs: crew-colour glow + light wall; Crew Plus looks as pictures on the ground.
    Turns with the phone's compass when "Follow my phone" is on. Reads data through window.SA_APP; no database calls. */
 (function () {
   "use strict";
@@ -12,7 +12,7 @@
   var css = document.createElement("style");
   css.textContent =
     "#v3d{position:fixed;inset:0;z-index:3200;background:#0d0e11}#v3d[hidden]{display:none}" +
-    "#v3d .v3-map{position:absolute;inset:0}" +
+    "#v3d .v3-map{position:absolute;inset:0}#v3d .v3-lookimg{position:absolute;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}" +
     "#v3d .v3-top{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:linear-gradient(#0d0e11ee,#0d0e1100);pointer-events:none}" +
     "#v3d .v3-top>*{pointer-events:auto}" +
     "#v3d .v3-btn{height:40px;min-width:40px;border-radius:20px;border:1px solid rgba(255,255,255,.14);background:rgba(13,16,22,.9);color:#e9ecf2;font:inherit;font-size:13px;font-weight:700;padding:0 14px;cursor:pointer}" +
@@ -126,33 +126,102 @@
     for (var i = 0; i <= n; i++) { var a = i / n * 2 * Math.PI; out.push([c[1] + (r * Math.sin(a)) / (111320 * Math.cos(lat)), c[0] + (r * Math.cos(a)) / 110540]); }
     return out;
   }
+  // Dec 31 (20261231k): Crew Plus looks in 3D. Each look turf gets its own picture (the same artwork the main map draws,
+  // from A.lookSvg) laid flat on the ground under the buildings. Moving looks are redrawn ~12 times a second, only for the
+  // few nearest the middle of the screen (LOOK_ANIM_MAX); the rest stay still. Custom Shop shapes skip the round glow + wall.
+  // (MapLibre "canvas" sources drew solid black squares in testing, so each frame goes in as an image source picture instead.)
+  var LOOK_PX = 512, LOOK_ANIM_PX = 384, LOOK_ANIM_MAX = 3, LOOK_ANIM_KM = 3, LOOK_FPS = 8, looks = [], lookTimer = null;
+  function mPerDeg(lat) { return [111320 * Math.cos(lat * Math.PI / 180), 110540]; }
   function turfGeo() {
     var f = [], w = [];
+    looks = [];
     (A.turfs ? A.turfs() : []).forEach(function (t) {
       var ring = t.center ? circle(t.center, t.radius, 72) : (t.polygon || []).map(function (p) { return [p[1], p[0]]; });
       if (ring.length < 4) return;
       if (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1]) ring = ring.concat([ring[0]]);
-      f.push({ type: "Feature", properties: { c: t.color }, geometry: { type: "Polygon", coordinates: [ring] } });
-      if (t.center) w.push({ type: "Feature", properties: { c: t.color }, geometry: { type: "Polygon", coordinates: [ring, circle(t.center, Math.max(0, t.radius - 22), 72).reverse()] } });
+      var lk = t.look && A.lookSvg ? lookPic(t, ring) : null, col = lk ? lk.edge : t.color;
+      if (!(lk && lk.shape)) f.push({ type: "Feature", properties: { c: col, p: lk ? 0 : 1 }, geometry: { type: "Polygon", coordinates: [ring] } });
+      if (t.center && !(lk && lk.shape)) w.push({ type: "Feature", properties: { c: col }, geometry: { type: "Polygon", coordinates: [ring, circle(t.center, Math.max(0, t.radius - 22), 72).reverse()] } });
     });
     return { area: { type: "FeatureCollection", features: f }, wall: { type: "FeatureCollection", features: w } };
+  }
+  function lookPic(t, ring) {   // → { shape, edge } and queues the picture in looks[]; null if the look can't be drawn
+    var W = LOOK_PX, H = LOOK_PX, poly = null, coords, at;
+    if (t.center) {
+      var k = mPerDeg(t.center[0]), pad = 0;
+      var probe = A.lookSvg(t.i, W, H); if (!probe) return null;
+      if (probe.anim) { W = H = LOOK_ANIM_PX; probe = A.lookSvg(t.i, W, H); }
+      var m = /stroke-width='([\d.]+)'/.exec(probe.svg.split("<circle").pop() || ""); pad = m ? +m[1] / 2 + 1 : 1;
+      var R = t.radius * (W / 2) / (W / 2 - pad), dx = R / k[0], dy = R / k[1], c = t.center;
+      coords = [[c[1] - dx, c[0] + dy], [c[1] + dx, c[0] + dy], [c[1] + dx, c[0] - dy], [c[1] - dx, c[0] - dy]];
+      at = c; var r = probe;
+    } else {
+      var xs = ring.map(function (p) { return p[0]; }), ys = ring.map(function (p) { return p[1]; });
+      var x0 = Math.min.apply(0, xs), x1 = Math.max.apply(0, xs), y0 = Math.min.apply(0, ys), y1 = Math.max.apply(0, ys);
+      if (!(x1 > x0 && y1 > y0)) return null;
+      var kk = mPerDeg((y0 + y1) / 2), asp = ((y1 - y0) * kk[1]) / ((x1 - x0) * kk[0]);
+      if (asp > 1) W = Math.max(64, Math.round(LOOK_PX / asp)); else H = Math.max(64, Math.round(LOOK_PX * asp));
+      if (W > LOOK_ANIM_PX || H > LOOK_ANIM_PX) { var pr = A.lookSvg(t.i, 8, 8, [[0, 0], [8, 0], [8, 8]]); if (pr && pr.anim) { var sc = LOOK_ANIM_PX / Math.max(W, H); W = Math.round(W * sc); H = Math.round(H * sc); } }
+      poly = ring.map(function (p) { return [(p[0] - x0) / (x1 - x0) * W, (y1 - p[1]) / (y1 - y0) * H]; });
+      r = A.lookSvg(t.i, W, H, poly); if (!r) return null;
+      coords = [[x0, y1], [x1, y1], [x1, y0], [x0, y0]]; at = [(y0 + y1) / 2, (x0 + x1) / 2];
+    }
+    looks.push({ id: "sa-look-" + looks.length, svg: r.svg, anim: r.anim, W: W, H: H, coords: coords, at: at });
+    return r;
+  }
+  function addLooks(before) {
+    looks.forEach(function (L) {
+      try {
+        var cv = document.createElement("canvas"); cv.width = L.W; cv.height = L.H; L.cv = cv; L.ctx = cv.getContext("2d");
+        var img = new Image(); L.img = img;
+        if (L.anim) { img.className = "v3-lookimg"; el.appendChild(img); }   // kept in the page (invisible) so its animation clock keeps running
+        img.onload = function () {
+          if (!map) return;
+          try {
+            L.ctx.clearRect(0, 0, L.W, L.H); L.ctx.drawImage(img, 0, 0, L.W, L.H);
+            if (!map.getSource(L.id)) {
+              map.addSource(L.id, { type: "image", url: cv.toDataURL("image/png"), coordinates: L.coords });
+              map.addLayer({ id: L.id, type: "raster", source: L.id, paint: { "raster-opacity": 0.95, "raster-fade-duration": 0 },
+                layout: { visibility: turfsOn ? "visible" : "none" } }, map.getLayer("sa-turf-glow") ? "sa-turf-glow" : before);
+            }
+          } catch (er) {}
+        };
+        img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(L.svg);
+      } catch (er) {}
+    });
+    if (looks.some(function (L) { return L.anim; }) && !lookTimer) lookTimer = setInterval(lookTick, Math.round(1000 / LOOK_FPS));
+  }
+  function lookTick() {   // redraw the nearest moving looks a few times a second (paused while the map moves)
+    if (!map || document.hidden || !turfsOn || map.getZoom() < 13 || map.isMoving()) return;
+    var c = map.getCenter(), mid = [c.lat, c.lng];
+    looks.filter(function (L) { return L.anim && L.img && L.img.complete && map.getSource(L.id); })
+      .map(function (L) { return { L: L, d: A.km(mid, L.at) }; })
+      .filter(function (o) { return o.d <= LOOK_ANIM_KM; })
+      .sort(function (a, b) { return a.d - b.d; }).slice(0, LOOK_ANIM_MAX)
+      .forEach(function (o) {
+        var L = o.L;
+        try { L.ctx.clearRect(0, 0, L.W, L.H); L.ctx.drawImage(L.img, 0, 0, L.W, L.H); map.getSource(L.id).updateImage({ url: L.cv.toDataURL("image/webp", 0.85) }); } catch (er) {}
+      });
   }
   function addTurfs(before) {
     try {
       var g = turfGeo();
       map.addSource("sa-turfs", { type: "geojson", data: g.area });
-      map.addLayer({ id: "sa-turf-fill", type: "fill", source: "sa-turfs", paint: { "fill-color": ["get", "c"], "fill-opacity": 0.07 } }, before);
+      map.addLayer({ id: "sa-turf-fill", type: "fill", source: "sa-turfs", filter: ["==", ["get", "p"], 1], paint: { "fill-color": ["get", "c"], "fill-opacity": 0.07 } }, before);
       map.addLayer({ id: "sa-turf-glow", type: "line", source: "sa-turfs", paint: { "line-color": ["get", "c"], "line-width": 10, "line-blur": 8, "line-opacity": 0.45 } }, before);
-      map.addLayer({ id: "sa-turf-edge", type: "line", source: "sa-turfs", paint: { "line-color": ["get", "c"], "line-width": 1.6, "line-opacity": 0.9 } }, before);
+      map.addLayer({ id: "sa-turf-edge", type: "line", source: "sa-turfs", filter: ["==", ["get", "p"], 1], paint: { "line-color": ["get", "c"], "line-width": 1.6, "line-opacity": 0.9 } }, before);
       if (WALL) {
         map.addSource("sa-turf-wall", { type: "geojson", data: g.wall });
         map.addLayer({ id: "sa-turf-wall", type: "fill-extrusion", source: "sa-turf-wall",
           paint: { "fill-extrusion-color": ["get", "c"], "fill-extrusion-height": 40, "fill-extrusion-base": 0, "fill-extrusion-opacity": 0.22 } }, before);
       }
+      addLooks(before);
     } catch (er) {}
   }
+  var turfsOn = true;
   function turfsShown(on) {
-    ["sa-turf-fill", "sa-turf-glow", "sa-turf-edge", "sa-turf-wall"].forEach(function (id) { try { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); } catch (er) {} });
+    turfsOn = on;
+    ["sa-turf-fill", "sa-turf-glow", "sa-turf-edge", "sa-turf-wall"].concat(looks.map(function (L) { return L.id; })).forEach(function (id) { try { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); } catch (er) {} });
   }
   var rows = [];
   function kmTxt(d) { return d < 1 ? Math.round(d * 100) * 10 + " m" : (d < 10 ? d.toFixed(1) : Math.round(d)) + " km"; }
@@ -257,6 +326,8 @@
     el.hidden = true; document.body.classList.remove("v3-open"); stopCompass();
     if (watch !== null && navigator.geolocation) navigator.geolocation.clearWatch(watch); watch = null;
     markers = []; me = null; pos = null;
+    if (lookTimer) { clearInterval(lookTimer); lookTimer = null; }
+    el.querySelectorAll(".v3-lookimg").forEach(function (i) { i.remove(); }); looks = []; turfsOn = true;
     if (map) { try { map.remove(); } catch (er) {} map = null; }   // free the phone's graphics memory
   }
   el.addEventListener("click", function (e) {
