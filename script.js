@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261231g";
+  var BUILD = "20261231h";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -2359,18 +2359,32 @@
 
   /* ---------------- locate me ---------------- */
   var meMarker = null;
+  // Dec 31: faster "locate me" — a precise GPS fix takes 3–6 s, so we first jump to the last known / quick (Wi-Fi/cell) position,
+  // then quietly refine when the precise fix arrives. The button pulses while it's looking.
   function locate() {
     if (!navigator.geolocation) { toast("Location not supported on this browser"); return; }
-    navigator.geolocation.getCurrentPosition(function (p) {
+    var btn = $("#btn-locate"), flown = false;
+    if (btn) btn.classList.add("finding");
+    function show(p, fly) {
       myPos = [p.coords.latitude, p.coords.longitude];
       if (!meMarker) meMarker = L.marker(myPos, { icon: L.divIcon({ className: "", html: "<div class='me-dot'></div>", iconSize: [18, 18], iconAnchor: [9, 9] }), zIndexOffset: 1000 }).addTo(map);
       else meMarker.setLatLng(myPos);
-      map.flyTo(myPos, 12);
+      if (fly) { map.flyTo(myPos, Math.max(map.getZoom(), 12)); flown = true; }
+      else if (map.distance(map.getCenter(), myPos) > 150) map.panTo(myPos);
       renderMeets(); renderPlaces(); renderCrews();
+    }
+    if (myPos) { map.flyTo(myPos, Math.max(map.getZoom(), 12)); flown = true; }   // instant: where we last saw you
+    navigator.geolocation.getCurrentPosition(function (p) { if (!flown) show(p, true); },   // quick fix (cached / Wi-Fi), usually < 1 s
+      function () {}, { enableHighAccuracy: false, maximumAge: 120000, timeout: 4000 });
+    navigator.geolocation.getCurrentPosition(function (p) {   // precise GPS fix
+      if (btn) btn.classList.remove("finding");
+      show(p, !flown);
     }, function () {
+      if (btn) btn.classList.remove("finding");
+      if (flown) return;
       toast("Couldn't get your location", "Allow location access in your browser settings.");
       if (meetFilter === "near") { meetFilter = "all"; $$("#meet-filters .chip").forEach(function (x) { x.classList.toggle("active", x.dataset.f === "all"); }); renderMeets(); }
-    }, { enableHighAccuracy: true, timeout: 10000 });
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 });
   }
   $("#btn-locate").onclick = locate;
 

@@ -1828,3 +1828,8 @@ body:has(.modal:not([hidden])) #toasts .car-nudge { visibility: hidden; pointer-
 #btn-more { position: relative; }
 #btn-more.has-off::after { content: ""; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--acc); border: 2px solid #0d1016; }
 body.v3-open #toasts .car-nudge, body:has(#radar:not([hidden])) #toasts .car-nudge { visibility: hidden; pointer-events: none; }   /* Dec 31: nudge cards (e.g. Happy Holidays) wait while Nearby / 3D is open */
+/* Dec 31: locate button pulses while the precise GPS fix is on its way */
+#btn-locate.finding { border-color: var(--acc); animation: locPulse 1s ease-in-out infinite; }
+#btn-locate.finding svg { fill: var(--acc); }
+@keyframes locPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,212,0,.45); } 50% { box-shadow: 0 0 0 8px rgba(255,212,0,0); } }
+@media (prefers-reduced-motion: reduce) { #btn-locate.finding { animation: none; } }
