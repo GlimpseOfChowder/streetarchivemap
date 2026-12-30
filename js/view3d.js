@@ -152,7 +152,7 @@
       var probe = A.lookSvg(t.i, W, H); if (!probe) return null;
       if (probe.anim) { W = H = LOOK_ANIM_PX; probe = A.lookSvg(t.i, W, H); }
       var m = /stroke-width='([\d.]+)'/.exec(probe.svg.split("<circle").pop() || ""); pad = m ? +m[1] / 2 + 1 : 1;
-      var R = t.radius * (W / 2) / (W / 2 - pad), dx = R / k[0], dy = R / k[1], c = t.center;
+      var R = probe.rFrac ? t.radius / probe.rFrac : t.radius * (W / 2) / (W / 2 - pad), dx = R / k[0], dy = R / k[1], c = t.center;
       coords = [[c[1] - dx, c[0] + dy], [c[1] + dx, c[0] + dy], [c[1] + dx, c[0] - dy], [c[1] - dx, c[0] - dy]];
       at = c; var r = probe;
     } else {
