@@ -87,6 +87,41 @@
     q("#v3-chips").innerHTML = [["all", "All"], ["meet", "🏁 Meets"], ["lowered", "🛞 Lowered"], ["ev", "⚡ Chargers"], ["place", "📍 Places"], ["crew", "🚩 Crews"]].map(function (f) {
       return "<button data-v3-f='" + f[0] + "' class='" + (f[0] === filter ? "on" : "") + "'>" + f[1] + "</button>"; }).join("");
   }
+  // Dec 31: 🚩 turfs as a soft glow in the crew's colour (+ optional see-through "light wall" along the edge)
+  var WALL = window.SA_3D_WALL !== undefined ? !!window.SA_3D_WALL : true;
+  function circle(c, r, n) {   // [lat,lng] + metres → closed [lng,lat] ring
+    var out = [], lat = c[0] * Math.PI / 180;
+    for (var i = 0; i <= n; i++) { var a = i / n * 2 * Math.PI; out.push([c[1] + (r * Math.sin(a)) / (111320 * Math.cos(lat)), c[0] + (r * Math.cos(a)) / 110540]); }
+    return out;
+  }
+  function turfGeo() {
+    var f = [], w = [];
+    (A.turfs ? A.turfs() : []).forEach(function (t) {
+      var ring = t.center ? circle(t.center, t.radius, 72) : (t.polygon || []).map(function (p) { return [p[1], p[0]]; });
+      if (ring.length < 4) return;
+      if (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1]) ring = ring.concat([ring[0]]);
+      f.push({ type: "Feature", properties: { c: t.color }, geometry: { type: "Polygon", coordinates: [ring] } });
+      if (t.center) w.push({ type: "Feature", properties: { c: t.color }, geometry: { type: "Polygon", coordinates: [ring, circle(t.center, Math.max(0, t.radius - 22), 72).reverse()] } });
+    });
+    return { area: { type: "FeatureCollection", features: f }, wall: { type: "FeatureCollection", features: w } };
+  }
+  function addTurfs(before) {
+    try {
+      var g = turfGeo();
+      map.addSource("sa-turfs", { type: "geojson", data: g.area });
+      map.addLayer({ id: "sa-turf-fill", type: "fill", source: "sa-turfs", paint: { "fill-color": ["get", "c"], "fill-opacity": 0.07 } }, before);
+      map.addLayer({ id: "sa-turf-glow", type: "line", source: "sa-turfs", paint: { "line-color": ["get", "c"], "line-width": 10, "line-blur": 8, "line-opacity": 0.45 } }, before);
+      map.addLayer({ id: "sa-turf-edge", type: "line", source: "sa-turfs", paint: { "line-color": ["get", "c"], "line-width": 1.6, "line-opacity": 0.9 } }, before);
+      if (WALL) {
+        map.addSource("sa-turf-wall", { type: "geojson", data: g.wall });
+        map.addLayer({ id: "sa-turf-wall", type: "fill-extrusion", source: "sa-turf-wall",
+          paint: { "fill-extrusion-color": ["get", "c"], "fill-extrusion-height": 40, "fill-extrusion-base": 0, "fill-extrusion-opacity": 0.22 } }, before);
+      }
+    } catch (er) {}
+  }
+  function turfsShown(on) {
+    ["sa-turf-fill", "sa-turf-glow", "sa-turf-edge", "sa-turf-wall"].forEach(function (id) { try { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); } catch (er) {} });
+  }
   var rows = [];
   function kmTxt(d) { return d < 1 ? Math.round(d * 100) * 10 + " m" : (d < 10 ? d.toFixed(1) : Math.round(d)) + " km"; }
   function brg(a, b) {
@@ -163,6 +198,7 @@
             paint: { "fill-extrusion-color": "#2a303b", "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],
               "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-opacity": 0.9 } }, firstLabel && firstLabel.id);
         } catch (er) {}
+        addTurfs(map.getLayer("sa-3d-buildings") ? "sa-3d-buildings" : undefined);
         drawPins(); if (A.data().pos) setMe(A.data().pos); drawList();
       });
       map.on("rotate", turnArrows);
@@ -192,7 +228,7 @@
   }
   el.addEventListener("click", function (e) {
     if (e.target.closest("[data-v3-x]")) { close(); return; }
-    var f = e.target.closest("[data-v3-f]"); if (f) { filter = f.dataset.v3F; if (map) { drawPins(); drawList(); } return; }
+    var f = e.target.closest("[data-v3-f]"); if (f) { filter = f.dataset.v3F; if (map) { drawPins(); drawList(); turfsShown(filter === "all" || filter === "crew"); } return; }
     if (e.target.closest("[data-v3-list]")) { q("#v3-sheet").classList.toggle("open"); return; }
     if (e.target.closest("[data-v3-warn]")) { q("#v3-warn").hidden = true; try { localStorage.setItem("sa:v3warn", "1"); } catch (er) {} return; }
     var rw = e.target.closest("[data-v3-row]");
