@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261231b";
+  var BUILD = "20261231c";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -2401,14 +2401,18 @@
     }
   };
   var radarLoading = false;
-  if ($("#btn-radar")) $("#btn-radar").onclick = function () {
+  // Dec 31: 🧭 opens the 3D view; phones that can't draw 3D get the lighter radar list instead
+  function has3d() { try { var c = document.createElement("canvas"); return !!(window.WebGLRenderingContext && (c.getContext("webgl") || c.getContext("experimental-webgl"))); } catch (e) { return false; } }
+  if ($("#btn-radar")) $("#btn-radar").onclick = function () { if (has3d()) window.SA_APP.open3d(); else openRadar(); };
+  function openRadar() {
     if (window.SA_RADAR) { window.SA_RADAR.open(); return; }
     if (radarLoading) return; radarLoading = true;
     var s = document.createElement("script"); s.src = "js/radar.js?v=" + BUILD;
     s.onload = function () { radarLoading = false; if (window.SA_RADAR) window.SA_RADAR.open(); };
     s.onerror = function () { radarLoading = false; toast("Couldn't open Nearby", "Check your connection and try again."); };
     document.head.appendChild(s);
-  };
+  }
+  window.SA_APP.openRadar = openRadar;
 
   /* ---------------- Google sign-in (needed to post when configured) ---------------- */
   var CLIENT_ID = (CFG.googleClientId || "").trim();
