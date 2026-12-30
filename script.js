@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261231o";
+  var BUILD = "20261231p";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -256,7 +256,7 @@
   var SHAPE_TEST = (location.search.match(/[?&]shapetest=(\w+)/) || [])[1];   // test: every crew's own turf wears this shape, on this device only
   var CS_SALE = true;   // Dec 27: Custom Shop is open (was ?customshop=1 only while testing)
   Object.keys(SHAPES).forEach(function (k) { PLUS_STYLES[k] = SHAPES[k]; PREMIUM[k] = CS_ONE; });
-  var FR_END = Date.parse("2027-01-02T00:00:00+08:00");
+  var FR_END = Date.parse("2027-01-05T00:00:00+08:00");   // Dec 31 (update-96): free period extended to the end of Monday, Jan 4 (was Jan 2, 00:00)
   // On sale from Jan 2 (update-87): crews ₱299 (own forever, members get the map), a person ₱99 for the map only. ?frsale=1 = test the shop.
   PREMIUM.freeroam = 299; PLUS_STYLES.freeroam = "Free Roam";
   var FR_SALE = /[?&]frsale=1\b/.test(location.search) || Date.now() >= FR_END;
@@ -3106,7 +3106,7 @@
     if (seen === day && !/[?&]frclaim=1\b/.test(location.search)) return;
     var signed = authValid(), el = document.createElement("div"); el.id = "fr-card"; el.className = "toast car-nudge fr-card";
     el.innerHTML = "<b>🎁 Happy Holidays!</b><span class='muted'>Thank you for being one of the first on Street Archive. As a small token of my appreciation, here's a gift: the <em class='fr-em'>Free Roam map</em> 🎮, an open-world game look for the whole map. " +
-      (signed ? "Claim it before Jan 1 and it's yours to keep. Hope to see you on the map in the new year!" : "Sign in and claim it before Jan 1, and it's yours to keep. Hope to see you on the map in the new year!") + "</span>" +
+      (signed ? "Claim it by Monday, Jan 4 and it's yours to keep. Hope to see you on the map in the new year!" : "Sign in and claim it by Monday, Jan 4, and it's yours to keep. Hope to see you on the map in the new year!") + "</span>" +
       "<div class='cn-btns'>" + (signed ? "<button type='button' class='btn sm btn-accent' data-fr-claim>🎮 Claim it</button>" : "") +
       "<button type='button' class='btn sm' data-fr-later>Later</button></div>";
     $("#toasts").appendChild(el);
@@ -4000,7 +4000,7 @@
     }
     if (canMembers && FR_TRIAL) {   // update-86: Free Roam turf trial
       var frOn = !!TRIAL[id];
-      h += "<div class='fr-trial'><b>🎮 Free Roam turf · free trial" + (frOn ? " · ON" : "") + "</b><p class='muted small'>A slow red / blue siren sweep around your turf. On days your crew hosts a meet, it turns into a blocky claimed zone. Free for every crew until Jan 1.</p>" +
+      h += "<div class='fr-trial'><b>🎮 Free Roam turf · free trial" + (frOn ? " · ON" : "") + "</b><p class='muted small'>A slow red / blue siren sweep around your turf. On days your crew hosts a meet, it turns into a blocky claimed zone. Free for every crew until Monday, Jan 4.</p>" +
         "<div class='crew-actions'><button class='btn sm" + (frOn ? "" : " btn-accent") + "' data-fr-trial='" + esc(id) + "' data-on='" + (frOn ? "0" : "1") + "'>" + (frOn ? "Turn it off" : "🎮 Try it on our turf") + "</button>" +
         (c.turf ? "<button class='btn sm' data-fr-meetprev='" + esc(id) + "'>👀 Preview meet day</button>" : "") + "</div></div>";
     }
