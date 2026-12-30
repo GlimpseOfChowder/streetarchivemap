@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261231l";
+  var BUILD = "20261231m";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -715,13 +715,28 @@
                    : "<circle cx='" + W / 2 + "' cy='" + H / 2 + "' r='" + (Math.min(W, H) / 2 - pad) + "'";
     var xs = new XMLSerializer(), d = "";
     for (var n = tmp.firstChild; n; n = n.nextSibling) d += xs.serializeToString(n);
+    // Dec 31: the glows / smoke the main map adds with CSS (styles.css .turf-neon, .turf-smoke …), rebuilt as SVG filters
+    var cc = t._l3.c.color, c2c = (t._l3.c.plus && t._l3.c.plus.color2) || cc, cls = st.className || "", fx = "", ds = function (dx, dy, sd, col) {
+      return "<feDropShadow dx='" + (dx * k).toFixed(1) + "' dy='" + (dy * k).toFixed(1) + "' stdDeviation='" + (sd * k).toFixed(1) + "' flood-color='" + col + "'/>"; };
+    if (/turf-smoke/.test(cls)) {   // same strength the main map uses on a big on-screen turf (sa-smoke-3), stroke as fitSmoke sets it
+      wgt = 28 * W / 512; pad = wgt / 2 + 46 * W / 512;
+      fx = "<feTurbulence type='fractalNoise' baseFrequency='" + (0.013 * 512 / W).toFixed(4) + "' numOctaves='3' seed='4' result='n'/><feDisplacementMap in='SourceGraphic' in2='n' scale='" + (42 * W / 512).toFixed(1) +
+        "' xChannelSelector='R' yChannelSelector='G' result='d'/><feGaussianBlur in='d' stdDeviation='" + (4.5 * W / 512).toFixed(1) + "' result='b'/>" + ds(0, 0, 4, cc).replace("/>", " in='b'/>").replace("<feDropShadow", "<feDropShadow") ;
+      geo = poly ? geo : "<circle cx='" + W / 2 + "' cy='" + H / 2 + "' r='" + (Math.min(W, H) / 2 - pad) + "'";
+    }
+    else if (/turf-neon/.test(cls)) fx = ds(0, 0, 6, cc);
+    else if (/turf-tacho/.test(cls)) fx = ds(0, 0, 3, cc);
+    else if (/turf-underglow/.test(cls)) fx = ds(0, 7, 8, c2c) + ds(0, 2, 3, c2c);
+    else if (/turf-chameleon/.test(cls)) fx = ds(0, 0, 5, "#7c5cff");
+    else if (/turf-burnout/.test(cls)) fx = ds(0, 0, 3, "#000");
+    if (fx) d += "<filter id='l3fx' x='-25%' y='-25%' width='150%' height='150%'>" + fx + "</filter>";
     var dash = st.dashArray ? " stroke-dasharray='" + String(st.dashArray).split(/[ ,]+/).map(function (v) { return (+v * k).toFixed(1); }).join(" ") + "'" : "";
     var svg = "<svg xmlns='" + svgNS + "' width='" + W + "' height='" + H + "' viewBox='0 0 " + W + " " + H + "'>" +
       "<style>text{font-family:Rajdhani,Arial Narrow,sans-serif}</style><defs>" + d + "</defs>" +
       (sh ? "" : geo + " fill='#0b0d12' fill-opacity='0.45'/>") +   // the dark backing disc the main map puts under Plus turfs (lighter here)
-      geo + " fill='" + (st.fillColor || "none") + "' fill-opacity='" + (st.fillOpacity == null ? 1 : st.fillOpacity) + "'" +
+      geo + (fx ? " filter='url(#l3fx)'" : "") + " fill='" + (st.fillColor || "none") + "' fill-opacity='" + (st.fillOpacity == null ? 1 : st.fillOpacity) + "'" +
       (wgt ? " stroke='" + st.color + "' stroke-width='" + wgt.toFixed(1) + "' stroke-opacity='" + (st.opacity == null ? 1 : st.opacity) + "'" + dash : " stroke='none'") + "/></svg>";
-    return { svg: svg, anim: /<animate/.test(d), shape: !!sh, edge: /^#/.test(st.color || "") ? st.color : t._l3.c.color };
+    return { svg: svg, anim: /<animate/.test(d), shape: !!sh, rFrac: poly ? 1 : (Math.min(W, H) / 2 - pad) / (Math.min(W, H) / 2), edge: /^#/.test(st.color || "") ? st.color : t._l3.c.color };
   }
   function svgEl(tag, attrs, parent) { var e = document.createElementNS(svgNS, tag); Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); }); if (parent) parent.appendChild(e); return e; }
   function plusTurf(id, c, look) {
