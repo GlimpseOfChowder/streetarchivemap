@@ -41,7 +41,7 @@
   document.head.appendChild(css);
 
   var el = document.createElement("div"); el.id = "radar"; el.hidden = true; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Nearby");
-  el.innerHTML = "<div class='rd-card'><div class='rd-top'><b>🧭 Nearby</b><button type='button' class='rd-3d' data-rd-3d>🏙️ 3D view</button><button type='button' class='rd-x' data-rd-x aria-label='Close'>×</button></div>" +
+  el.innerHTML = "<div class='rd-card'><div class='rd-top'><b>🧭 Nearby</b><button type='button' class='rd-x' data-rd-x aria-label='Close'>×</button></div>" +
     "<div class='rd-sub' id='rd-sub'>Finding you…</div><div class='rd-dial' id='rd-dial'></div>" +
     "<div class='rd-chips' id='rd-range'></div><div class='rd-chips' id='rd-filter'></div><div class='rd-list' id='rd-list'></div></div>";
   document.body.appendChild(el);

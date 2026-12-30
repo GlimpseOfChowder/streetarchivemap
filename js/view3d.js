@@ -24,7 +24,7 @@
     "#v3d .v3-chips button.on{border-color:#ffd400;color:#ffd400}" +
     "#v3d .v3-hint{font-size:11px;color:rgba(233,236,242,.55)}#v3d .v3-hint a{color:inherit}" +
     ".v3-pin{display:flex;flex-direction:column;align-items:center;cursor:pointer;--c:#ffd400}" +
-    ".v3-head{width:44px;height:50px;display:grid;place-items:center;background:#10141c;border:2px solid var(--c);clip-path:polygon(50% 0,100% 22%,100% 74%,50% 100%,0 74%,0 22%);font-size:20px;overflow:hidden}" +
+    ".v3-head{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#10141c;border:2.5px solid var(--c);box-shadow:0 0 12px var(--c);font-size:20px;overflow:hidden}" +
     ".v3-head img{width:100%;height:100%;object-fit:cover}" +
     ".v3-beam{width:4px;height:70px;background:linear-gradient(var(--c),transparent);opacity:.85;box-shadow:0 0 10px var(--c)}" +
     ".v3-base{width:20px;height:7px;border-radius:50%;border:1.5px solid var(--c);margin-top:-2px;opacity:.8}" +
@@ -33,14 +33,27 @@
     ".v3-me{width:60px;height:60px;position:relative}" +
     ".v3-me i{position:absolute;left:23px;top:23px;width:14px;height:14px;border-radius:50%;background:#3d8bff;border:2px solid #fff;box-shadow:0 0 0 6px rgba(61,139,255,.25)}" +
     ".v3-me b{position:absolute;left:0;top:0;width:60px;height:60px;background:conic-gradient(from -25deg,rgba(61,139,255,.55) 0 50deg,transparent 50deg);border-radius:50%;-webkit-mask:radial-gradient(circle,transparent 9px,#000 10px);mask:radial-gradient(circle,transparent 9px,#000 10px);display:none}" +
-    ".v3-me.dir b{display:block}";
+    ".v3-me.dir b{display:block}" +
+    "#v3d .v3-sheet{background:rgba(13,16,22,.94);border:1px solid rgba(255,255,255,.12);border-radius:16px;overflow:hidden}" +
+    "#v3d .v3-sh-h{display:flex;align-items:center;gap:8px;width:100%;padding:11px 14px;border:0;background:none;color:#e9ecf2;font:inherit;font-size:14px;font-weight:800;cursor:pointer;text-align:left}" +
+    "#v3d .v3-sh-h small{color:rgba(233,236,242,.55);font-weight:600;flex:1}#v3d .v3-sh-h i{font-style:normal;transition:transform .2s}" +
+    "#v3d .v3-sheet.open .v3-sh-h i{transform:rotate(180deg)}" +
+    "#v3d .v3-rows{display:none;max-height:38vh;overflow:auto;border-top:1px solid rgba(255,255,255,.08)}#v3d .v3-sheet.open .v3-rows{display:block}" +
+    "#v3d .v3-row{display:flex;align-items:center;gap:10px;width:100%;padding:9px 14px;border:0;border-bottom:1px solid rgba(255,255,255,.06);background:none;color:#e9ecf2;font:inherit;text-align:left;cursor:pointer}" +
+    "#v3d .v3-row span.d{width:10px;height:10px;border-radius:50%;flex:none}#v3d .v3-row .m{flex:1;min-width:0;display:flex;flex-direction:column}" +
+    "#v3d .v3-row b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#v3d .v3-row small{font-size:11.5px;color:rgba(233,236,242,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    "#v3d .v3-row .a{width:22px;text-align:center;color:#ffd400;font-size:16px;flex:none;transition:transform .25s linear}#v3d .v3-row .k{width:56px;text-align:right;font-size:12.5px;font-weight:800;flex:none}" +
+    "#v3d .v3-warn{position:absolute;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top));display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:rgba(40,30,4,.95);border:1px solid rgba(255,212,0,.5);color:#ffe680;font-size:13px;font-weight:700}" +
+    "#v3d .v3-warn button{margin-left:auto;border:0;border-radius:8px;background:#ffd400;color:#111;font:inherit;font-weight:800;padding:5px 12px;cursor:pointer}";
   document.head.appendChild(css);
 
   var el = document.createElement("div"); el.id = "v3d"; el.hidden = true; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "3D view");
   el.innerHTML = "<div class='v3-map' id='v3-map'></div>" +
-    "<div class='v3-top'><button class='v3-btn' data-v3-x aria-label='Close'>✕</button><span class='v3-title'>🏙️ 3D view</span>" +
+    "<div class='v3-top'><button class='v3-btn' data-v3-x aria-label='Close'>✕</button><span class='v3-title'>🧭 Nearby · 3D</span>" +
     "<button class='v3-btn' data-v3-follow>🧭 Follow my phone</button></div>" +
-    "<div class='v3-bot'><div class='v3-chips' id='v3-chips'></div><div class='v3-hint' id='v3-hint'></div></div>";
+    "<div class='v3-warn' id='v3-warn' hidden>🚗 Passengers only — please don't use this while driving.<button type='button' data-v3-warn>OK</button></div>" +
+    "<div class='v3-bot'><div class='v3-sheet' id='v3-sheet'><button type='button' class='v3-sh-h' data-v3-list>📋 Nearby <small id='v3-cnt'></small><i>▲</i></button><div class='v3-rows' id='v3-rows'></div></div>" +
+    "<div class='v3-chips' id='v3-chips'></div><div class='v3-hint' id='v3-hint'></div></div>";
   document.body.appendChild(el);
   function q(s) { return el.querySelector(s); }
 
@@ -73,6 +86,32 @@
     });
     q("#v3-chips").innerHTML = [["all", "All"], ["meet", "🏁 Meets"], ["lowered", "🛞 Lowered"], ["ev", "⚡ Chargers"], ["place", "📍 Places"], ["crew", "🚩 Crews"]].map(function (f) {
       return "<button data-v3-f='" + f[0] + "' class='" + (f[0] === filter ? "on" : "") + "'>" + f[1] + "</button>"; }).join("");
+  }
+  var rows = [];
+  function kmTxt(d) { return d < 1 ? Math.round(d * 100) * 10 + " m" : (d < 10 ? d.toFixed(1) : Math.round(d)) + " km"; }
+  function brg(a, b) {
+    var r = Math.PI / 180, y = Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r),
+      x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r);
+    return (Math.atan2(y, x) / r + 360) % 360;
+  }
+  function drawList() {
+    if (!map) return;
+    var c = map.getCenter(), from = pos || [c.lat, c.lng], seen = {};
+    rows = items().map(function (it) { return { it: it, d: A.km(from, it.at), b: brg(from, it.at) }; })
+      .sort(function (a, b) { return a.d - b.d; })
+      .filter(function (r) { var key = r.it.k + ":" + r.it.id; if (seen[key]) return false; seen[key] = 1; return r.d <= 25; })   // one row per place (nearest branch)
+      .slice(0, 40);
+    q("#v3-cnt").textContent = rows.length ? rows.length + " within 25 km" + (pos ? "" : " of the map centre") : "nothing within 25 km";
+    q("#v3-rows").innerHTML = rows.map(function (r, i) {
+      var sub = r.it.k === "meet" ? "🏁 Meet" : r.it.k === "crew" ? "🚩 Crew turf" : (r.it.lo ? "🛞 Lowered-friendly" : r.it.ev ? "⚡ EV charging" : "📍 Place");
+      return "<button type='button' class='v3-row' data-v3-row='" + i + "'><span class='d' style='background:" + r.it.c + "'></span><span class='m'><b>" + esc(r.it.name) + "</b><small>" + sub + "</small></span>" +
+        "<span class='a' data-b='" + r.b.toFixed(1) + "'>↑</span><span class='k'>" + kmTxt(r.d) + "</span></button>";
+    }).join("");
+    turnArrows();
+  }
+  function turnArrows() {
+    if (!map) return; var h = map.getBearing();
+    el.querySelectorAll(".v3-row .a").forEach(function (a) { a.style.transform = "rotate(" + ((+a.dataset.b - h + 360) % 360) + "deg)"; });
   }
   function hint() {
     q("#v3-hint").innerHTML = (heading === null ? "Drag to look around · two fingers to tilt or turn · pinch to zoom" : follow ? "Turn your phone to look around · pinch to zoom" : "Drag to look around · tap 🧭 to follow your phone") +
@@ -109,13 +148,14 @@
 
   function open() {
     el.hidden = false; heading = null; follow = true; document.body.classList.add("v3-open");
+    try { q("#v3-warn").hidden = !!localStorage.getItem("sa:v3warn"); } catch (er) {}
     q("#v3-hint").textContent = "Loading the 3D map…";
     var start = A.data().pos || A.center();
     A.loadGL().then(function () { return A.nightStyle(); }).then(function (style) {
       if (el.hidden) return;
       try {
         map = new maplibregl.Map({ container: "v3-map", style: style, center: [start[1], start[0]], zoom: 15.5, pitch: 62, bearing: 0, maxPitch: 75, attributionControl: false });
-      } catch (er) { close(); A.toast("3D isn't available on this phone", "Your browser doesn't support 3D maps."); return; }
+      } catch (er) { close(); if (A.openRadar) A.openRadar(); else A.toast("3D isn't available on this phone", ""); return; }
       map.on("load", function () {
         try {   // 3D buildings from the same OpenFreeMap data (only where the map has building heights)
           var firstLabel = (map.getStyle().layers || []).filter(function (l) { return l.type === "symbol"; })[0];
@@ -123,16 +163,24 @@
             paint: { "fill-extrusion-color": "#2a303b", "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],
               "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-opacity": 0.9 } }, firstLabel && firstLabel.id);
         } catch (er) {}
-        drawPins(); if (A.data().pos) setMe(A.data().pos);
+        drawPins(); if (A.data().pos) setMe(A.data().pos); drawList();
       });
+      map.on("rotate", turnArrows);
+      map.on("moveend", function () { if (!pos) drawList(); });
       map.on("zoom", function () { el.classList.toggle("near", map.getZoom() >= 14.5); });
       map.on("dragstart", function () { if (follow && heading !== null) { follow = false; hint(); } });
       startCompass(); hint();
       if (navigator.geolocation) watch = navigator.geolocation.watchPosition(function (p) {
         var ll = [p.coords.latitude, p.coords.longitude], firstFix = !pos;
-        if (map) { setMe(ll); if (firstFix && !A.data().pos) map.jumpTo({ center: [ll[1], ll[0]] }); }
+        if (map) {
+          var moved = !pos || A.km(pos, ll) > 0.05;
+          setMe(ll);
+          if (firstFix && !A.data().pos) map.jumpTo({ center: [ll[1], ll[0]] });
+          else if (follow) map.easeTo({ center: [ll[1], ll[0]], duration: 800 });
+          if (moved) drawList();
+        }
       }, function () {}, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
-    }).catch(function () { close(); A.toast("Couldn't load the 3D map", "Check your connection and try again."); });
+    }).catch(function () { close(); A.toast("Couldn't load the 3D map", "Showing the nearby list instead."); if (A.openRadar) A.openRadar(); });
   }
   function close() {
     el.hidden = true; document.body.classList.remove("v3-open"); stopCompass();
@@ -142,7 +190,17 @@
   }
   el.addEventListener("click", function (e) {
     if (e.target.closest("[data-v3-x]")) { close(); return; }
-    var f = e.target.closest("[data-v3-f]"); if (f) { filter = f.dataset.v3F; if (map) drawPins(); return; }
+    var f = e.target.closest("[data-v3-f]"); if (f) { filter = f.dataset.v3F; if (map) { drawPins(); drawList(); } return; }
+    if (e.target.closest("[data-v3-list]")) { q("#v3-sheet").classList.toggle("open"); return; }
+    if (e.target.closest("[data-v3-warn]")) { q("#v3-warn").hidden = true; try { localStorage.setItem("sa:v3warn", "1"); } catch (er) {} return; }
+    var rw = e.target.closest("[data-v3-row]");
+    if (rw) {   // fly to it in 3D (tap its pin to open the details)
+      var r = rows[+rw.dataset.v3Row]; if (!r || !map) return;
+      q("#v3-sheet").classList.remove("open");
+      if (follow) { follow = false; hint(); }
+      map.flyTo({ center: [r.it.at[1], r.it.at[0]], zoom: 16.5, pitch: 62, duration: 1400 });
+      return;
+    }
     if (e.target.closest("[data-v3-follow]")) {
       if (heading === null && needPerm()) {
         DeviceOrientationEvent.requestPermission().then(function () { stopCompass(); startCompass(); follow = true; hint(); }).catch(function () {});
