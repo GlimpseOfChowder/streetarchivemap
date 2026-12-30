@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261229f";
+  var BUILD = "20261230a";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -2367,6 +2367,27 @@
     }, { enableHighAccuracy: true, timeout: 10000 });
   }
   $("#btn-locate").onclick = locate;
+
+  // Dec 30: 🧭 Nearby radar — lives in js/radar.js, downloaded only the first time someone taps the button.
+  window.SA_APP = {
+    data: function () {
+      return { pos: myPos, places: PLACES, crews: CREWS,
+        meets: EVENTS.filter(function (e) { return !meetOver(e) && e.coords; }) };
+    },
+    setPos: function (ll) { myPos = ll; },
+    km: km, esc: esc, catOf: catOf, featsOf: featsOf, placeSpots: placeSpots,
+    when: function (e) { try { return fmtFull.format(e.startD); } catch (er) { return ""; } },
+    focusMeet: focusMeet, focusPlace: function (id) { focusPlace(id); }, focusCrew: focusCrew
+  };
+  var radarLoading = false;
+  if ($("#btn-radar")) $("#btn-radar").onclick = function () {
+    if (window.SA_RADAR) { window.SA_RADAR.open(); return; }
+    if (radarLoading) return; radarLoading = true;
+    var s = document.createElement("script"); s.src = "js/radar.js?v=" + BUILD;
+    s.onload = function () { radarLoading = false; if (window.SA_RADAR) window.SA_RADAR.open(); };
+    s.onerror = function () { radarLoading = false; toast("Couldn't open Nearby", "Check your connection and try again."); };
+    document.head.appendChild(s);
+  };
 
   /* ---------------- Google sign-in (needed to post when configured) ---------------- */
   var CLIENT_ID = (CFG.googleClientId || "").trim();
