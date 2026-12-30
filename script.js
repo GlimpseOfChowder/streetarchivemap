@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261231i";
+  var BUILD = "20261231j";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -1175,7 +1175,7 @@
       });
       html += "</div>";
     }
-    html += "<div class='actions'><button class='btn sm' data-share='crew=" + esc(t.crews[0].id) + "'>Share</button><button class='btn sm' data-qr='crew=" + esc(t.crews[0].id) + "'>QR code</button></div>";
+    html += "<div class='actions'><button class='btn sm' data-share='crew=" + esc(t.crews[0].id) + "'>Share</button><button class='btn sm' data-qr='crew=" + esc(t.crews[0].id) + "'>QR code</button>" + btn3d("crew", t.crews[0].id) + "</div>";
     if (!many) html += reportLink("crew", t.crews[0], "");
     return html + "</div>";
   }
@@ -1369,7 +1369,7 @@
     html += "<div class='actions'>";
     if (phone) html += "<a class='btn sm btn-accent' href='tel:" + esc(phone.replace(/[^\d+]/g, "")) + "'>📞 Call</a>";
     if (link) html += "<a class='btn sm' target='_blank' rel='noopener' href='" + esc(link) + "'>Page ↗</a>";
-    html += "<button class='btn sm' data-share='place=" + esc(p.id) + "'>Share</button>" + chatShareBtn("place", p.id);
+    html += "<button class='btn sm' data-share='place=" + esc(p.id) + "'>Share</button>" + chatShareBtn("place", p.id) + btn3d("place", p.id);
     html += dirMenu(dest);
     html += "</div>";
     // all locations of this shop (+ add / edit / remove for whoever added it, or the admin)
@@ -1570,7 +1570,7 @@
       html += "<a class='btn sm btn-accent' target='_blank' rel='noopener' href='" + routeUrl(e) + "'>🏁 Ride the route</a>";
       html += "<button class='btn sm' data-route-fit='" + esc(e.id) + "'>🗺 Show route</button>";
     }
-    html += "<button class='btn sm' data-share='meet=" + esc(e.id) + "'>Share</button>" + chatShareBtn("meet", e.id);
+    html += "<button class='btn sm' data-share='meet=" + esc(e.id) + "'>Share</button>" + chatShareBtn("meet", e.id) + (meetOver(e) ? "" : btn3d("meet", e.id));
     if (!meetOver(e) && e.visibility !== "crew") html += "<button class='btn sm' data-card='" + esc(e.id) + "'>🖼 Share card</button>";   // Dec 22
     html += "<button class='btn sm' data-qr='meet=" + esc(e.id) + "'>QR code</button>";
     if (link) html += "<a class='btn sm' target='_blank' rel='noopener' href='" + esc(link) + "'>Event page ↗</a>";
@@ -2409,17 +2409,23 @@
       return fetch("https://tiles.openfreemap.org/styles/dark").then(function (r) { if (!r.ok) throw new Error("style"); return r.json(); })
         .then(function (st) { NIGHT_RAW = JSON.stringify(st); return tuneNight(st); });
     },
-    open3d: function () {
-      if (window.SA_3D) { window.SA_3D.open(); return; }
+    open3d: function (target) {
+      if (window.SA_3D) { window.SA_3D.open(target); return; }
       var s = document.createElement("script"); s.src = "js/view3d.js?v=" + BUILD;
-      s.onload = function () { if (window.SA_3D) window.SA_3D.open(); };
+      s.onload = function () { if (window.SA_3D) window.SA_3D.open(target); };
       s.onerror = function () { toast("Couldn't open the 3D view", "Check your connection and try again."); };
       document.head.appendChild(s);
     }
   };
   var radarLoading = false;
   // Dec 31: 🧭 opens the 3D view; phones that can't draw 3D get the lighter radar list instead
-  function has3d() { try { var c = document.createElement("canvas"); return !!(window.WebGLRenderingContext && (c.getContext("webgl") || c.getContext("experimental-webgl"))); } catch (e) { return false; } }
+  var HAS3D = null;   // checked once (each check makes a WebGL context; phones only allow a few)
+  function has3d() {
+    if (HAS3D === true || HAS3D === false) return HAS3D;   // (may run before the var line on first load — popups are built early)
+    try { var c = document.createElement("canvas"), g = c.getContext("webgl") || c.getContext("experimental-webgl"); HAS3D = !!(window.WebGLRenderingContext && g);
+      if (g && g.getExtension("WEBGL_lose_context")) g.getExtension("WEBGL_lose_context").loseContext(); } catch (e) { HAS3D = false; }
+    return HAS3D;
+  }
   if ($("#btn-radar")) $("#btn-radar").onclick = function () { if (has3d()) window.SA_APP.open3d(); else openRadar(); };
   function openRadar() {
     if (window.SA_RADAR) { window.SA_RADAR.open(); return; }
@@ -6664,6 +6670,19 @@
     if (k === "meet") return "🏁 " + who + " posted a new meet" + (mid ? shareCardHtml("meet", mid) : "");
     return "👋 " + who + " joined the crew";
   }
+  // Dec 31: "🏙️ 3D" button in meet / crew / place popups → opens the 3D view centred on it
+  function btn3d(kind, id) { return has3d() ? "<button type='button' class='btn sm' data-3d='" + kind + ":" + esc(id) + "'>🏙️ 3D</button>" : ""; }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-3d]"); if (!b) return;
+    ev.preventDefault(); ev.stopPropagation();
+    var v = b.dataset["3d"].split(":"), kind = v[0], id = v.slice(1).join(":"), at = null;
+    if (kind === "meet" && eventById[id]) at = eventById[id].coords;
+    else if (kind === "crew" && crewById[id]) at = crewById[id]._pos;
+    else if (kind === "place" && placeById[id]) at = placeById[id].coords;
+    if (!at) return;
+    map.closePopup(); closePanelOnMobile();
+    window.SA_APP.open3d({ at: at, kind: kind, id: id });
+  });
   function chatShareBtn(kind, id) {
     if (!chatOn() || !authValid()) return "";
     return "<button class='btn sm' data-chat-share='" + kind + ":" + esc(id) + "'>💬 Send to crew</button>";
