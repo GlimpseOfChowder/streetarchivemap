@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   var A = window.SA_APP; if (!A) return;
-  var esc = A.esc, map = null, markers = [], me = null, filter = "all", heading = null, follow = true, raf = 0, watch = null, pos = null;
+  var touched = false, esc = A.esc, map = null, markers = [], me = null, filter = "all", heading = null, follow = true, raf = 0, watch = null, pos = null;
   var COL = { meet: "#ffd400", lowered: "#5dcaa5", ev: "#7f9cff", place: "#9aa3b5" };
   var LOW_CATS = { mall: 1, food: 1, cafe: 1, gas: 1 };
 
@@ -147,7 +147,7 @@
   }
 
   function open() {
-    el.hidden = false; heading = null; follow = true; document.body.classList.add("v3-open");
+    el.hidden = false; heading = null; follow = true; touched = false; document.body.classList.add("v3-open");
     try { q("#v3-warn").hidden = !!localStorage.getItem("sa:v3warn"); } catch (er) {}
     q("#v3-hint").textContent = "Loading the 3D map…";
     var start = A.data().pos || A.center();
@@ -168,15 +168,17 @@
       map.on("rotate", turnArrows);
       map.on("moveend", function () { if (!pos) drawList(); });
       map.on("zoom", function () { el.classList.toggle("near", map.getZoom() >= 14.5); });
-      map.on("dragstart", function () { if (follow && heading !== null) { follow = false; hint(); } });
+      map.on("dragstart", function () { touched = true; if (follow && heading !== null) { follow = false; hint(); } });
       startCompass(); hint();
       if (navigator.geolocation) watch = navigator.geolocation.watchPosition(function (p) {
         var ll = [p.coords.latitude, p.coords.longitude], firstFix = !pos;
         if (map) {
           var moved = !pos || A.km(pos, ll) > 0.05;
           setMe(ll);
-          if (firstFix && !A.data().pos) map.jumpTo({ center: [ll[1], ll[0]] });
-          else if (follow) map.easeTo({ center: [ll[1], ll[0]], duration: 800 });
+          // Dec 31 fix: setMe() above already stored the position, so the old "no position yet" check never fired —
+          // the view stayed where the normal map was. Now the first GPS fix always centres on you (unless you've started dragging).
+          if (firstFix && !touched) map.jumpTo({ center: [ll[1], ll[0]] });
+          else if (follow && !touched) map.easeTo({ center: [ll[1], ll[0]], duration: 800 });
           if (moved) drawList();
         }
       }, function () {}, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
@@ -206,7 +208,7 @@
         DeviceOrientationEvent.requestPermission().then(function () { stopCompass(); startCompass(); follow = true; hint(); }).catch(function () {});
         return;
       }
-      follow = !follow; if (follow && map) { map.easeTo({ pitch: 62, duration: 400 }); if (!raf) raf = requestAnimationFrame(tick); } hint();
+      follow = !follow; if (follow) touched = false; if (follow && map) { map.easeTo(pos ? { center: [pos[1], pos[0]], pitch: 62, duration: 600 } : { pitch: 62, duration: 400 }); if (!raf) raf = requestAnimationFrame(tick); } hint();
     }
   });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !el.hidden) close(); });
