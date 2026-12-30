@@ -130,7 +130,7 @@
   // from A.lookSvg) laid flat on the ground under the buildings. Moving looks are redrawn ~12 times a second, only for the
   // few nearest the middle of the screen (LOOK_ANIM_MAX); the rest stay still. Custom Shop shapes skip the round glow + wall.
   // (MapLibre "canvas" sources drew solid black squares in testing, so each frame goes in as an image source picture instead.)
-  var LOOK_PX = 512, LOOK_ANIM_PX = 384, LOOK_ANIM_MAX = 3, LOOK_ANIM_KM = 3, LOOK_FPS = 8, looks = [], lookTimer = null;
+  var LOOK_PX = 512, LOOK_ANIM_PX = 384, LOOK_ANIM_MAX = 4, LOOK_ANIM_KM = 3, LOOK_FPS = 10, looks = [], lookTimer = null;
   function mPerDeg(lat) { return [111320 * Math.cos(lat * Math.PI / 180), 110540]; }
   function turfGeo() {
     var f = [], w = [];
@@ -191,17 +191,30 @@
     });
     if (looks.some(function (L) { return L.anim; }) && !lookTimer) lookTimer = setInterval(lookTick, Math.round(1000 / LOOK_FPS));
   }
+  var lookCost = 0;   // smoothed ms per tick; slow phones get fewer/slower moving looks, very slow ones get still pictures
   function lookTick() {   // redraw the nearest moving looks a few times a second (paused while the map moves)
     if (!map || document.hidden || !turfsOn || map.getZoom() < 13 || map.isMoving()) return;
-    var c = map.getCenter(), mid = [c.lat, c.lng];
+    if (lookCost > 25) return;   // this phone is struggling: leave them as still pictures
+    var t0 = performance.now(), c = map.getCenter(), mid = [c.lat, c.lng], max = lookCost > 10 ? 1 : LOOK_ANIM_MAX;
     looks.filter(function (L) { return L.anim && L.img && L.img.complete && map.getSource(L.id); })
       .map(function (L) { return { L: L, d: A.km(mid, L.at) }; })
       .filter(function (o) { return o.d <= LOOK_ANIM_KM; })
-      .sort(function (a, b) { return a.d - b.d; }).slice(0, LOOK_ANIM_MAX)
+      .sort(function (a, b) { return a.d - b.d; }).slice(0, max)
       .forEach(function (o) {
-        var L = o.L;
-        try { L.ctx.clearRect(0, 0, L.W, L.H); L.ctx.drawImage(L.img, 0, 0, L.W, L.H); map.getSource(L.id).updateImage({ url: L.cv.toDataURL("image/webp", 0.85) }); } catch (er) {}
+        var L = o.L, src = map.getSource(L.id);
+        if (L.busy) return;
+        try {
+          L.ctx.clearRect(0, 0, L.W, L.H); L.ctx.drawImage(L.img, 0, 0, L.W, L.H);
+          if (window.createImageBitmap && src.texture && src.texture.update) {   // fast path: hand the new frame straight to the map's texture
+            L.busy = true;
+            createImageBitmap(L.cv).then(function (b) {
+              L.busy = false; if (!map || !src.texture) return;
+              try { src.image = b; src.texture.update(b); map.triggerRepaint(); } catch (er) { L.slow = true; }
+            }, function () { L.busy = false; L.slow = true; });
+          } else src.updateImage({ url: L.cv.toDataURL("image/png") });   // slower fallback (encodes a picture each frame)
+        } catch (er) {}
       });
+    lookCost = lookCost * 0.8 + (performance.now() - t0) * 0.2;
   }
   function addTurfs(before) {
     try {
