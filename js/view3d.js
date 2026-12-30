@@ -28,12 +28,17 @@
     ".v3-head img{width:100%;height:100%;object-fit:cover}" +
     ".v3-beam{width:4px;height:70px;background:linear-gradient(var(--c),transparent);opacity:.85;box-shadow:0 0 10px var(--c)}" +
     ".v3-base{width:20px;height:7px;border-radius:50%;border:1.5px solid var(--c);margin-top:-2px;opacity:.8}" +
-    ".v3-name{margin-bottom:3px;padding:2px 7px;border-radius:7px;background:rgba(13,16,22,.88);color:#e9ecf2;font-size:12px;font-weight:700;white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis;display:none}" +
+    ".v3-name{margin-bottom:3px;padding:2px 7px;border-radius:7px;background:rgba(13,16,22,.88);color:#e9ecf2;font-size:12px;font-weight:700;white-space:nowrap;max-width:230px;overflow:hidden;text-overflow:ellipsis;display:none}" +
     "#v3d.near .v3-name,.v3-pin.meet .v3-name{display:block}" +
     ".v3-me{width:60px;height:60px;position:relative}" +
     ".v3-me i{position:absolute;left:23px;top:23px;width:14px;height:14px;border-radius:50%;background:#3d8bff;border:2px solid #fff;box-shadow:0 0 0 6px rgba(61,139,255,.25)}" +
     ".v3-me b{position:absolute;left:0;top:0;width:60px;height:60px;background:conic-gradient(from -25deg,rgba(61,139,255,.55) 0 50deg,transparent 50deg);border-radius:50%;-webkit-mask:radial-gradient(circle,transparent 9px,#000 10px);mask:radial-gradient(circle,transparent 9px,#000 10px);display:none}" +
     ".v3-me.dir b{display:block}" +
+    ".v3-ini{font-size:14px;font-weight:800;color:#e9ecf2}.v3-hw{position:relative}.v3-more{position:absolute;top:-4px;right:-12px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#ffd400;color:#111;font-size:11px;font-weight:800;display:grid;place-items:center;border:2px solid #10141c}" +
+    "#v3d .v3-pick{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,calc(100% - 32px));background:rgba(13,16,22,.97);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;color:#e9ecf2}" +
+    "#v3d .v3-pick[hidden]{display:none}#v3d .v3-pick b{font-size:15px}" +
+    "#v3d .v3-pick button{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;border:1px solid var(--c,rgba(255,255,255,.14));background:rgba(255,255,255,.03);color:#e9ecf2;font:inherit;font-weight:700;cursor:pointer;text-align:left}" +
+    "#v3d .v3-pick button img,#v3d .v3-pick button i{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none;background:var(--c)}#v3d .v3-pick .x{justify-content:center;border-color:rgba(255,255,255,.14);color:rgba(233,236,242,.7)}" +
     "#v3d .v3-sheet{background:rgba(13,16,22,.94);border:1px solid rgba(255,255,255,.12);border-radius:16px;overflow:hidden}" +
     "#v3d .v3-sh-h{display:flex;align-items:center;gap:8px;width:100%;padding:11px 14px;border:0;background:none;color:#e9ecf2;font:inherit;font-size:14px;font-weight:800;cursor:pointer;text-align:left}" +
     "#v3d .v3-sh-h small{color:rgba(233,236,242,.55);font-weight:600;flex:1}#v3d .v3-sh-h i{font-style:normal;transition:transform .2s}" +
@@ -51,7 +56,7 @@
   el.innerHTML = "<div class='v3-map' id='v3-map'></div>" +
     "<div class='v3-top'><button class='v3-btn' data-v3-x aria-label='Close'>✕</button><span class='v3-title'>🧭 Nearby · 3D</span>" +
     "<button class='v3-btn' data-v3-follow>🧭 Follow my phone</button></div>" +
-    "<div class='v3-warn' id='v3-warn' hidden>🚗 Passengers only — please don't use this while driving.<button type='button' data-v3-warn>OK</button></div>" +
+    "<div class='v3-pick' id='v3-pick' hidden></div><div class='v3-warn' id='v3-warn' hidden>🚗 Passengers only — please don't use this while driving.<button type='button' data-v3-warn>OK</button></div>" +
     "<div class='v3-bot'><div class='v3-sheet' id='v3-sheet'><button type='button' class='v3-sh-h' data-v3-list>📋 Nearby <small id='v3-cnt'></small><i>▲</i></button><div class='v3-rows' id='v3-rows'></div></div>" +
     "<div class='v3-chips' id='v3-chips'></div><div class='v3-hint' id='v3-hint'></div></div>";
   document.body.appendChild(el);
@@ -72,14 +77,37 @@
         (filter === "place" && it.k === "place") || (filter === "crew" && it.k === "crew");
     });
   }
+  // Dec 31: crews that share a spot become ONE pin (both logos, "A & B" label); tapping it asks which crew
+  function grouped() {
+    var out = [];
+    items().forEach(function (it) {
+      if (it.k === "crew") {
+        var g = out.filter(function (o) { return o.k === "crew" && A.km(o.at, it.at) < 0.06; })[0];
+        if (g) { g.group.push(it); g.name = g.group.map(function (x) { return x.name; }).join(" & "); return; }
+        it = Object.assign({}, it, { group: [it] });
+      }
+      out.push(it);
+    });
+    return out;
+  }
+  function pick(list) {
+    var p = q("#v3-pick");
+    p.innerHTML = "<b>Which crew?</b>" + list.map(function (x, i) {
+      return "<button type='button' data-v3-pick='" + i + "' style='--c:" + esc(x.c) + "'>" + (x.logo ? "<img src='" + esc(A.thumb(x.logo)) + "' alt=''>" : "<i></i>") + esc(x.name) + "</button>"; }).join("") +
+      "<button type='button' class='x' data-v3-pick='x'>Cancel</button>";
+    p._list = list; p.hidden = false;
+  }
   function drawPins() {
     markers.forEach(function (m) { m.remove(); }); markers = [];
-    items().forEach(function (it) {
+    grouped().forEach(function (it) {
       var d = document.createElement("div"); d.className = "v3-pin " + it.k; d.style.setProperty("--c", it.c); d.title = it.name;
-      d.innerHTML = "<span class='v3-name'>" + esc(it.name) + "</span><div class='v3-head'>" +
-        (it.logo ? "<img src='" + esc(A.thumb(it.logo)) + "' alt=''>" : it.icon) + "</div><div class='v3-beam'></div><div class='v3-base'></div>";
+      d.innerHTML = "<span class='v3-name'>" + esc(it.name) + "</span><div class='v3-hw'><div class='v3-head'>" +
+        (it.logo ? "<img src='" + esc(A.thumb(it.logo)) + "' alt=''>" : it.icon || "<b class='v3-ini'>" + esc(String(it.name || "?").split(/\s+/).map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase()) + "</b>") + "</div>" +
+        (it.group && it.group.length > 1 ? "<span class='v3-more'>+" + (it.group.length - 1) + "</span>" : "") + "</div><div class='v3-beam'></div><div class='v3-base'></div>";
       d.addEventListener("click", function (ev) {
-        ev.stopPropagation(); close();
+        ev.stopPropagation();
+        if (it.group && it.group.length > 1) { pick(it.group); return; }
+        close();
         setTimeout(function () { if (it.k === "meet") A.focusMeet(it.id); else if (it.k === "crew") A.focusCrew(it.id); else A.focusPlace(it.id); }, 150);
       });
       markers.push(new maplibregl.Marker({ element: d, anchor: "bottom" }).setLngLat([it.at[1], it.at[0]]).addTo(map));
@@ -228,6 +256,12 @@
   }
   el.addEventListener("click", function (e) {
     if (e.target.closest("[data-v3-x]")) { close(); return; }
+    var pk = e.target.closest("[data-v3-pick]");
+    if (pk) {
+      var box = q("#v3-pick"), v = pk.dataset.v3Pick; box.hidden = true;
+      if (v !== "x" && box._list && box._list[+v]) { var cid = box._list[+v].id; close(); setTimeout(function () { A.focusCrew(cid); }, 150); }
+      return;
+    }
     var f = e.target.closest("[data-v3-f]"); if (f) { filter = f.dataset.v3F; if (map) { drawPins(); drawList(); turfsShown(filter === "all" || filter === "crew"); } return; }
     if (e.target.closest("[data-v3-list]")) { q("#v3-sheet").classList.toggle("open"); return; }
     if (e.target.closest("[data-v3-warn]")) { q("#v3-warn").hidden = true; try { localStorage.setItem("sa:v3warn", "1"); } catch (er) {} return; }
