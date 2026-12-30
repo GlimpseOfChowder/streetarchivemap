@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261231p";
+  var BUILD = "20261231q";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -2444,6 +2444,7 @@
         look: t._l3 ? t._l3.k : null, shape: !!(t._l3 && (SHAPES[t._l3.k] || (t._l3.k === "freeroam" && t._l3.c.id && frMeetDay(t._l3.c.id)))) }; });
     },
     lookSvg: lookSvg,
+    skin: function () { var k = skinOn(); return k ? { k: k, fr: !!SKINS[k].fr, name: SKINS[k].name } : null; },   // Dec 31: map skin for the 3D view
     center: function () { var c = map.getCenter(); return [c.lat, c.lng]; },
     nightStyle: function () {
       if (NIGHT_RAW) return Promise.resolve(tuneNight(JSON.parse(NIGHT_RAW)));
