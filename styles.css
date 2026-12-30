@@ -1827,3 +1827,4 @@ body:has(.modal:not([hidden])) #toasts .car-nudge { visibility: hidden; pointer-
 .hud-tray .round { width: 40px; height: 40px; }
 #btn-more { position: relative; }
 #btn-more.has-off::after { content: ""; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--acc); border: 2px solid #0d1016; }
+body.v3-open #toasts .car-nudge, body:has(#radar:not([hidden])) #toasts .car-nudge { visibility: hidden; pointer-events: none; }   /* Dec 31: nudge cards (e.g. Happy Holidays) wait while Nearby / 3D is open */
