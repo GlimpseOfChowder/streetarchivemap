@@ -248,6 +248,38 @@
           paint: { "fill-extrusion-color": ["get", "c"], "fill-extrusion-height": 18, "fill-extrusion-base": 12, "fill-extrusion-opacity": 0.55 } }, before);
       }
       addLooks(under);
+      hasRoad = false; addRoutes(before); if (hasRoad) hint();
+    } catch (er) {}
+  }
+  // Dec 31 (update-97): convoy routes of upcoming meets — the road path when the meet has one, else straight lines between
+  // stops. Drawn on the ground above the roads (buildings can hide parts, like real streets); Free Roam = purple GPS line.
+  var hasRoad = false;
+  function addRoutes(before) {
+    try {
+      var d = A.data(), crews = {}, f = [], s = [];
+      d.crews.forEach(function (c) { crews[c.id] = c.color; });
+      d.meets.forEach(function (e) {
+        if (!e.route || !e.route.length || !e.coords) return;
+        var pts = e.routePath && e.routePath.p && e.routePath.p.length > 1 ? e.routePath.p : e.route.concat([e.coords]);
+        if (e.routePath && pts === e.routePath.p) hasRoad = true;
+        var c = skinK === 3 ? "#c04bff" : (crews[e.host] || "#ffd400");
+        if (!/^#[0-9a-f]{6}$/i.test(c)) c = "#ffd400";
+        var n = parseInt(c.slice(1), 16); if (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 70) c = "#ffd400";   // too dark for the night map
+        f.push({ type: "Feature", properties: { c: c }, geometry: { type: "LineString", coordinates: pts.map(function (p) { return [p[1], p[0]]; }) } });
+        e.route.forEach(function (p) { s.push({ type: "Feature", properties: { c: c }, geometry: { type: "Point", coordinates: [p[1], p[0]] } }); });
+      });
+      if (!f.length) return;
+      // draw ABOVE the 3D buildings (just under the street names) so the whole route stays readable through the city
+      var LY = map.getStyle().layers || [], bi = LY.map(function (l) { return l.id; }).indexOf("sa-3d-buildings");
+      if (bi > -1 && LY[bi + 1]) before = LY[bi + 1].id;
+      map.addSource("sa-routes", { type: "geojson", data: { type: "FeatureCollection", features: f } });
+      map.addSource("sa-route-stops", { type: "geojson", data: { type: "FeatureCollection", features: s } });
+      map.addLayer({ id: "sa-route-case", type: "line", source: "sa-routes", layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": "#05070c", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 6, 16, 14], "line-opacity": 0.6 } }, before);
+      map.addLayer({ id: "sa-route-line", type: "line", source: "sa-routes", layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": ["get", "c"], "line-width": ["interpolate", ["linear"], ["zoom"], 11, 3.5, 16, 8], "line-opacity": 0.95 } }, before);
+      map.addLayer({ id: "sa-route-stops", type: "circle", source: "sa-route-stops",
+        paint: { "circle-radius": 6, "circle-color": ["get", "c"], "circle-stroke-color": "#fff", "circle-stroke-width": 2 } }, before);
     } catch (er) {}
   }
   var turfsOn = true;
@@ -283,7 +315,7 @@
   }
   function hint() {
     q("#v3-hint").innerHTML = (heading === null ? "Drag to look around · two fingers to tilt or turn · pinch to zoom" : follow ? "Turn your phone to look around · pinch to zoom" : "Drag to look around · tap 🧭 to follow your phone") +
-      " · " + A.attr;
+      " · " + A.attr + (hasRoad ? " · Routes © openrouteservice.org" : "");
     var b = q("[data-v3-follow]"); b.classList.toggle("on", follow && heading !== null); b.hidden = heading === null && !needPerm();
   }
   function needPerm() { return !!(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function" && ("ontouchstart" in window)); }

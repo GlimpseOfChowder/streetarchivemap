@@ -158,7 +158,7 @@
   }
   function mapMeet(m) {
     var au = authorOf(m);
-    return { id: m.id, title: m.title, type: m.type, audience: m.audience || "all", route: Array.isArray(m.route) ? m.route : null, host: m.host_crew || "", visibility: m.visibility,
+    return { id: m.id, title: m.title, type: m.type, audience: m.audience || "all", route: Array.isArray(m.route) ? m.route : null, routePath: m.route_path && Array.isArray(m.route_path.p) ? m.route_path : null, host: m.host_crew || "", visibility: m.visibility,
              start: toLocal(m.start_at), end: toLocal(m.end_at), place: m.place, lat: m.lat, lng: m.lng,
              details: m.details, link: m.link, by_id: m.created_by || "", by: au.name, by_media: au.media, post_as_media: !!m.post_as_media };
   }
@@ -182,7 +182,7 @@
         sb.from("crews").select("id,name,area,color,radius_km,turf_fixed_km,lat,lng,logo_url,link,links,tags,verified,club_type,event_optout,event_look,about,join_rules,join_mode,founded").eq("status", "live").then(function (r) {   // turf_fixed_km = update-57
           return r.error ? sb.from("crews").select("id,name,area,color,radius_km,lat,lng,logo_url,link,links,tags,verified,club_type").eq("status", "live") : r;
         }),
-        sb.from("meets").select("id,title,type,audience,route,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,created_by,post_as_media,author:created_by(display_name,is_media,media_name)").eq("status", "live")
+        sb.from("meets").select("id,title,type,audience,route,route_path,host_crew,visibility,start_at,end_at,place,lat,lng,details,link,created_by,post_as_media,author:created_by(display_name,is_media,media_name)").eq("status", "live")
           .gte("start_at", new Date(Date.now() - 16 * 864e5).toISOString()),   // Dec 15: only meets the app can still show (past meets list = 14 days); older ones stay in the database
         sb.from("places").select("id,name,category,tags,area,lat,lng,phone,hours,link,details,photo_url").eq("status", "live"),
         sb.rpc("rsvp_counts"),
@@ -277,8 +277,27 @@
     return { row: row, base: base };
   }
 
+  // Dec 31 (update-97): road-following convoy route. The `route` edge function asks OpenRouteService for the path
+  // (meet-up point → stops → venue); it's stored on the meet as route_path. If it fails, route_path = null and the app
+  // draws straight lines between the stops, like before.
+  function roadPath(route, lat, lng) {
+    if (!route || !route.length) return Promise.resolve(null);
+    var pts = route.concat([[+(+lat).toFixed(6), +(+lng).toFixed(6)]]);
+    var call = sb.functions.invoke("route", { body: { pts: pts } }).then(function (r) {
+      var x = r && !r.error ? r.data : null;
+      if (typeof x === "string") { try { x = JSON.parse(x); } catch (e) { x = null; } }
+      return x && Array.isArray(x.p) && x.p.length > 1 ? { p: x.p, km: +x.km || 0, min: +x.min || 0 } : null;
+    }, function () { return null; });
+    return Promise.race([call, new Promise(function (ok) { setTimeout(function () { ok(null); }, 15000); })]);
+  }
+  function withPath(d, b) {
+    if (b.error || d.kind !== "meet" || d.route === undefined) return Promise.resolve(b);
+    return roadPath(b.row.route, b.row.lat, b.row.lng).then(function (p) { b.row.route_path = p; return b; });
+  }
   function submit(d) {
-    var b = buildRow(d);
+    return withPath(d, buildRow(d)).then(function (b) { return submit_(d, b); });
+  }
+  function submit_(d, b) {
     if (b.error) return Promise.resolve({ ok: false, error: b.error });
     if (d.kind === "meet" && b.row.visibility == null) b.row.visibility = "public";
     if (d.pin_flag === "water" || d.pin_flag === "empty" || d.pin_flag === "area") b.row.pin_flag = d.pin_flag;   // update-76
@@ -289,7 +308,9 @@
   function update(d) {
     var tbl = table(d.kind);
     if (!tbl) return Promise.resolve({ ok: false, error: "Unknown type." });
-    var b = buildRow(d);
+    return withPath(d, buildRow(d)).then(function (b) { return update_(d, tbl, b); });
+  }
+  function update_(d, tbl, b) {
     if (b.error) return Promise.resolve({ ok: false, error: b.error });
     return sb.from(tbl).update(b.row).eq("id", d.id).select("id").then(function (r) {
       if (r.error && r.error.code === "23505" && /crews_name_unique/.test(r.error.message || "")) return { ok: false, error: DUPE_CREW };
@@ -1204,7 +1225,7 @@
   // Actions that only read. Anything else may change what the map shows, so the saved map copy (script.js, 2 min) is marked stale.
   var READS = {}; ("admin_counts admin_list admin_stats alerts_get crew_panel crew_rankings digest_pings_get feed feed_newest feedback_list follow_list " +
     "follow_pings_get follow_state get goal_get join_requests media_requests mine my_basics my_crews my_follows my_rsvps plook_mine plus_admin plus_orders " +
-    "profile respect_counts rotw suggestions people_search chat_list chat_page chat_send chat_read chat_seen chat_delete chat_report my_album_meets updates_list whoami track_visit look_suggestions").split(" ").forEach(function (k) { READS[k] = 1; });
+    "profile respect_counts rotw suggestions people_search chat_list chat_page chat_send chat_read chat_seen route_path chat_delete chat_report my_album_meets updates_list whoami track_visit look_suggestions").split(" ").forEach(function (k) { READS[k] = 1; });
   function call(d) {
     if (d && !READS[d.action]) { MYD = null; ADC = null; try { localStorage.setItem("sa:dirty", "1"); } catch (e) {} }
     return ready.then(function () {
@@ -1241,6 +1262,7 @@
       if (d.action === "chat_send") return chatSend(d);
       if (d.action === "chat_read") return chatRead(d);
       if (d.action === "chat_seen") return chatSeen(d);
+      if (d.action === "route_path") return roadPath(d.route, d.lat, d.lng).then(function (p) { return { ok: !!p, path: p }; });   // Dec 31: preview while editing
       if (d.action === "chat_delete") return chatDelete(d);
       if (d.action === "chat_report") return chatReport(d);
       if (d.action === "crew_rankings") return crewRankings();
