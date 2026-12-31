@@ -269,6 +269,18 @@
       if (m._html !== html) { m.getElement().innerHTML = html; m._html = html; }
       m.setLngLat([p.lng, p.lat]);
     });
+    // Jan 1: 📍 Out now dots with their chat bubble floating above (same people the main map shows)
+    var on = A.outNow ? A.outNow() : null;
+    (on ? on.list : []).forEach(function (p) {
+      var key = "on:" + p.id; seen[key] = 1;
+      var me = p.id === on.me, html = "<div class='cv-dot on-dot" + (me ? " me" : "") + (p.exact ? "" : " rough") + "'>" +
+        (p.av ? "<img src='" + esc(A.thumb(p.av)) + "' alt=''>" : "<b>" + esc(String(p.name || "?").slice(0, 2).toUpperCase()) + "</b>") + "</div>" +
+        (p.msg ? "<span class='on-bubble'>" + esc(p.msg) + "</span>" : "") + "<span class='cv-name'>" + esc(me ? "You" : (p.name || "Someone")) + "</span>";
+      var m = cvMk[key];
+      if (!m) { var d = document.createElement("div"); d.className = "v3-cv"; m = cvMk[key] = new maplibregl.Marker({ element: d, anchor: "center" }).setLngLat([p.lng, p.lat]).addTo(map); }
+      if (m._html !== html) { m.getElement().innerHTML = html; m._html = html; }
+      m.setLngLat([p.lng, p.lat]);
+    });
     Object.keys(cvMk).forEach(function (id) { if (!seen[id]) { cvMk[id].remove(); delete cvMk[id]; } });
   }
   var hasRoad = false;
