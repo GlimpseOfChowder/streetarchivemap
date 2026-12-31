@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20270101c";
+  var BUILD = "20270101d";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -592,7 +592,9 @@
     var night = BASEMAPS[baseIdx] && BASEMAPS[baseIdx].cls === "style-night", ct = map.getContainer();
     ct.classList.toggle("skin-on", !!on && on !== 3 && night); ct.classList.toggle("skin-gold", on === 2 && night); ct.classList.toggle("skin-fr", on === 3 && night);
     if (NIGHT_GL && NIGHT_RAW && skinShown !== on) {
-      try { var mm = NIGHT_GL.getMaplibreMap(); if (mm) { mm.setStyle(tuneNight(JSON.parse(NIGHT_RAW))); skinShown = on; } } catch (e) {}
+      // Jan 1 fix: also keep the layer's own style option current — Leaflet rebuilds the night map from it every time you
+      // switch back to Night (🗺 button), which used to bring back the look it started with (e.g. Free Roam → plain dark).
+      try { var ns = tuneNight(JSON.parse(NIGHT_RAW)); NIGHT_GL.options.style = ns; var mm = NIGHT_GL.getMaplibreMap(); if (mm) { mm.setStyle(ns); skinShown = on; } } catch (e) {}
     }
   }
   function nightLayer() {
@@ -610,6 +612,7 @@
         var gl = L.maplibreGL({ style: tuneNight(st), attribution: OFM_ATTR });
         g.addLayer(gl);   // throws here if the device has no WebGL
         NIGHT_GL = gl; done = true; skinSync();
+        gl.on("add", function () { skinShown = null; setTimeout(skinSync, 0); });   // Jan 1: re-check the look whenever Night comes back
       }).catch(function () { glLibs = null; fallback(); }).then(function () { g._busy = false; });
     });
     return g;
@@ -1137,10 +1140,18 @@
       t._fr = !!frLook;
       if (baseOp) { t._base = L.circle(t.center, { renderer: turfRenderer, radius: t.radius, stroke: false, fillColor: "#0b0d12", fillOpacity: baseOp, interactive: false }); turfLayer.addLayer(t._base); }
     }
+    // Jan 1 fix: Leaflet makes a NEW path element every time the turf layer is switched back on (filter tray 🚩),
+    // which dropped the turf-path class and the --c / --c2 colours → Smoke Show lost its smoke, glows went flat.
+    // So the decoration is re-applied on every "add", not just once.
+    var decoTurf = function () {
+      if (!shape._path) return;
+      shape._path.classList.add("turf-path");   // Dec 22: Shattered World gives plain turfs an ember glow
+      if (solo && solo.plus) { shape._path.style.setProperty("--c", solo.color); shape._path.style.setProperty("--c2", solo.plus.color2 || solo.color); }
+    };
+    shape.on("add", function () { decoTurf(); clearTimeout(decoTurf.t); decoTurf.t = setTimeout(fitSmoke, 50); });
     turfLayer.addLayer(shape);
-    if (shape._path) shape._path.classList.add("turf-path");   // Dec 22: Shattered World gives plain turfs an ember glow
+    decoTurf();
     if (evStyles) evCycleAdd(shape, evStyles);
-    if (solo && solo.plus && shape._path) { shape._path.style.setProperty("--c", solo.color); shape._path.style.setProperty("--c2", solo.plus.color2 || solo.color); }
 
     var pos = t.center || shape.getBounds().getCenter();
     var stack = t.crews.map(function (c) {
