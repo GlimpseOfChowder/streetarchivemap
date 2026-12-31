@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261231u";
+  var BUILD = "20261231v";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -2452,6 +2452,7 @@
       var t = turfs[i]; if (!t || !t._marker) return false;
       map.setView(t._marker.getLatLng(), Math.max(map.getZoom(), 14)); setTimeout(function () { try { t._marker.openPopup(); } catch (e) {} }, 350); return true;
     },
+    convoy: function () { return CV.id ? { id: CV.id, me: CV.me, list: CV.list } : null; },   // Dec 31: live convoy dots for the 3D view
     skin: function () { var k = skinOn(); return k ? { k: k, fr: !!SKINS[k].fr, name: SKINS[k].name } : null; },   // Dec 31: map skin for the 3D view
     center: function () { var c = map.getCenter(); return [c.lat, c.lng]; },
     nightStyle: function () {
@@ -4229,8 +4230,112 @@
     if (!over) h += mine
       ? "<button class='btn sm btn-accent rsvp-btn' data-unrsvp='" + id + "'>✓ You're pulling up</button>"
       : "<button class='btn sm rsvp-btn' data-rsvp='" + id + "'>I'm pulling up</button>";
+    if (mine && convoyOpen(e)) h += "<button class='btn sm convoy-btn' data-convoy='" + id + "'>📡 Live convoy</button>";   // Dec 31
     return h + "<div class='rsvp-extra'></div></div>";
   }
+
+  /* ---------------- 📡 Live convoy (Dec 31, update-98) ----------------
+     People pulling up to a meet can share their live position from 2 h before the start until 2 h after the end.
+     Only others pulling up to the same meet see it. Positions are polled every 10 s (no realtime needed); sharing sends
+     at most one update every 5 s (and only after moving ~20 m or every 20 s). The app must stay open on screen. */
+  function convoyOpen(e) {
+    var s = e && e.startD && e.startD.getTime(); if (!s) return false;
+    var en = (e.endD && e.endD.getTime()) || s + 4 * 36e5, n = Date.now();
+    return n >= s - 2 * 36e5 && n <= en + 2 * 36e5;
+  }
+  var CV = { id: null, sharing: false, watch: null, last: null, lastSent: 0, timer: null, layer: null, list: [], me: null, lock: null };
+  function convoyStart(id) {
+    if (CV.id && CV.id !== id) convoyEnd();
+    if (CV.id === id) { convoyPoll(); return; }
+    CV.id = id; CV.list = []; CV.layer = L.layerGroup().addTo(map);
+    var e = eventById[id];
+    map.closePopup(); closePanelOnMobile();
+    if (e && e.route) { showRouteLine(e); routePinned = true; }
+    convoyBar(); convoyPoll(); CV.timer = setInterval(convoyPoll, 10000);
+  }
+  function convoyEnd() {
+    convoyShare(false);
+    clearInterval(CV.timer); if (CV.layer) map.removeLayer(CV.layer);
+    if (routePinned) hideRouteLine();
+    CV = { id: null, sharing: false, watch: null, last: null, lastSent: 0, timer: null, layer: null, list: [], me: null, lock: null };
+    var b = $("#convoy-bar"); if (b) b.remove();
+  }
+  function convoyPoll() {
+    if (!CV.id || document.hidden) return;
+    var id = CV.id;
+    api({ action: "convoy_list", meet_id: id }).then(function (r) {
+      if (CV.id !== id) return;
+      if (!r || r.ok === false) { toast("Live convoy", (r && r.error) || "Couldn't load the convoy."); convoyEnd(); return; }
+      CV.list = r.list || []; CV.me = r.me;
+      if (!r.open && CV.sharing) { convoyShare(false); toast("Live convoy ended", "Location sharing stopped — the meet's run window is over."); }
+      drawConvoy(); convoyBar();
+    }).catch(function () {});
+  }
+  function drawConvoy() {
+    if (!CV.layer) return;
+    CV.layer.clearLayers();
+    CV.list.forEach(function (p) {
+      var me = p.id === CV.me, moving = p.h != null && p.s > 1;
+      L.marker([p.lat, p.lng], { interactive: false, keyboard: false, zIndexOffset: 900, icon: L.divIcon({ className: "cv-wrap", iconSize: [40, 40], iconAnchor: [20, 20],
+        html: "<div class='cv-dot" + (me ? " me" : "") + (p.age > 120 ? " stale" : "") + "'>" +
+          (p.av ? "<img src='" + esc(thumb(p.av)) + "' alt=''>" : "<b>" + esc(initials(p.name || "?")) + "</b>") +
+          (moving ? "<i class='cv-arrow' style='transform:rotate(" + Math.round(p.h) + "deg)'></i>" : "") + "</div>" +
+          "<span class='cv-name'>" + esc(me ? "You" : (p.name || "Someone")) + (p.age > 120 ? " · " + Math.round(p.age / 60) + " min ago" : "") + "</span>" }) }).addTo(CV.layer);
+    });
+  }
+  function convoyBar() {
+    if (!CV.id) return;
+    var b = $("#convoy-bar"); if (!b) { b = document.createElement("div"); b.id = "convoy-bar"; document.body.appendChild(b); }
+    var e = eventById[CV.id] || {}, n = CV.list.length;
+    b.innerHTML = "<div class='cv-t'><b>📡 Live convoy</b><small>" + esc(e.title || "") + " · " + n + (n === 1 ? " on the road" : " on the road") + "</small></div>" +
+      "<button type='button' class='btn sm" + (CV.sharing ? " btn-accent" : "") + "' data-cv-share>" + (CV.sharing ? "⏹ Stop sharing" : "📍 Share my location") + "</button>" +
+      (n ? "<button type='button' class='btn sm' data-cv-fit>👀 Show all</button>" : "") +
+      (has3d() ? "<button type='button' class='btn sm' data-cv-3d>🏙️ 3D</button>" : "") +
+      "<button type='button' class='btn sm' data-cv-x aria-label='Close live convoy'>✕</button>";
+  }
+  function convoyShare(on) {
+    if (on) {
+      if (!navigator.geolocation) { toast("Location isn't available", "This browser can't share your location."); return; }
+      if (!store.get("cvOk", 0)) {
+        if (!confirm("Share your live location with the people pulling up to this meet?\n\nOnly they can see it, and only until you stop or the meet ends. Keep Street Archive open on screen — a passenger's phone works best.")) return;
+        store.set("cvOk", 1);
+      }
+      CV.sharing = true; CV.last = null; CV.lastSent = 0;
+      CV.watch = navigator.geolocation.watchPosition(convoySend, function () { toast("Couldn't get your location", "Allow location for this site, then try again."); convoyShare(false); },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+      convoyLock();
+    } else {
+      if (CV.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(CV.watch);
+      if (CV.sharing && CV.id) api({ action: "convoy_stop", meet_id: CV.id }).then(convoyPoll).catch(function () {});
+      CV.watch = null; CV.sharing = false;
+      try { if (CV.lock) CV.lock.release(); } catch (er) {} CV.lock = null;
+    }
+    convoyBar();
+  }
+  function convoyLock() { try { if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (l) { CV.lock = l; }).catch(function () {}); } catch (er) {} }   // keep the screen on while sharing
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && CV.id) { convoyPoll(); if (CV.sharing) convoyLock(); } });
+  function convoySend(p) {
+    if (!CV.sharing || !CV.id) return;
+    var ll = [p.coords.latitude, p.coords.longitude], now = Date.now();
+    myPos = ll;
+    if (CV.last && now - CV.lastSent < 5000) return;
+    if (CV.last && km(CV.last, ll) < 0.02 && now - CV.lastSent < 20000) return;
+    CV.last = ll; CV.lastSent = now;
+    var first = !CV.list.some(function (x) { return x.id === CV.me; });
+    api({ action: "convoy_ping", meet_id: CV.id, lat: ll[0], lng: ll[1], heading: p.coords.heading, speed: p.coords.speed })
+      .then(function () { if (first) convoyPoll(); })
+      .catch(function (er) { toast("Live convoy stopped", (er && er.message) || ""); convoyShare(false); });
+  }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target.closest("[data-convoy],[data-cv-share],[data-cv-x],[data-cv-3d],[data-cv-fit]"); if (!t) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (t.dataset.convoy) { if (!authValid()) { toast("Sign in first", "Tap the account button at the top right."); return; } convoyStart(t.dataset.convoy); return; }
+    if (t.hasAttribute("data-cv-share")) { convoyShare(!CV.sharing); return; }
+    if (t.hasAttribute("data-cv-x")) { convoyEnd(); return; }
+    var e = eventById[CV.id], pts = CV.list.map(function (p) { return [p.lat, p.lng]; });
+    if (t.hasAttribute("data-cv-fit")) { if (pts.length) map.fitBounds(L.latLngBounds(pts.concat(e ? [e.coords] : [])), { padding: [70, 70], maxZoom: 16 }); return; }
+    if (t.hasAttribute("data-cv-3d")) { var me = CV.list.filter(function (p) { return p.id === CV.me; })[0]; window.SA_APP.open3d({ at: me ? [me.lat, me.lng] : (pts[0] || (e && e.coords)), kind: "meet", id: CV.id }); }
+  }, true);
   // "Pulling up" list + the crews they rep (one load per meet, reused by "See who")
   var GOINGLIST = {}, goingLoading = {}, CREWSOPEN = {};
   document.addEventListener("click", function (ev) {   // crew garage: "Show all N rides"
