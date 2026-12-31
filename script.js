@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261231s";
+  var BUILD = "20261231t";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -6719,7 +6719,7 @@
     return "👋 " + who + " joined the crew";
   }
   // Dec 31: "🏙️ 3D" button in meet / crew / place popups → opens the 3D view centred on it
-  function btn3d(kind, id) { return has3d() ? "<button type='button' class='btn sm' data-3d='" + kind + ":" + esc(id) + "'>🏙️ 3D</button>" : ""; }
+  function btn3d(kind, id) { return has3d() ? "<button type='button' class='btn sm' data-3d='" + kind + ":" + esc(id) + "'>🏙️ 3D view</button>" : ""; }
   document.addEventListener("click", function (ev) {
     var b = ev.target.closest("[data-3d]"); if (!b) return;
     ev.preventDefault(); ev.stopPropagation();
