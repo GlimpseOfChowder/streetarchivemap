@@ -739,6 +739,7 @@ a.mname { color: var(--text); text-decoration: none; }
 .dir-opts[hidden] { display: none; }
 .dir-opts .btn { flex: 1 1 0; text-align: center; justify-content: center; }
 .pop .route-sum { color: var(--acc); font-weight: 600; }
+.pop .route-credit { margin: -6px 0 6px; font-size: 10.5px; color: var(--muted); }   /* Dec 31: OpenRouteService attribution */
 .route-dot-wrap { background: none; border: 0; }
 .route-dot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #111; color: #fff;
   border: 2px solid var(--c, #ffd400); font: 700 12px/1 system-ui, sans-serif; box-shadow: 0 1px 4px rgba(0,0,0,.6); }

@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261231t";
+  var BUILD = "20261231u";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -1577,9 +1577,12 @@
       "&waypoints=" + e.route.map(function (p) { return p[0] + "," + p[1]; }).join("%7C");
   }
   function routeSummary(e) {
-    var n = e.route.length - 1;
-    return "Meet-up point" + (n ? " + " + n + " stop" + (n > 1 ? "s" : "") : "") + " → venue";
+    var n = e.route.length - 1, rp = e.routePath;
+    return "Meet-up point" + (n ? " + " + n + " stop" + (n > 1 ? "s" : "") : "") + " → venue" + (rp && rp.km ? " · " + rp.km + " km · " + durTxt(rp.min) : "");
   }
+  function durTxt(m) { m = Math.max(1, Math.round(+m || 0)); return m < 60 ? "~" + m + " min" : "~" + Math.floor(m / 60) + " hr" + (m % 60 ? " " + m % 60 + " min" : ""); }
+  // Dec 31 (update-97): the line follows the roads when the meet has a stored road path; otherwise straight lines between stops
+  function routePts(e) { return e.routePath && e.routePath.p && e.routePath.p.length > 1 ? e.routePath.p : e.route.concat([e.coords]); }
   function meetPopup(e) {
     var host = crewById[e.host];
     var reminders = store.get("reminders", {});
@@ -1592,7 +1595,8 @@
     if (!meetOver(e)) html += "<div class='pop-wx' data-wx='" + esc(e.id) + "' hidden></div>";   // Dec 22: weather (filled when the popup opens)
     if (host) html += "<div class='crew-row' style='--c:" + esc(host.color) + "'>" + (host.logo ? "<img src='" + esc(thumb(host.logo)) + "' alt=''>" : "") + "<div>Hosted by <a data-goto-crew='" + esc(host.id) + "' href='#'>" + esc(host.name) + "</a></div></div>";
     if (e.place) html += "<p>📍 " + esc(e.place) + "</p>";
-    if (e.route) html += "<p class='route-sum' data-route-for='" + esc(e.id) + "'>🏁 Convoy route: " + esc(routeSummary(e)) + "</p>";
+    if (e.route) html += "<p class='route-sum' data-route-for='" + esc(e.id) + "'>🏁 Convoy route: " + esc(routeSummary(e)) + "</p>" +
+      (e.routePath ? "<p class='route-credit'>Road route © openrouteservice.org</p>" : "");
     if (e.details) {   // long descriptions are cut to a few lines on phones, with "Show more" (Dec 6)
       var longD = e.details.length > 180 || (e.details.match(/\n/g) || []).length > 3;
       html += "<p class='pop-details" + (longD ? " clamp" : "") + "'>" + esc(e.details) + "</p>" + (longD ? "<a href='#' class='more-details' data-more-details>Show more</a>" : "");
@@ -1642,7 +1646,7 @@
     hideRouteLine();
     if (!e || !e.route) return;
     var color = routeColor((crewById[e.host] || {}).color);
-    routeShown = routeLayer(e.route.concat([e.coords]), color);
+    routeShown = routeLayer(routePts(e), color);
     e.route.forEach(function (p, i) { routeDot(p, i, color).addTo(routeShown); });
     routeShown.addTo(map);
   }
@@ -1697,7 +1701,7 @@
     routePinned = true; map.closePopup(); showRouteLine(e); routePinned = true;
     closePanelOnMobile();
     toast("🏁 " + e.title, "Convoy route shown — tap the map to hide it.", 3500);
-    map.fitBounds(L.latLngBounds(e.route.concat([e.coords])), { padding: [50, 50], maxZoom: 16 });
+    map.fitBounds(L.latLngBounds(routePts(e).concat(e.route)), { padding: [50, 50], maxZoom: 16 });
   });
 
   // Dec 28: 📸 media only — a meet they tapped "I'm pulling up" on ended (last 7 days) and they haven't posted their album yet.
@@ -6219,13 +6223,33 @@
   var route = [], routing = false, routeBefore = null, routeDraft = null, MAX_ROUTE = 8;
   function routeInfo() {
     $("#route-info").classList.remove("warn");
-    $("#route-info").textContent = route.length ? "🏁 " + routeSummary({ route: route }) + " (tap to edit)" : "No route — people go straight to the venue.";
+    var rr = routeRoad && routeRoad.key === routeKey() ? routeRoad : null;
+    $("#route-info").textContent = route.length ? "🏁 " + routeSummary({ route: route, routePath: rr }) + " (tap to edit)" : "No route — people go straight to the venue.";
     $("#btn-route").textContent = route.length ? "🏁 Edit route" : "🏁 Add a route";
     $("#route-clear").hidden = !route.length;
   }
+  // Dec 31: road preview in the route editor (one routing call when the host taps Done, not on every tap)
+  var routeRoad = null;   // { key, p, km, min } for the current stops + venue
+  function routeKey() { return JSON.stringify(route.concat(picked ? [picked] : [])); }
+  function fetchRoad() {
+    if (!route.length || !picked || !API) return;
+    var key = routeKey(); if (routeRoad && routeRoad.key === key) return;
+    api({ action: "route_path", route: route.slice(), lat: picked[0], lng: picked[1] }).then(function (r) {
+      if (key !== routeKey()) return;
+      routeRoad = r && r.ok && r.path ? Object.assign({ key: key }, r.path) : null;
+      routeInfo(); if (routing) drawRouteDraft(); else showRoadDraft();
+    }).catch(function () {});
+  }
+  function showRoadDraft() {   // after Done: keep the road preview on the map for a few seconds
+    if (!routeRoad || routeRoad.key !== routeKey()) return;
+    if (routeDraft) map.removeLayer(routeDraft);
+    routeDraft = routeLayer(routeRoad.p, "#ffd400"); route.forEach(function (p, i) { routeDot(p, i, "#ffd400").addTo(routeDraft); }); routeDraft.addTo(map);
+    clearTimeout(showRoadDraft.t); showRoadDraft.t = setTimeout(function () { if (!routing && routeDraft) { map.removeLayer(routeDraft); routeDraft = null; } }, 6000);
+  }
   function drawRouteDraft() {
     if (routeDraft) map.removeLayer(routeDraft);
-    routeDraft = routeLayer(route.concat(picked ? [picked] : []), "#ffd400");
+    var road = routeRoad && routeRoad.key === routeKey() ? routeRoad.p : null;
+    routeDraft = routeLayer(road || route.concat(picked ? [picked] : []), "#ffd400");
     route.forEach(function (p, i) { routeDot(p, i, "#ffd400").addTo(routeDraft); });
     routeDraft.addTo(map);
   }
@@ -6259,6 +6283,7 @@
     $("#pick-done").textContent = "Use this spot"; $("#pick-undo").hidden = true;
     if (routeDraft) { map.removeLayer(routeDraft); routeDraft = null; }
     endPick(); routeInfo();
+    if (!cancel) fetchRoad();
   }
   $("#btn-route").onclick = function () {
     if (!picked && !route.length) {
