@@ -1886,3 +1886,5 @@ body.v3-open #convoy-bar { display: none; }
 .out-sheet .os-feed input { margin: 0; }
 .on-feed .on-msg { display: block; margin: 3px 0 2px; color: #3ddc84; font-style: italic; overflow-wrap: anywhere; }
 .feed-h .horn-ic { vertical-align: -2px; }
+.on-feed .feed-txt small.feed-foot { flex-wrap: wrap; gap: 2px 8px; }
+.on-feed .feed-foot a { white-space: nowrap; }

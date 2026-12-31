@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20270101k";
+  var BUILD = "20270101l";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -4308,7 +4308,7 @@
           "<a href='#' data-profile='" + esc(p.id) + "'><b>" + esc(p.name || "Someone") + "</b></a> <span class='feed-act'>is on the road</span>") + "</span>" +
         (p.msg ? "<span class='on-msg'>“" + esc(p.msg) + "”</span>" : "") +
         "<small class='feed-foot'>" + (p.exact ? "📍 Exact spot" : "〰️ Rough area") + " · " + Math.max(1, Math.round(p.left / 60)) + " min left" +
-        " · <a href='#' data-out-see='" + esc(p.id) + "'>See on map</a>" + (me || !p.msg ? "" : " · <a href='#' data-out-report='" + esc(p.id) + "'>🚩 Report</a>") + "</small></div></li>";
+        "<a href='#' data-out-see='" + esc(p.id) + "'>📍 See on map</a>" + (me || !p.msg ? "" : "<a href='#' data-out-report='" + esc(p.id) + "'>🚩 Report</a>") + "</small></div></li>";
     }).join("") + "</ul>";
   }
   function outFeedSync() { var b = $("#on-feed-box"); if (b) b.innerHTML = outFeedHtml(); }
