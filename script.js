@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261231q";
+  var BUILD = "20261231r";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -2441,9 +2441,13 @@
     loadGL: loadGL, attr: OFM_ATTR, thumb: thumb, toast: toast,
     turfs: function () {   // Dec 31: turf outlines for the 3D view; i = index for lookSvg, look = Crew Plus look key (or null)
       return turfs.map(function (t, i) { return { i: i, center: t.center, radius: t.radius, polygon: t.polygon, color: (t.crews[0] && t.crews[0].color) || "#ff3b3b",
-        look: t._l3 ? t._l3.k : null, shape: !!(t._l3 && (SHAPES[t._l3.k] || (t._l3.k === "freeroam" && t._l3.c.id && frMeetDay(t._l3.c.id)))) }; });
+        look: t._l3 ? t._l3.k : null, crews: t.crews.map(function (c) { return c.id; }), pos: t._marker ? [t._marker.getLatLng().lat, t._marker.getLatLng().lng] : t.center, shape: !!(t._l3 && (SHAPES[t._l3.k] || (t._l3.k === "freeroam" && t._l3.c.id && frMeetDay(t._l3.c.id)))) }; });
     },
     lookSvg: lookSvg,
+    focusTurf: function (i) {   // Dec 31: a crew pin on an extra turf in 3D → that turf on the normal map (not the crew's main one)
+      var t = turfs[i]; if (!t || !t._marker) return false;
+      map.setView(t._marker.getLatLng(), Math.max(map.getZoom(), 14)); setTimeout(function () { try { t._marker.openPopup(); } catch (e) {} }, 350); return true;
+    },
     skin: function () { var k = skinOn(); return k ? { k: k, fr: !!SKINS[k].fr, name: SKINS[k].name } : null; },   // Dec 31: map skin for the 3D view
     center: function () { var c = map.getCenter(); return [c.lat, c.lng]; },
     nightStyle: function () {
