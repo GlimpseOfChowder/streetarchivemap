@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261231r";
+  var BUILD = "20261231s";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -3451,16 +3451,18 @@
   document.addEventListener("toggle", function (e) {
     var d = e.target; if (!d.matches) return;
     var box = d.closest("[data-plus-crew]"), cid = box && box.dataset.plusCrew;
-    if (d.matches("[data-ember-acc]")) { if (cid) EMBEROPEN[cid] = d.open; return; }
+    var pk = d.matches("[data-ember-acc]") ? "ember" : d.matches("[data-frpack-acc]") ? "fr" : d.matches("[data-cs-acc]") ? "cs" : "";
+    if (pk) { if (cid) PACKOPEN[cid + ":" + pk] = d.open; return; }   // Dec 31: packs remember open/closed (all start closed)
     if (!d.matches("[data-plus-acc]")) return;
     if (cid) {
       if (!d.open) {   // Dec 22: closing Crew Plus after opening it folds the Ember pack card too
-        EMBEROPEN[cid] = false; var ea = box.querySelector("[data-ember-acc]"); if (ea) ea.open = false;
+        ["ember", "fr", "cs"].forEach(function (k) { PACKOPEN[cid + ":" + k] = false; });
+        $$("[data-ember-acc],[data-frpack-acc],[data-cs-acc]", box).forEach(function (x) { x.open = false; });
       }
       PLUSOPEN[cid] = d.open;
     }
   }, true);
-  var EMBEROPEN = {};   // Ember pack card open/closed per crew (open the first time)
+  var PACKOPEN = {};   // Dec 31: Ember / Free Roam / Custom Shop cards open or closed per crew ("id:ember" …) — closed the first time
   function renderPlusBox(id) {
     var box = $("#plus-box"), c = crewById[id]; if (!box || !c) return;
     var canBuy = TIP_SHOWN && !!CFG.gcashQr;   // not inside the Play app (Google's rules); needs the GCash QR
@@ -3532,7 +3534,7 @@
     var own = owned.indexOf("ember") > -1;
     if (!EMBER_SALE && !own) return "";
     var wait = pend.some(function (o) { return o.plan === "premium" && o.style === "ember"; });
-    var h = "<details class='ember-pack' data-ember-acc" + (EMBEROPEN[id] === false ? "" : " open") + "><summary class='ep-head'><span class='ep-flame'>🔥</span><div class='ep-t'><b>Ember pack</b><small>Turf look + map skins · yours forever</small></div>" +
+    var h = "<details class='ember-pack' data-ember-acc" + (PACKOPEN[id + ":ember"] ? " open" : "") + "><summary class='ep-head'><span class='ep-flame'>🔥</span><div class='ep-t'><b>Ember pack</b><small>Turf look + map skins · yours forever</small></div>" +
       (own ? "<span class='plus-tag on'>✓ Owned</span>" : "<span class='ep-price'>₱299</span>") + "<span class='chev'>›</span></summary>" +
       "<ul class='ep-list small'><li><b>Ember turf</b> · charred centre, molten edge, embers rising. Everyone on the map sees it.</li>" +
       "<li><b>Shattered World maps</b> · Before and After, for every member of your crew. Each member can switch it on or off.</li></ul>" +
@@ -3555,8 +3557,8 @@
     var paidS = (orders || []).filter(function (o) { return o.status === "confirmed" && o.plan === "shape"; }).reduce(function (t, o) { return t + (+o.amount_php || 0); }, 0);
     var all = Math.max(1, CS_ALL - paidS), allOwned = mine.length >= 10;
     var wait = pend.some(function (o) { return o.plan === "shape" || o.plan === "shape_bundle"; });
-    var h = "<details class='ember-pack cs-pack' data-cs-acc><summary class='ep-head'><span class='ep-flame'>🛠</span><div class='ep-t'><b>Custom Shop</b><small>10 shape looks for your turf · yours forever</small></div>" +
-      (allOwned ? "<span class='plus-tag on'>✓ All 10</span>" : mine.length ? "<span class='plus-tag on'>✓ " + mine.length + "</span>" : "<span class='ep-price'>₱" + CS_ALL + "</span>") + "<span class='chev'>›</span></summary>" +
+    var h = "<details class='ember-pack cs-pack' data-cs-acc" + (PACKOPEN[id + ":cs"] ? " open" : "") + "><summary class='ep-head'><span class='ep-flame'>🛠</span><div class='ep-t'><b>Custom Shop</b><small>10 shape looks for your turf · yours forever</small></div>" +
+      (allOwned ? "<span class='plus-tag on'>✓ All 10</span>" : mine.length ? "<span class='plus-tag on'>✓ " + mine.length + "</span>" : "<span class='ep-price'><small>from</small> ₱" + CS_ONE + "</span>") + "<span class='chev'>›</span></summary>" +
       "<p class='small muted'>Your turf, drawn as a shape: in your crew colour, same size as now. Each has a meet-day version. Tap one to preview it on your turf.</p>" +
       "<div class='cs-grid'>" + Object.keys(SHAPES).map(function (k) {
         return "<button type='button' class='cs-shape" + (k === pick ? " on" : "") + "' data-cs-pick='" + k + "' data-cs-crew='" + esc(id) + "'><i>" + SHAPE_ICON[k] + "</i><span>" + esc(SHAPES[k]) + (mine.indexOf(k) > -1 ? " ✓" : "") + "</span></button>";
@@ -3599,7 +3601,7 @@
     var own = owned.indexOf("freeroam") > -1;
     if (!FR_SALE && !own) return "";
     var wait = pend.some(function (o) { return o.plan === "premium" && o.style === "freeroam"; });
-    var h = "<details class='ember-pack fr-pack' data-frpack-acc open><summary class='ep-head'><span class='ep-flame'>🎮</span><div class='ep-t'><b>Free Roam pack</b><small>Turf look + map skin · yours forever</small></div>" +
+    var h = "<details class='ember-pack fr-pack' data-frpack-acc" + (PACKOPEN[id + ":fr"] ? " open" : "") + "><summary class='ep-head'><span class='ep-flame'>🎮</span><div class='ep-t'><b>Free Roam pack</b><small>Turf look + map skin · yours forever</small></div>" +
       (own ? "<span class='plus-tag on'>✓ Owned</span>" : "<span class='ep-price'>₱299</span>") + "<span class='chev'>›</span></summary>" +
       "<ul class='ep-list small'><li><b>Free Roam turf</b> · a red / blue siren sweep every day; on your meet days it turns into a blocky claimed zone. Everyone on the map sees it.</li>" +
       "<li><b>Free Roam map</b> · the open-world game look, for every member of your crew. Each member can switch it on or off.</li></ul>" +

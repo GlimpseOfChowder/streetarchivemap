@@ -1682,6 +1682,10 @@ body.lb-open { overflow: hidden; }
 .ember-pack .chev { color: #ffb347; font-size: 20px; transition: transform .2s; margin-left: 2px; }
 .ember-pack[open] > summary .chev { transform: rotate(90deg); }
 .ember-pack:not([open]) { padding: 10px 14px; }
+/* Dec 31: packs sit evenly inside the Crew Plus box (same inset on the sides and bottom, same gap between them) */
+.plus-box > .ember-pack { margin: 0 10px 10px; }
+.plus-box > .plus-acc + .ember-pack { margin-top: 2px; }
+.ep-price small { font-size: 11px; font-weight: 600; opacity: .8; margin-right: 1px; }
 /* Dec 22: past meets with album links */
 .past-albums { margin-left: 10px; font-size: 12px; font-weight: 700; color: #ffd400; background: rgba(255,212,0,.1); border: 1px solid rgba(255,212,0,.35); border-radius: 999px; padding: 2px 8px; }
 .card.past.has-album { position: relative; border-color: rgba(255,212,0,.45); box-shadow: inset 3px 0 0 #ffd400; opacity: 1; }
