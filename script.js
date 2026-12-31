@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20270101b";
+  var BUILD = "20270101c";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -2223,7 +2223,7 @@
           "<span class='rank-n'>" + x.rank + "</span>" + (lg ? "<img src='" + esc(thumb(lg)) + "' alt=''>" : "<b class='rank-ini'>" + esc(initials(x.name)) + "</b>") +
           "<span class='rank-name'>" + esc(x.name) + (rankBoard === "active" && x.extra ? "<small>" + rankSub(x.extra) + "</small>" : "") + "</span>" +
           "<span class='rank-v'>" + x.value + " <small>" + esc(info.unit) + "</small></span></li>";
-      }).join("") + "</ol>" : "<p class='muted small'>No crew has points here yet this month. Host a meet, pull up, or 🔥 some rides to get on the board.</p>") +
+      }).join("") + "</ol>" : "<p class='muted small rank-empty'>No crew has points here yet this month. Host a meet, pull up, or 🔥 some rides to get on the board.</p>") +
       "<p class='rank-note muted small'>" + esc(info.note) + " Resets on the 1st. The #1 most active crew becomes Crew of the Month." +
       (RANKS.last && RANKS.last.name ? " Last winner: <b>" + esc(RANKS.last.name) + "</b> (" + esc(monthName(RANKS.last.month)) + ")." : "") + "</p></details>";
   }
