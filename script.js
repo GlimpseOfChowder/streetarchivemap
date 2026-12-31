@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20270101g";
+  var BUILD = "20270101i";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -4273,7 +4273,7 @@
     var b = $("#btn-out"); if (!b) return;
     b.hidden = !(BE && authValid());
     b.classList.toggle("active", !!OUT.mine); b.setAttribute("aria-pressed", OUT.mine ? "true" : "false");
-    b.title = OUT.mine ? "You're on Potpot · " + Math.max(1, Math.round(OUT.mine.left / 60)) + " min left (tap to change or stop)" : "Potpot: let your crew mates and mutuals see you on the road for 1 hour";
+    b.title = OUT.mine ? "You're on the road · " + Math.max(1, Math.round(OUT.mine.left / 60)) + " min left (tap to change or stop)" : "Potpot: let your crew mates and mutuals see you on the road for 1 hour";
   }
   function outDotHtml(p, me) {
     return "<div class='cv-dot on-dot" + (me ? " me" : "") + (p.exact ? "" : " rough") + "'>" +
@@ -4287,7 +4287,7 @@
       var me = p.id === OUT.me;
       var m = L.marker([p.lat, p.lng], { keyboard: false, zIndexOffset: 850, icon: L.divIcon({ className: "cv-wrap on-wrap", iconSize: [40, 40], iconAnchor: [20, 20], html: outDotHtml(p, me) }) });
       m.bindPopup(function () {
-        return "<div class='pop on-pop'><h3>" + HORN + " " + esc(me ? "You're on Potpot" : "Potpot pre, " + (p.name || "someone") + "!") + "</h3>" +
+        return "<div class='pop on-pop'><h3>" + HORN + " " + esc(me ? "You're sharing your location" : (p.name || "Someone") + " is sharing their location") + "</h3>" +
           (p.msg ? "<p class='on-msg'>“" + esc(p.msg) + "”</p>" : "") +
           "<p class='muted small'>" + (p.exact ? "Exact spot" : "Rough area (within about 500 m)") + " · " + Math.max(1, Math.round(p.left / 60)) + " min left</p>" +
           "<div class='actions'>" + (me ? "<button class='btn sm' data-out-open>Change or stop</button>" :
@@ -4301,7 +4301,7 @@
     var s = $("#out-sheet"); if (!s) { s = document.createElement("div"); s.id = "out-sheet"; s.className = "out-sheet"; document.body.appendChild(s); }
     var on = OUT.mine, ex = on ? on.exact : store.get("outExact", 1) !== 0;
     s.innerHTML = "<div class='os-card'><div class='os-h'><b>" + HORN + " Potpot</b><button type='button' class='btn sm' data-out-x aria-label='Close'>✕</button></div>" +
-      (on ? "<p class='small'>You're on Potpot · <b>" + Math.max(1, Math.round(on.left / 60)) + " min left</b>.</p>" :
+      (on ? "<p class='small'>You're on the road · <b>" + Math.max(1, Math.round(on.left / 60)) + " min left</b>.</p>" :
             "<p class='small muted'>On the road? Let <b>your crew mates and mutuals</b> (people you follow who follow you back) see you on the map for 1 hour, so they can potpot you back.</p>") +
       "<label class='os-l'>Bubble (optional)<input id='out-msg' maxlength='60' placeholder=\"e.g. bored, carmeet anyone? 🚗\" value='" + esc(on ? on.msg : store.get("outMsg", "")) + "'></label>" +
       "<div class='os-ex'><label><input type='radio' name='out-ex' value='1'" + (ex ? " checked" : "") + "> 📍 Exact spot</label>" +
