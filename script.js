@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20270101m";
+  var BUILD = "20270101n";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -546,6 +546,10 @@
       building: "#474d55", highway_path: "#727880", highway_minor: "#727880", highway_major_casing: "#3d434a", highway_major_inner: "#a9aeb4", highway_major_subtle: "#a9aeb4",
       highway_motorway_casing: "#3d434a", highway_motorway_subtle: "#dcdfe2", highway_motorway_inner: "#dcdfe2" } };
   var NIGHT_GL = null, NIGHT_RAW = null, skinShown = null, SKIN_TRY = false;   // SKIN_TRY: "Preview the map" in the Ember pack card
+  (function () {   // Jan 1: a map preview from last visit ends on reload — put back the map look the person had before
+    var sp = store.get("skinPrev", null);
+    if (sp !== null) { store.set("skin", sp); try { localStorage.removeItem("sa:skinPrev"); } catch (e) {} }
+  })();
   function skinAvailSW() {   // Shattered World (1 + 2)
     if (SKIN_FREE || SKIN_TRY) return true;
     return Object.keys(MY || {}).some(function (id) { return memberOf(id) && plusOwned(id).indexOf("ember") > -1; });
@@ -3647,14 +3651,15 @@
   });
   document.addEventListener("click", function (e) {   // Free Roam pack: try the map on this device until the next reload
     var t = e.target.closest("[data-frskin-try]"); if (!t) return;
-    e.preventDefault(); FR_SKIN_TEST = true; store.set("skin", 3);
+    e.preventDefault(); FR_SKIN_TEST = true; if (store.get("skinPrev", null) === null && skinPick() !== 3) store.set("skinPrev", store.get("skin", 1)); store.set("skin", 3);   // Jan 1: reload puts back the old map look
     if (BASEMAPS[baseIdx].cls !== "style-night") setBase(0);
     skinSync(); toast("🎮 Free Roam preview", "Only on this device, until you reload.", 4000);
   });
   document.addEventListener("click", function (e) {   // Ember pack: try the map skin on this device until the next reload
     var t = e.target.closest("[data-skin-try]"); if (!t) return;
     e.preventDefault(); SKIN_TRY = true;
-    if (!skinPick()) store.set("skin", 1);
+    var cur = skinPick();   // Jan 1 QA fix: someone already on Free Roam (or normal) saw no change — always switch to Before for the preview
+    if (cur !== 1 && cur !== 2) { if (store.get("skinPrev", null) === null) store.set("skinPrev", store.get("skin", 1)); store.set("skin", 1); }
     if (BASEMAPS[baseIdx].cls !== "style-night") setBase(0);
     skinSync();
     toast("Previewing the Shattered World map", "Tap 🔥 on the right of the map to see After. It goes back to normal when you reload.", 7000);
@@ -3829,7 +3834,7 @@
       "<li>Put <b>" + esc(o.code) + "</b> in the message.</li></ol>" +
       (CFG.gcashQr && TIP_SHOWN ? "<img class='plus-qr' src='" + esc(CFG.gcashQr) + "' alt='GCash QR for Street Archive'>" +
         "<a class='btn sm' href='" + esc(CFG.gcashQr) + "' download='street-archive-gcash-qr.png'>⬇ Save QR</a>" : "") +
-      "<p class='muted small'>We'll turn on Crew Plus once we see your payment (usually within a day). " + esc(PLUS_STYLES[o.style] || "") + " look.</p>" +
+      "<p class='muted small'>We'll turn it on once we see your payment (usually within a day). " + esc(PLUS_STYLES[o.style] || "") + " look.</p>" +
       "<div class='crew-actions'><button class='btn sm btn-danger' data-plus-cancel='" + esc(o.id) + "'>Cancel order</button></div>" +
       "<p class='muted small'>Only cancel if you haven't paid yet.</p></div>";
   }
