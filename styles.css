@@ -1850,7 +1850,7 @@ body.v3-open #toasts .car-nudge, body:has(#radar:not([hidden])) #toasts .car-nud
 body.v3-open #convoy-bar { display: none; }
 .cv-wrap { overflow: visible; }
 .cv-dot { position: relative; width: 40px; height: 40px; border-radius: 50%; background: #10141c; border: 3px solid #fff; box-shadow: 0 0 0 2px #14171b, 0 0 14px rgba(255,255,255,.45); display: grid; place-items: center; overflow: visible; }
-.cv-dot img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.cv-dot img { width: 34px !important; height: 34px !important; max-width: none; border-radius: 50%; object-fit: cover; display: block; }   /* fixed size: a % width blew up to the photo's own size */
 .cv-dot b { color: #e9ecf2; font-size: 13px; }
 .cv-dot.me { border-color: #ffd400; box-shadow: 0 0 0 2px #14171b, 0 0 16px rgba(255,212,0,.7); }
 .cv-dot.stale { opacity: .5; }

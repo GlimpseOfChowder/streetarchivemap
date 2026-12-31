@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20261231v";
+  var BUILD = "20270101a";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -171,6 +171,7 @@
       details: str(r.details), link: str(r.link), visibility: str(r.visibility) || "public",
       audience: ["car", "motor"].indexOf(str(r.audience)) > -1 ? str(r.audience) : "all",
       route: cleanRoutePts(r.route),
+      routePath: r.routePath && Array.isArray(r.routePath.p) && r.routePath.p.length > 1 ? { p: r.routePath.p.filter(function (q) { return Array.isArray(q) && isFinite(+q[0]) && isFinite(+q[1]); }), km: +r.routePath.km || 0, min: +r.routePath.min || 0 } : null,   // Dec 31: road path (update-97)
       by: str(r.by), by_id: str(r.by_id), by_media: !!r.by_media, _src: "sheet" };
   }
   var TZ = "Asia/Manila";
@@ -4323,7 +4324,11 @@
     CV.last = ll; CV.lastSent = now;
     var first = !CV.list.some(function (x) { return x.id === CV.me; });
     api({ action: "convoy_ping", meet_id: CV.id, lat: ll[0], lng: ll[1], heading: p.coords.heading, speed: p.coords.speed })
-      .then(function () { if (first) convoyPoll(); })
+      .then(function () {
+        if (first) { convoyPoll(); return; }
+        CV.list.forEach(function (x) { if (x.id === CV.me) { x.lat = ll[0]; x.lng = ll[1]; x.h = p.coords.heading; x.s = p.coords.speed; x.age = 0; } });   // move your own dot right away
+        drawConvoy();
+      })
       .catch(function (er) { toast("Live convoy stopped", (er && er.message) || ""); convoyShare(false); });
   }
   document.addEventListener("click", function (ev) {
