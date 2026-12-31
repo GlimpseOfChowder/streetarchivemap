@@ -80,7 +80,16 @@
         out.push({ k: "place", lo: lo, ev: ev, id: p.id, name: p.name, at: s, svg: cat.icon, c: cat.color || COL.place, tag: lo ? "🛞" : ev ? "⚡" : "" });
       });
     });
-    d.crews.forEach(function (c) { if (c._pos) out.push({ k: "crew", id: c.id, name: c.name, at: c._pos, logo: c.logo, c: c.color || "#ff3b3b" }); });
+    // Dec 31 fix: a pin on EVERY turf location (extra turfs too, like the normal map), not only the crew's main turf
+    var byId = {}, done = {};
+    d.crews.forEach(function (c) { byId[c.id] = c; });
+    (A.turfs ? A.turfs() : []).forEach(function (t) {
+      (t.crews || []).forEach(function (id) {
+        var c = byId[id], at = t.pos || t.center; if (!c || !at) return;
+        done[id] = 1; out.push({ k: "crew", id: c.id, ti: t.i, name: c.name, at: at, logo: c.logo, c: c.color || "#ff3b3b" });
+      });
+    });
+    d.crews.forEach(function (c) { if (c._pos && !done[c.id]) out.push({ k: "crew", id: c.id, name: c.name, at: c._pos, logo: c.logo, c: c.color || "#ff3b3b" }); });
     return out.filter(function (it) {
       return filter === "all" || (filter === "meet" && it.k === "meet") || (filter === "lowered" && it.lo) || (filter === "ev" && it.ev) ||
         (filter === "place" && it.k === "place") || (filter === "crew" && it.k === "crew");
@@ -118,7 +127,7 @@
         ev.stopPropagation();
         if (it.group && it.group.length > 1) { pick(it.group); return; }
         close();
-        setTimeout(function () { if (it.k === "meet") A.focusMeet(it.id); else if (it.k === "crew") A.focusCrew(it.id); else A.focusPlace(it.id); }, 150);
+        setTimeout(function () { if (it.k === "meet") A.focusMeet(it.id); else if (it.k === "crew") { if (!(it.ti != null && A.focusTurf && A.focusTurf(it.ti))) A.focusCrew(it.id); } else A.focusPlace(it.id); }, 150);
       });
       markers.push(new maplibregl.Marker({ element: d, anchor: "bottom" }).setLngLat([it.at[1], it.at[0]]).addTo(map));
     });
@@ -371,7 +380,7 @@
     var pk = e.target.closest("[data-v3-pick]");
     if (pk) {
       var box = q("#v3-pick"), v = pk.dataset.v3Pick; box.hidden = true;
-      if (v !== "x" && box._list && box._list[+v]) { var cid = box._list[+v].id; close(); setTimeout(function () { A.focusCrew(cid); }, 150); }
+      if (v !== "x" && box._list && box._list[+v]) { var cid = box._list[+v].id, cti = box._list[+v].ti; close(); setTimeout(function () { if (!(cti != null && A.focusTurf && A.focusTurf(cti))) A.focusCrew(cid); }, 150); }
       return;
     }
     var f = e.target.closest("[data-v3-f]"); if (f) { filter = f.dataset.v3F; if (map) { drawPins(); drawList(); turfsShown(filter === "all" || filter === "crew"); } return; }
