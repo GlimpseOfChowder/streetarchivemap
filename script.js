@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20270101l";
+  var BUILD = "20270101m";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -5579,6 +5579,7 @@
     BE.ready.then(checkPush);
     BE.ready.then(loadMyPlaces);
     BE.ready.then(loadMyFollows);   // returning signed-in users: follow list + Feed dot (Dec 6 fix)
+    BE.ready.then(function () { loadAlerts(); });   // Jan 1 QA fix: returning signed-in users never got the "📍 Meet alerts" button (only ran on sign-in)
   }
 
   /* ---------------- profile photo: crop to a square on the phone, upload ---------------- */
