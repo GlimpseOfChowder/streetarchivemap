@@ -1880,3 +1880,9 @@ body.v3-open #convoy-bar { display: none; }
 .out-sheet .os-warn { color: #ffb347; margin: 6px 0 10px; }
 
 .horn-ic { display: inline-flex; width: 1.15em; height: 1.15em; vertical-align: -0.2em; } .horn-ic svg { width: 100%; height: 100%; fill: currentColor; }   /* Jan 1: Potpot car-horn icon */
+
+/* Jan 1: Potpot → Feed */
+.out-sheet .os-feed { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; cursor: pointer; }
+.out-sheet .os-feed input { margin: 0; }
+.on-feed .on-msg { display: block; margin: 3px 0 2px; color: #3ddc84; font-style: italic; overflow-wrap: anywhere; }
+.feed-h .horn-ic { vertical-align: -2px; }

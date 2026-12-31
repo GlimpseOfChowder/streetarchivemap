@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20270101j";
+  var BUILD = "20270101k";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -4267,7 +4267,7 @@
       OUT.list = r.list || []; OUT.me = r.me;
       var mine = OUT.list.filter(function (x) { return x.id === OUT.me; })[0] || null;
       if (OUT.mine && !mine) outWatch(false);   // the hour ran out (or stopped on another device)
-      OUT.mine = mine; outBtn(); drawOut();
+      OUT.mine = mine; outBtn(); drawOut(); outFeedSync();
     }).catch(function () {});
   }
   function outBtn() {
@@ -4298,6 +4298,26 @@
       m.addTo(g);
     });
   }
+  function outFeedHtml() {   // Jan 1: 📰 Potpot posts in the Feed (only people who ticked "Also post it in the Feed")
+    var L2 = (OUT.list || []).filter(function (p) { return p.feed; });
+    if (!L2.length) return "";
+    return "<div class='feed-h'>" + HORN + " On the road now</div><ul class='feed-list on-feed'>" + L2.map(function (p) {
+      var me = p.id === OUT.me;
+      return "<li class='feed-item feed-person'><a href='#' data-profile='" + esc(p.id) + "'>" + mavHtml("", p.av || "", p.name || "?") + "</a>" +
+        "<div class='feed-txt'><span class='feed-line'>" + (me ? "<b>You</b> <span class='feed-act'>are on the road</span>" :
+          "<a href='#' data-profile='" + esc(p.id) + "'><b>" + esc(p.name || "Someone") + "</b></a> <span class='feed-act'>is on the road</span>") + "</span>" +
+        (p.msg ? "<span class='on-msg'>“" + esc(p.msg) + "”</span>" : "") +
+        "<small class='feed-foot'>" + (p.exact ? "📍 Exact spot" : "〰️ Rough area") + " · " + Math.max(1, Math.round(p.left / 60)) + " min left" +
+        " · <a href='#' data-out-see='" + esc(p.id) + "'>See on map</a>" + (me || !p.msg ? "" : " · <a href='#' data-out-report='" + esc(p.id) + "'>🚩 Report</a>") + "</small></div></li>";
+    }).join("") + "</ul>";
+  }
+  function outFeedSync() { var b = $("#on-feed-box"); if (b) b.innerHTML = outFeedHtml(); }
+  function outSee(id) {
+    var p = (OUT.list || []).filter(function (x) { return x.id === id; })[0]; if (!p) { toast("Not on the road anymore", ""); return; }
+    closePanelOnMobile(); map.closePopup();
+    map.flyTo([p.lat, p.lng], Math.max(map.getZoom(), 15), { duration: 0.8 });
+    map.once("moveend", function () { outLayer().eachLayer(function (m) { var q = m.getLatLng(); if (Math.abs(q.lat - p.lat) < 1e-7 && Math.abs(q.lng - p.lng) < 1e-7) m.openPopup(); }); });
+  }
   function outSheet() {
     var s = $("#out-sheet"); if (!s) { s = document.createElement("div"); s.id = "out-sheet"; s.className = "out-sheet"; document.body.appendChild(s); }
     var on = OUT.mine, ex = on ? on.exact : store.get("outExact", 1) !== 0;
@@ -4308,6 +4328,7 @@
       "<div class='os-ex'><label><input type='radio' name='out-ex' value='1'" + (ex ? " checked" : "") + "> 📍 Exact spot</label>" +
       "<label><input type='radio' name='out-ex' value='0'" + (ex ? "" : " checked") + "> 〰️ Rough area (~500 m)</label></div>" +
       "<p class='os-warn small'>⚠️ Exact spot shows exactly where you are. Don't use it at home — pick Rough area there.</p>" +
+      "<label class='os-feed small'><input type='checkbox' id='out-feed'" + ((on ? on.feed : store.get("outFeed", 0) === 1) ? " checked" : "") + "> 📰 Also post it in the Feed <span class='muted'>(same people only)</span></label>" +
       "<div class='crew-actions'><button type='button' class='btn sm btn-accent' data-out-go>" + (on ? "Update" : HORN + " Potpot!") + "</button>" +
       (on ? "<button type='button' class='btn sm' data-out-stop>⏹ Stop</button>" : "") + "</div></div>";
     s.hidden = false;
@@ -4328,24 +4349,26 @@
   function outGo() {
     var msg = ($("#out-msg") && $("#out-msg").value || "").trim().slice(0, 60);
     var ex = ($("input[name=out-ex]:checked") || {}).value !== "0";
-    store.set("outMsg", msg); store.set("outExact", ex ? 1 : 0);
+    var fd = !!($("#out-feed") && $("#out-feed").checked);
+    store.set("outMsg", msg); store.set("outExact", ex ? 1 : 0); store.set("outFeed", fd ? 1 : 0);
     if (!navigator.geolocation) { toast("Location isn't available", "This browser can't share your location."); return; }
     var go = $("[data-out-go]"); if (go) { go.disabled = true; go.textContent = "Finding you…"; }
     navigator.geolocation.getCurrentPosition(function (p) {
       var ll = [p.coords.latitude, p.coords.longitude]; myPos = ll;
-      api({ action: "out_set", lat: ll[0], lng: ll[1], exact: ex, msg: msg }).then(function () {
+      api({ action: "out_set", lat: ll[0], lng: ll[1], exact: ex, msg: msg, feed: fd }).then(function () {
         OUT.last = ll; OUT.lastSent = Date.now();
         var s = $("#out-sheet"); if (s) s.hidden = true;
-        toast("Potpot! 🚗💨", (ex ? "Your spot" : "Your rough area") + " shows for 1 hour to your crew mates and mutuals.", 4500);
-        outPoll(); outWatch(true);
+        toast("Potpot! 🚗💨", (ex ? "Your spot" : "Your rough area") + " shows for 1 hour to your crew mates and mutuals" + (fd ? ", on the map and in the Feed." : "."), 4500);
+        outPoll(); outWatch(true); if (fd) setTimeout(outFeedSync, 1500);
         map.flyTo(ll, Math.max(map.getZoom(), 14));
       }).catch(function (er) { toast("Couldn't start Potpot", (er && er.message) || ""); if (go) { go.disabled = false; go.innerHTML = HORN + " Potpot!"; } });
     }, function () { toast("Couldn't get your location", "Allow location for this site, then try again."); if (go) { go.disabled = false; go.innerHTML = HORN + " Potpot!"; } },
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 });
   }
   document.addEventListener("click", function (ev) {
-    var t = ev.target.closest("#btn-out,[data-out-open],[data-out-x],[data-out-go],[data-out-stop],[data-out-report]"); if (!t) return;
+    var t = ev.target.closest("#btn-out,[data-out-open],[data-out-x],[data-out-go],[data-out-stop],[data-out-report],[data-out-see]"); if (!t) return;
     ev.preventDefault();
+    if (t.dataset.outSee) { outSee(t.dataset.outSee); return; }
     if (t.id === "btn-out" || t.hasAttribute("data-out-open")) {
       if (!authValid()) { toast("Sign in first", "Tap the account button at the top right."); return; }
       map.closePopup(); outSheet(); return;
@@ -5034,6 +5057,7 @@
       h += "<div class='feed-h sug-h'><span>People you may know</span><input type='search' id='people-q' class='people-q' placeholder='🔍 Search' autocomplete='off' maxlength='40'></div>" +   // Dec 20: search
         (Object.keys(MYFOLLOWS).length ? "" : "<p class='sug-intro'>👥 <b>New:</b> follow people to see their rides, meets and crews right here in your Feed.</p>") +   // nobody followed yet (Dec 8)
         "<div class='sug-row' id='sug-row'>" + SUG_HTML + "</div>";
+      h += "<div id='on-feed-box'>" + outFeedHtml() + "</div>";   // Jan 1: Potpot posts
       h += "<div class='feed-h'>What's new</div>";
       var lines = groupFeed(f.items).map(feedLine).filter(Boolean);
       h += lines.length ? "<ul class='feed-list'>" + lines.join("") + "</ul>"
