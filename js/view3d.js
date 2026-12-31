@@ -26,6 +26,7 @@
     ".v3-pin{display:flex;flex-direction:column;align-items:center;cursor:pointer;--c:#ffd400}" +
     ".v3-head{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#10141c;border:2.5px solid var(--c);box-shadow:0 0 12px var(--c);font-size:20px;overflow:hidden}" +
     ".v3-head img{width:100%;height:100%;object-fit:cover}" +
+    ".v3-cv{position:relative;width:40px;height:40px;z-index:5}" +
     // map skins (Dec 31): Free Roam = game-style blips; Shattered World = orange / gold glow
     "#v3d.v3-fr .v3-head{background:var(--c);border-color:#fff;box-shadow:0 0 0 1.5px #14171b,0 2px 6px rgba(0,0,0,.7)}#v3d.v3-fr .v3-head path{fill:#14171b}" +
     "#v3d.v3-fr .v3-beam{background:linear-gradient(#fff,transparent);box-shadow:none;opacity:.6}#v3d.v3-fr .v3-base{border-color:#fff}" +
@@ -249,10 +250,27 @@
       }
       addLooks(under);
       hasRoad = false; addRoutes(before); if (hasRoad) hint();
+      drawConvoy3d(); if (!cvTimer) cvTimer = setInterval(drawConvoy3d, 2000);
     } catch (er) {}
   }
   // Dec 31 (update-97): convoy routes of upcoming meets — the road path when the meet has one, else straight lines between
   // stops. Drawn on the ground above the roads (buildings can hide parts, like real streets); Free Roam = purple GPS line.
+  // Dec 31: 📡 live convoy dots (from the main map's Live convoy, refreshed every 2 s; the main map polls the server)
+  var cvMk = {}, cvTimer = null;
+  function drawConvoy3d() {
+    if (!map) return;
+    var cv = A.convoy ? A.convoy() : null, seen = {};
+    (cv ? cv.list : []).forEach(function (p) {
+      seen[p.id] = 1;
+      var me = p.id === cv.me, html = "<div class='cv-dot" + (me ? " me" : "") + (p.age > 120 ? " stale" : "") + "'>" +
+        (p.av ? "<img src='" + esc(A.thumb(p.av)) + "' alt=''>" : "<b>" + esc(String(p.name || "?").slice(0, 2).toUpperCase()) + "</b>") + "</div><span class='cv-name'>" + esc(me ? "You" : (p.name || "Someone")) + "</span>";
+      var m = cvMk[p.id];
+      if (!m) { var d = document.createElement("div"); d.className = "v3-cv"; m = cvMk[p.id] = new maplibregl.Marker({ element: d, anchor: "center" }).setLngLat([p.lng, p.lat]).addTo(map); }
+      if (m._html !== html) { m.getElement().innerHTML = html; m._html = html; }
+      m.setLngLat([p.lng, p.lat]);
+    });
+    Object.keys(cvMk).forEach(function (id) { if (!seen[id]) { cvMk[id].remove(); delete cvMk[id]; } });
+  }
   var hasRoad = false;
   function addRoutes(before) {
     try {
@@ -404,6 +422,7 @@
     if (watch !== null && navigator.geolocation) navigator.geolocation.clearWatch(watch); watch = null;
     markers = []; me = null; pos = null;
     if (lookTimer) { clearInterval(lookTimer); lookTimer = null; }
+    if (cvTimer) { clearInterval(cvTimer); cvTimer = null; } cvMk = {};
     el.querySelectorAll(".v3-lookimg").forEach(function (i) { i.remove(); }); looks = []; turfsOn = true;
     if (map) { try { map.remove(); } catch (er) {} map = null; }   // free the phone's graphics memory
   }
