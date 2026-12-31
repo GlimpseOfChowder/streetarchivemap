@@ -683,7 +683,7 @@
   function convoyList(d) { return rpcJ("convoy_list", { p_meet: d.meet_id }); }
   function convoyStop(d) { return rpcJ("convoy_stop", { p_meet: d.meet_id }); }
   // 📍 Out now (Jan 1, update-99)
-  function outSet(d) { return rpcJ("out_now_set", { p_lat: +d.lat, p_lng: +d.lng, p_exact: !!d.exact, p_msg: String(d.msg || "").slice(0, 60) }); }
+  function outSet(d) { return rpcJ("out_now_set", { p_lat: +d.lat, p_lng: +d.lng, p_exact: !!d.exact, p_msg: String(d.msg || "").slice(0, 60), p_feed: !!d.feed }); }
   function outPing(d) { return rpcJ("out_now_ping", { p_lat: +d.lat, p_lng: +d.lng }); }
   function chatSeen(d) { return rpcJ("crew_chat_seen", { p_crew: d.crew_id }); }   // Dec 29 (update-95)
   function chatDelete(d) { return rpcJ("crew_chat_delete", { p_id: d.id }); }
