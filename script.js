@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20270101a";
+  var BUILD = "20270101b";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -2453,6 +2453,7 @@
       var t = turfs[i]; if (!t || !t._marker) return false;
       map.setView(t._marker.getLatLng(), Math.max(map.getZoom(), 14)); setTimeout(function () { try { t._marker.openPopup(); } catch (e) {} }, 350); return true;
     },
+    outNow: function () { return { me: OUT.me, list: OUT.list }; },   // Jan 1: 📍 Out now dots + bubbles for the 3D view
     convoy: function () { return CV.id ? { id: CV.id, me: CV.me, list: CV.list } : null; },   // Dec 31: live convoy dots for the 3D view
     skin: function () { var k = skinOn(); return k ? { k: k, fr: !!SKINS[k].fr, name: SKINS[k].name } : null; },   // Dec 31: map skin for the 3D view
     center: function () { var c = map.getCenter(); return [c.lat, c.lng]; },
@@ -4239,6 +4240,117 @@
      People pulling up to a meet can share their live position from 2 h before the start until 2 h after the end.
      Only others pulling up to the same meet see it. Positions are polled every 10 s (no realtime needed); sharing sends
      at most one update every 5 s (and only after moving ~20 m or every 20 s). The app must stay open on screen. */
+  /* ---------------- 📍 Out now (Jan 1, 2027 · update-99) ----------------
+     Show yourself on the map for 1 hour with an optional 60-character bubble. Seen by people you follow + your crew
+     mates (blocks respected). Exact spot or rough area (~500 m, rounded on the server). Position updates while the app
+     is open (every 30 s at most, after moving ~50 m); when you close the app your last spot stays until the hour ends.
+     Everyone signed in sees the "Out now" dots of people who let them (polled every 30 s). */
+  var OUT = { mine: null, list: [], me: null, watch: null, last: null, lastSent: 0, timer: null, layer: null };
+  function outLayer() { if (!OUT.layer) OUT.layer = L.layerGroup().addTo(map); return OUT.layer; }
+  function outPoll() {
+    if (!BE || !authValid() || document.hidden) return;
+    api({ action: "out_list" }).then(function (r) {
+      if (!r || r.ok === false) return;
+      OUT.list = r.list || []; OUT.me = r.me;
+      var mine = OUT.list.filter(function (x) { return x.id === OUT.me; })[0] || null;
+      if (OUT.mine && !mine) outWatch(false);   // the hour ran out (or stopped on another device)
+      OUT.mine = mine; outBtn(); drawOut();
+    }).catch(function () {});
+  }
+  function outBtn() {
+    var b = $("#btn-out"); if (!b) return;
+    b.hidden = !(BE && authValid());
+    b.classList.toggle("active", !!OUT.mine); b.setAttribute("aria-pressed", OUT.mine ? "true" : "false");
+    b.title = OUT.mine ? "You're out now · " + Math.max(1, Math.round(OUT.mine.left / 60)) + " min left (tap to change or stop)" : "Out now: show yourself on the map for 1 hour";
+  }
+  function outDotHtml(p, me) {
+    return "<div class='cv-dot on-dot" + (me ? " me" : "") + (p.exact ? "" : " rough") + "'>" +
+      (p.av ? "<img src='" + esc(thumb(p.av)) + "' alt=''>" : "<b>" + esc(initials(p.name || "?")) + "</b>") + "</div>" +
+      (p.msg ? "<span class='on-bubble'>" + esc(p.msg) + "</span>" : "") +
+      "<span class='cv-name'>" + esc(me ? "You" : (p.name || "Someone")) + (p.exact ? "" : " · nearby") + "</span>";
+  }
+  function drawOut() {
+    var g = outLayer(); g.clearLayers();
+    OUT.list.forEach(function (p) {
+      var me = p.id === OUT.me;
+      var m = L.marker([p.lat, p.lng], { keyboard: false, zIndexOffset: 850, icon: L.divIcon({ className: "cv-wrap on-wrap", iconSize: [40, 40], iconAnchor: [20, 20], html: outDotHtml(p, me) }) });
+      m.bindPopup(function () {
+        return "<div class='pop on-pop'><h3>📍 " + esc(me ? "You're out now" : (p.name || "Someone") + " is out now") + "</h3>" +
+          (p.msg ? "<p class='on-msg'>“" + esc(p.msg) + "”</p>" : "") +
+          "<p class='muted small'>" + (p.exact ? "Exact spot" : "Rough area (within about 500 m)") + " · " + Math.max(1, Math.round(p.left / 60)) + " min left</p>" +
+          "<div class='actions'>" + (me ? "<button class='btn sm' data-out-open>Change or stop</button>" :
+            "<a href='#' class='btn sm' data-profile='" + esc(p.id) + "'>View profile</a>" + (p.msg ? "<button class='btn sm' data-out-report='" + esc(p.id) + "'>🚩 Report bubble</button>" : "")) +
+          "</div></div>";
+      }, { maxWidth: 260 });
+      m.addTo(g);
+    });
+  }
+  function outSheet() {
+    var s = $("#out-sheet"); if (!s) { s = document.createElement("div"); s.id = "out-sheet"; s.className = "out-sheet"; document.body.appendChild(s); }
+    var on = OUT.mine, ex = on ? on.exact : store.get("outExact", 1) !== 0;
+    s.innerHTML = "<div class='os-card'><div class='os-h'><b>📍 Out now</b><button type='button' class='btn sm' data-out-x aria-label='Close'>✕</button></div>" +
+      (on ? "<p class='small'>You're on the map · <b>" + Math.max(1, Math.round(on.left / 60)) + " min left</b>.</p>" :
+            "<p class='small muted'>Show yourself on the map for 1 hour. <b>People you follow and your crew mates</b> can see you.</p>") +
+      "<label class='os-l'>Bubble (optional)<input id='out-msg' maxlength='60' placeholder=\"e.g. bored, carmeet anyone? 🚗\" value='" + esc(on ? on.msg : store.get("outMsg", "")) + "'></label>" +
+      "<div class='os-ex'><label><input type='radio' name='out-ex' value='1'" + (ex ? " checked" : "") + "> 📍 Exact spot</label>" +
+      "<label><input type='radio' name='out-ex' value='0'" + (ex ? "" : " checked") + "> 〰️ Rough area (~500 m)</label></div>" +
+      "<p class='os-warn small'>⚠️ Exact spot shows exactly where you are. Don't use it at home — pick Rough area there.</p>" +
+      "<div class='crew-actions'><button type='button' class='btn sm btn-accent' data-out-go>" + (on ? "Update" : "📍 Go out now") + "</button>" +
+      (on ? "<button type='button' class='btn sm' data-out-stop>⏹ Stop</button>" : "") + "</div></div>";
+    s.hidden = false;
+  }
+  function outWatch(on) {
+    if (on) {
+      if (OUT.watch == null && navigator.geolocation) OUT.watch = navigator.geolocation.watchPosition(function (p) {
+        var ll = [p.coords.latitude, p.coords.longitude], now = Date.now(); myPos = ll;
+        if (!OUT.mine || (OUT.last && now - OUT.lastSent < 30000) || (OUT.last && km(OUT.last, ll) < 0.05)) return;
+        OUT.last = ll; OUT.lastSent = now;
+        api({ action: "out_ping", lat: ll[0], lng: ll[1] }).then(function (r) { if (r && r.active === false) { OUT.mine = null; outWatch(false); outBtn(); } }).catch(function () {});
+      }, function () {}, { enableHighAccuracy: true, maximumAge: 20000, timeout: 20000 });
+    } else {
+      if (OUT.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(OUT.watch);
+      OUT.watch = null; OUT.last = null;
+    }
+  }
+  function outGo() {
+    var msg = ($("#out-msg") && $("#out-msg").value || "").trim().slice(0, 60);
+    var ex = ($("input[name=out-ex]:checked") || {}).value !== "0";
+    store.set("outMsg", msg); store.set("outExact", ex ? 1 : 0);
+    if (!navigator.geolocation) { toast("Location isn't available", "This browser can't share your location."); return; }
+    var go = $("[data-out-go]"); if (go) { go.disabled = true; go.textContent = "Finding you…"; }
+    navigator.geolocation.getCurrentPosition(function (p) {
+      var ll = [p.coords.latitude, p.coords.longitude]; myPos = ll;
+      api({ action: "out_set", lat: ll[0], lng: ll[1], exact: ex, msg: msg }).then(function () {
+        OUT.last = ll; OUT.lastSent = Date.now();
+        var s = $("#out-sheet"); if (s) s.hidden = true;
+        toast("📍 You're out now", (ex ? "Your spot" : "Your rough area") + " shows for 1 hour to people you follow and your crew mates.", 4500);
+        outPoll(); outWatch(true);
+        map.flyTo(ll, Math.max(map.getZoom(), 14));
+      }).catch(function (er) { toast("Couldn't go out", (er && er.message) || ""); if (go) { go.disabled = false; go.textContent = "📍 Go out now"; } });
+    }, function () { toast("Couldn't get your location", "Allow location for this site, then try again."); if (go) { go.disabled = false; go.textContent = "📍 Go out now"; } },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 });
+  }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target.closest("#btn-out,[data-out-open],[data-out-x],[data-out-go],[data-out-stop],[data-out-report]"); if (!t) return;
+    ev.preventDefault();
+    if (t.id === "btn-out" || t.hasAttribute("data-out-open")) {
+      if (!authValid()) { toast("Sign in first", "Tap the account button at the top right."); return; }
+      map.closePopup(); outSheet(); return;
+    }
+    if (t.hasAttribute("data-out-x")) { $("#out-sheet").hidden = true; return; }
+    if (t.hasAttribute("data-out-go")) { outGo(); return; }
+    if (t.hasAttribute("data-out-stop")) {
+      api({ action: "out_stop" }).then(function () { OUT.mine = null; outWatch(false); $("#out-sheet").hidden = true; outPoll(); outBtn(); toast("Stopped", "You're off the map."); }).catch(function () {});
+      return;
+    }
+    if (t.dataset.outReport) {
+      t.disabled = true;
+      api({ action: "out_report", user_id: t.dataset.outReport }).then(function () { t.textContent = "Reported — thanks"; toast("Reported", "Thanks — an admin will check it."); }).catch(function () { t.disabled = false; });
+    }
+  });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) outPoll(); });
+  setTimeout(function () { outBtn(); outPoll(); OUT.timer = setInterval(function () { outBtn(); outPoll(); }, 30000); }, 2500);
+
   function convoyOpen(e) {
     var s = e && e.startD && e.startD.getTime(); if (!s) return false;
     var en = (e.endD && e.endD.getTime()) || s + 4 * 36e5, n = Date.now();

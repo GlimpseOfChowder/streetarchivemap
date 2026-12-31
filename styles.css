@@ -1857,3 +1857,21 @@ body.v3-open #convoy-bar { display: none; }
 .cv-arrow { position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -31px 0 0 -7px; border: 7px solid transparent; border-bottom: 10px solid #fff; transform-origin: 7px 31px; }
 .cv-dot.me .cv-arrow { border-bottom-color: #ffd400; }
 .cv-name { position: absolute; top: 44px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 700; color: #fff; background: rgba(13,16,22,.85); padding: 1px 6px; border-radius: 6px; }
+
+/* Jan 1, 2027: 📍 Out now */
+#btn-out.active { box-shadow: 0 0 0 2px #3ddc84, 0 0 14px rgba(61,220,132,.7); }
+.on-dot { border-color: #3ddc84; box-shadow: 0 0 0 2px #14171b, 0 0 14px rgba(61,220,132,.6); }
+.on-dot.me { border-color: #ffd400; }
+.on-dot.rough { outline: 2px dashed rgba(61,220,132,.6); outline-offset: 4px; }
+.on-bubble { position: absolute; bottom: 50px; left: 50%; transform: translateX(-50%); max-width: 200px; width: max-content; padding: 5px 9px; border-radius: 12px;
+  background: #fff; color: #14171b; font-size: 12px; font-weight: 700; line-height: 1.25; box-shadow: 0 3px 10px rgba(0,0,0,.45); white-space: normal; text-align: center; }
+.on-bubble::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; }
+.on-pop .on-msg { font-size: 14px; font-weight: 700; }
+.out-sheet { position: fixed; inset: auto 0 0 0; z-index: 2600; display: flex; justify-content: center; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); }
+.out-sheet[hidden] { display: none; }
+.out-sheet .os-card { width: min(440px, 100%); background: #11141b; border: 1px solid rgba(61,220,132,.5); border-radius: 16px; padding: 12px 14px; box-shadow: 0 -6px 24px rgba(0,0,0,.6); }
+.out-sheet .os-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; } .out-sheet .os-h b { color: #3ddc84; font-size: 16px; }
+.out-sheet .os-l { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); margin: 8px 0; }
+.out-sheet .os-l input { width: 100%; }
+.out-sheet .os-ex { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; margin: 4px 0; } .out-sheet .os-ex label { display: flex; gap: 6px; align-items: center; }
+.out-sheet .os-warn { color: #ffb347; margin: 6px 0 10px; }
