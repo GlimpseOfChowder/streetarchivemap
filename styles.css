@@ -1871,7 +1871,9 @@ body.v3-open #convoy-bar { display: none; }
 .out-sheet { position: fixed; inset: auto 0 0 0; z-index: 2600; display: flex; justify-content: center; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); }
 .out-sheet[hidden] { display: none; }
 .out-sheet .os-card { width: min(440px, 100%); background: #11141b; border: 1px solid rgba(61,220,132,.5); border-radius: 16px; padding: 12px 14px; box-shadow: 0 -6px 24px rgba(0,0,0,.6); }
-.out-sheet .os-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; } .out-sheet .os-h b { color: #3ddc84; font-size: 16px; }
+.out-sheet .os-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; } .out-sheet .os-h b { color: #3ddc84; font-size: 16px; display: inline-flex; align-items: center; gap: 7px; line-height: 1; }
+.out-sheet .os-h b .horn-ic, [data-out-go] .horn-ic, .on-pop h3 .horn-ic { vertical-align: 0; }   /* Jan 1: icon + text on one line */
+[data-out-go] { display: inline-flex; align-items: center; gap: 6px; }
 .out-sheet .os-l { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); margin: 8px 0; }
 .out-sheet .os-l input { width: 100%; }
 .out-sheet .os-ex { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; margin: 4px 0; } .out-sheet .os-ex label { display: flex; gap: 6px; align-items: center; }

@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20270101i";
+  var BUILD = "20270101j";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -2562,6 +2562,7 @@
   }
   function updateGate() {
     var need = AUTH_ON && !authValid();
+    try { if (OUT) { outBtn(); if (!need && !OUT.polled) { OUT.polled = 1; setTimeout(outPoll, 0); } } } catch (e) {}   // Jan 1: Potpot button shows as soon as sign-in is known
     $("#signin-gate").hidden = !need;
     $("#submit-form").hidden = need;
     if (need) {
@@ -4270,7 +4271,7 @@
     }).catch(function () {});
   }
   function outBtn() {
-    var b = $("#btn-out"); if (!b) return;
+    var b = $("#btn-out"); if (!b || !OUT) return;
     b.hidden = !(BE && authValid());
     b.classList.toggle("active", !!OUT.mine); b.setAttribute("aria-pressed", OUT.mine ? "true" : "false");
     b.title = OUT.mine ? "You're on the road · " + Math.max(1, Math.round(OUT.mine.left / 60)) + " min left (tap to change or stop)" : "Potpot: let your crew mates and mutuals see you on the road for 1 hour";
@@ -4302,7 +4303,7 @@
     var on = OUT.mine, ex = on ? on.exact : store.get("outExact", 1) !== 0;
     s.innerHTML = "<div class='os-card'><div class='os-h'><b>" + HORN + " Potpot</b><button type='button' class='btn sm' data-out-x aria-label='Close'>✕</button></div>" +
       (on ? "<p class='small'>You're on the road · <b>" + Math.max(1, Math.round(on.left / 60)) + " min left</b>.</p>" :
-            "<p class='small muted'>On the road? Let <b>your crew mates and mutuals</b> (people you follow who follow you back) see you on the map for 1 hour, so they can potpot you back.</p>") +
+            "<p class='small muted'>On the road? Let <b>your crew mates and mutuals</b> (people you follow who follow you back) see you on the map for 1 hour.</p>") +
       "<label class='os-l'>Bubble (optional)<input id='out-msg' maxlength='60' placeholder=\"e.g. bored, carmeet anyone? 🚗\" value='" + esc(on ? on.msg : store.get("outMsg", "")) + "'></label>" +
       "<div class='os-ex'><label><input type='radio' name='out-ex' value='1'" + (ex ? " checked" : "") + "> 📍 Exact spot</label>" +
       "<label><input type='radio' name='out-ex' value='0'" + (ex ? "" : " checked") + "> 〰️ Rough area (~500 m)</label></div>" +
@@ -4361,7 +4362,8 @@
     }
   });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) outPoll(); });
-  setTimeout(function () { outBtn(); outPoll(); OUT.timer = setInterval(function () { outBtn(); outPoll(); }, 30000); }, 2500);
+  outBtn(); setTimeout(function () { outBtn(); outPoll(); }, 400);   // Jan 1: no 2.5 s wait for the button
+  OUT.timer = setInterval(function () { outBtn(); outPoll(); }, 30000);
 
   function convoyOpen(e) {
     var s = e && e.startD && e.startD.getTime(); if (!s) return false;
