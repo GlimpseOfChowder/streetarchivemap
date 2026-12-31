@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20270101d";
+  var BUILD = "20270101g";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -2464,7 +2464,7 @@
       var t = turfs[i]; if (!t || !t._marker) return false;
       map.setView(t._marker.getLatLng(), Math.max(map.getZoom(), 14)); setTimeout(function () { try { t._marker.openPopup(); } catch (e) {} }, 350); return true;
     },
-    outNow: function () { return { me: OUT.me, list: OUT.list }; },   // Jan 1: 📍 Out now dots + bubbles for the 3D view
+    outNow: function () { return { me: OUT.me, list: OUT.list }; },   // Jan 1: Potpot dots + bubbles for the 3D view
     convoy: function () { return CV.id ? { id: CV.id, me: CV.me, list: CV.list } : null; },   // Dec 31: live convoy dots for the 3D view
     skin: function () { var k = skinOn(); return k ? { k: k, fr: !!SKINS[k].fr, name: SKINS[k].name } : null; },   // Dec 31: map skin for the 3D view
     center: function () { var c = map.getCenter(); return [c.lat, c.lng]; },
@@ -4251,11 +4251,12 @@
      People pulling up to a meet can share their live position from 2 h before the start until 2 h after the end.
      Only others pulling up to the same meet see it. Positions are polled every 10 s (no realtime needed); sharing sends
      at most one update every 5 s (and only after moving ~20 m or every 20 s). The app must stay open on screen. */
-  /* ---------------- 📍 Out now (Jan 1, 2027 · update-99) ----------------
+  /* ---------------- Potpot (car horn icon) (first called "Out now") (Jan 1, 2027 · update-99) ----------------
      Show yourself on the map for 1 hour with an optional 60-character bubble. Seen by people you follow + your crew
      mates (blocks respected). Exact spot or rough area (~500 m, rounded on the server). Position updates while the app
      is open (every 30 s at most, after moving ~50 m); when you close the app your last spot stays until the hour ends.
      Everyone signed in sees the "Out now" dots of people who let them (polled every 30 s). */
+  var HORN = "<span class='horn-ic'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M10 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 2a6 6 0 0 1 5.9 5H13a3 3 0 0 0-6 0H4.1A6 6 0 0 1 10 5Zm0 4a1.6 1.6 0 1 1 0 3.2A1.6 1.6 0 0 1 10 9Zm-5.9 3H7a3 3 0 0 0 2 2.8v2.1A6 6 0 0 1 4.1 12Zm6.9 4.9v-2.1a3 3 0 0 0 2-2.8h2.9a6 6 0 0 1-4.9 4.9Z'/><path d='M19.2 6.3l1.2-1.6A9.5 9.5 0 0 1 23 11a9.5 9.5 0 0 1-2.6 6.3l-1.2-1.6A7.5 7.5 0 0 0 21 11a7.5 7.5 0 0 0-1.8-4.7Z' opacity='.9'/></svg></span>";   // car horn = steering wheel + sound waves (there's no car-horn emoji)
   var OUT = { mine: null, list: [], me: null, watch: null, last: null, lastSent: 0, timer: null, layer: null };
   function outLayer() { if (!OUT.layer) OUT.layer = L.layerGroup().addTo(map); return OUT.layer; }
   function outPoll() {
@@ -4272,7 +4273,7 @@
     var b = $("#btn-out"); if (!b) return;
     b.hidden = !(BE && authValid());
     b.classList.toggle("active", !!OUT.mine); b.setAttribute("aria-pressed", OUT.mine ? "true" : "false");
-    b.title = OUT.mine ? "You're out now · " + Math.max(1, Math.round(OUT.mine.left / 60)) + " min left (tap to change or stop)" : "Out now: show yourself on the map for 1 hour";
+    b.title = OUT.mine ? "You're on Potpot · " + Math.max(1, Math.round(OUT.mine.left / 60)) + " min left (tap to change or stop)" : "Potpot: let your crew mates and mutuals see you on the road for 1 hour";
   }
   function outDotHtml(p, me) {
     return "<div class='cv-dot on-dot" + (me ? " me" : "") + (p.exact ? "" : " rough") + "'>" +
@@ -4286,7 +4287,7 @@
       var me = p.id === OUT.me;
       var m = L.marker([p.lat, p.lng], { keyboard: false, zIndexOffset: 850, icon: L.divIcon({ className: "cv-wrap on-wrap", iconSize: [40, 40], iconAnchor: [20, 20], html: outDotHtml(p, me) }) });
       m.bindPopup(function () {
-        return "<div class='pop on-pop'><h3>📍 " + esc(me ? "You're out now" : (p.name || "Someone") + " is out now") + "</h3>" +
+        return "<div class='pop on-pop'><h3>" + HORN + " " + esc(me ? "You're on Potpot" : "Potpot pre, " + (p.name || "someone") + "!") + "</h3>" +
           (p.msg ? "<p class='on-msg'>“" + esc(p.msg) + "”</p>" : "") +
           "<p class='muted small'>" + (p.exact ? "Exact spot" : "Rough area (within about 500 m)") + " · " + Math.max(1, Math.round(p.left / 60)) + " min left</p>" +
           "<div class='actions'>" + (me ? "<button class='btn sm' data-out-open>Change or stop</button>" :
@@ -4299,14 +4300,14 @@
   function outSheet() {
     var s = $("#out-sheet"); if (!s) { s = document.createElement("div"); s.id = "out-sheet"; s.className = "out-sheet"; document.body.appendChild(s); }
     var on = OUT.mine, ex = on ? on.exact : store.get("outExact", 1) !== 0;
-    s.innerHTML = "<div class='os-card'><div class='os-h'><b>📍 Out now</b><button type='button' class='btn sm' data-out-x aria-label='Close'>✕</button></div>" +
-      (on ? "<p class='small'>You're on the map · <b>" + Math.max(1, Math.round(on.left / 60)) + " min left</b>.</p>" :
-            "<p class='small muted'>Show yourself on the map for 1 hour. <b>People you follow and your crew mates</b> can see you.</p>") +
+    s.innerHTML = "<div class='os-card'><div class='os-h'><b>" + HORN + " Potpot</b><button type='button' class='btn sm' data-out-x aria-label='Close'>✕</button></div>" +
+      (on ? "<p class='small'>You're on Potpot · <b>" + Math.max(1, Math.round(on.left / 60)) + " min left</b>.</p>" :
+            "<p class='small muted'>On the road? Let <b>your crew mates and mutuals</b> (people you follow who follow you back) see you on the map for 1 hour, so they can potpot you back.</p>") +
       "<label class='os-l'>Bubble (optional)<input id='out-msg' maxlength='60' placeholder=\"e.g. bored, carmeet anyone? 🚗\" value='" + esc(on ? on.msg : store.get("outMsg", "")) + "'></label>" +
       "<div class='os-ex'><label><input type='radio' name='out-ex' value='1'" + (ex ? " checked" : "") + "> 📍 Exact spot</label>" +
       "<label><input type='radio' name='out-ex' value='0'" + (ex ? "" : " checked") + "> 〰️ Rough area (~500 m)</label></div>" +
       "<p class='os-warn small'>⚠️ Exact spot shows exactly where you are. Don't use it at home — pick Rough area there.</p>" +
-      "<div class='crew-actions'><button type='button' class='btn sm btn-accent' data-out-go>" + (on ? "Update" : "📍 Go out now") + "</button>" +
+      "<div class='crew-actions'><button type='button' class='btn sm btn-accent' data-out-go>" + (on ? "Update" : HORN + " Potpot!") + "</button>" +
       (on ? "<button type='button' class='btn sm' data-out-stop>⏹ Stop</button>" : "") + "</div></div>";
     s.hidden = false;
   }
@@ -4334,11 +4335,11 @@
       api({ action: "out_set", lat: ll[0], lng: ll[1], exact: ex, msg: msg }).then(function () {
         OUT.last = ll; OUT.lastSent = Date.now();
         var s = $("#out-sheet"); if (s) s.hidden = true;
-        toast("📍 You're out now", (ex ? "Your spot" : "Your rough area") + " shows for 1 hour to people you follow and your crew mates.", 4500);
+        toast("Potpot! 🚗💨", (ex ? "Your spot" : "Your rough area") + " shows for 1 hour to your crew mates and mutuals.", 4500);
         outPoll(); outWatch(true);
         map.flyTo(ll, Math.max(map.getZoom(), 14));
-      }).catch(function (er) { toast("Couldn't go out", (er && er.message) || ""); if (go) { go.disabled = false; go.textContent = "📍 Go out now"; } });
-    }, function () { toast("Couldn't get your location", "Allow location for this site, then try again."); if (go) { go.disabled = false; go.textContent = "📍 Go out now"; } },
+      }).catch(function (er) { toast("Couldn't start Potpot", (er && er.message) || ""); if (go) { go.disabled = false; go.innerHTML = HORN + " Potpot!"; } });
+    }, function () { toast("Couldn't get your location", "Allow location for this site, then try again."); if (go) { go.disabled = false; go.innerHTML = HORN + " Potpot!"; } },
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 });
   }
   document.addEventListener("click", function (ev) {
