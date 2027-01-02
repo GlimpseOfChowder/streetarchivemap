@@ -694,7 +694,7 @@ a.mname { color: var(--text); text-decoration: none; }
 /* the site's own socials */
 .site-soc { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .site-soc[hidden] { display: none; }
-.site-soc .follow-lbl { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-right: auto; }
+.site-soc .follow-lbl { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }   /* Jan 2: icons sit next to the label, not pushed to the edge */
 .site-soc .soc { width: 32px; height: 32px; font-size: 11px; }
 .menu-foot p { margin: 0; }
 
