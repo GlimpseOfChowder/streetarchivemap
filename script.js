@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20270102d";
+  var BUILD = "20270102e";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -4268,6 +4268,7 @@
                   public: { ic: "🌏", t: "Public", d: "Everyone signed in to Street Archive" },
                   private: { ic: "⭐", t: "Private", d: "Only people you pick" } };
   function outLayer() { if (!OUT.layer) OUT.layer = L.layerGroup().addTo(map); return OUT.layer; }
+  function outState(p) { return p.state === "moving" ? "🚗 On the move" : p.state === "parked" ? "🅿️ Parked" : ""; }   // Jan 2 (update-104): no speed on purpose
   function outAgo(s) { s = +s || 0; return s < 90 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"; }
   function outPoll() {
     if (!BE || !authValid() || document.hidden) return;
@@ -4299,7 +4300,7 @@
     return "<div class='cv-dot on-dot" + (me ? " me" : "") + (p.exact ? "" : " rough") + "'>" +
       (p.av ? "<img src='" + esc(thumb(p.av)) + "' alt=''>" : "<b>" + esc(initials(p.name || "?")) + "</b>") + "</div>" +
       (p.msg ? "<span class='on-bubble'>" + esc(p.msg) + "</span>" : "") +
-      "<span class='cv-name'>" + esc(me ? "You" : (p.name || "Someone")) + (p.exact ? "" : " · nearby") + "</span>";
+      "<span class='cv-name'>" + (p.state ? "<i class='on-st on-" + p.state + "'>" + (p.state === "moving" ? "🚗" : "🅿️") + "</i>" : "") + esc(me ? "You" : (p.name || "Someone")) + (p.exact ? "" : " · nearby") + "</span>";
   }
   function drawOut() {
     var g = outLayer(), openId = null;
@@ -4311,7 +4312,7 @@
       m.bindPopup(function () {
         return "<div class='pop on-pop'><h3>" + HORN + " " + esc(me ? "You're sharing your location" : (p.name || "Someone") + " is sharing their location") + "</h3>" +
           (p.msg ? "<p class='on-msg'>“" + esc(p.msg) + "”</p>" : "") +
-          "<p class='muted small'>" + (p.exact ? "Exact spot" : "Rough area (within about 500 m)") + " · updated " + outAgo(p.age) +
+          "<p class='muted small'>" + (outState(p) ? "<b class='on-st-t'>" + outState(p) + "</b> · " : "") + (p.exact ? "Exact spot" : "Rough area (within about 500 m)") + " · updated " + outAgo(p.age) +
           (me ? " · " + (OUT_AUD[p.aud] || OUT_AUD.friends).ic + " " + (OUT_AUD[p.aud] || OUT_AUD.friends).t : "") + "</p>" +
           "<div class='actions'>" + (me ? "<button class='btn sm' data-out-open>Change or stop</button>" :
             (dmOn() ? "<button class='btn sm btn-accent' data-dm-user='" + esc(p.id) + "'>💬 Message</button>" : "") +
@@ -4332,7 +4333,7 @@
         "<div class='feed-txt'><span class='feed-line'>" + (me ? "<b>You</b> <span class='feed-act'>are on the road</span>" :
           "<a href='#' data-profile='" + esc(p.id) + "'><b>" + esc(p.name || "Someone") + "</b></a> <span class='feed-act'>is on the road</span>") + "</span>" +
         (p.msg ? "<span class='on-msg'>“" + esc(p.msg) + "”</span>" : "") +
-        "<small class='feed-foot'>" + (p.exact ? "📍 Exact spot" : "〰️ Rough area") + " · " + outAgo(p.age) +
+        "<small class='feed-foot'>" + (outState(p) ? outState(p) + " · " : "") + (p.exact ? "📍 Exact spot" : "〰️ Rough area") + " · " + outAgo(p.age) +
         "<a href='#' data-out-see='" + esc(p.id) + "'>📍 See on map</a>" + (me || !dmOn() ? "" : "<a href='#' data-dm-user='" + esc(p.id) + "'>💬 Message</a>") +
         (me || !p.msg ? "" : "<a href='#' data-out-report='" + esc(p.id) + "'>🚩 Report</a>") + "</small></div></li>";
     }).join("") + "</ul>";

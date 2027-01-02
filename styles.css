@@ -1922,3 +1922,5 @@ body.v3-open #convoy-bar { display: none; }
 .dm-req-row .chev.open { transform: rotate(90deg); display: inline-block; }
 .chat-top .chat-del { margin-left: auto; flex: none; background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 5px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
 .chat-top .chat-del:hover { color: #ff6b6b; border-color: rgba(255,107,107,.5); }
+.on-st { font-style: normal; margin-right: 3px; }   /* 🚗 / 🅿️ in front of the name under a Potpot dot */
+.on-st-t { color: var(--text); font-weight: 700; }
