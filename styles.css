@@ -1920,3 +1920,5 @@ body.v3-open #convoy-bar { display: none; }
 .chat-list > li.dm-reqi { margin-left: 14px; }   /* message requests sit indented under their heading */
 .chat-list > li.dm-reqi .chat-row { border-style: dashed; background: rgba(255,255,255,.035); }
 .dm-req-row .chev.open { transform: rotate(90deg); display: inline-block; }
+.chat-top .chat-del { margin-left: auto; flex: none; background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 5px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.chat-top .chat-del:hover { color: #ff6b6b; border-color: rgba(255,107,107,.5); }

@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20270102c";
+  var BUILD = "20270102d";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -7013,7 +7013,8 @@
     s = document.createElement("div"); s.id = "chat-sheet"; s.className = "chat-sheet"; s.hidden = true;
     s.setAttribute("role", "dialog"); s.setAttribute("aria-modal", "true");
     s.innerHTML = "<div class='chat-top'><button type='button' class='chat-back' data-chat-close aria-label='Back'>‹</button>" +
-      "<span class='chat-logo' id='chat-logo'></span><div class='chat-title'><b id='chat-name'></b><small id='chat-sub'>Crew chat · members only</small></div></div>" +
+      "<span class='chat-logo' id='chat-logo'></span><div class='chat-title'><b id='chat-name'></b><small id='chat-sub'>Crew chat · members only</small></div>" +
+      "<button type='button' class='chat-del' id='chat-del' data-dm-clear hidden>🗑 Delete chat</button></div>" +
       "<div class='chat-msgs' id='chat-msgs'></div>" +
       "<form class='chat-form' id='chat-form'><textarea id='chat-in' rows='1' maxlength='1000' placeholder='Message your crew…' autocomplete='off'></textarea>" +
       "<button type='submit' class='chat-send' id='chat-send' aria-label='Send'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z'/></svg></button></form>";
@@ -7047,7 +7048,7 @@
     var s = chatSheet();
     if (CHAT && CHAT.stop) CHAT.stop();
     CHAT = { kind: "crew", id: crewId, items: [], who: {}, lead: false, more: false, loading: false, readT: null };
-    $("#chat-sub").textContent = "Crew chat · members only"; $("#chat-in").placeholder = "Message your crew…"; $("#chat-form").hidden = false;
+    $("#chat-sub").textContent = "Crew chat · members only"; $("#chat-in").placeholder = "Message your crew…"; $("#chat-form").hidden = false; $("#chat-del").hidden = true;
     $("#chat-name").textContent = info.name || cr.name || "Crew chat";
     $("#chat-logo").innerHTML = chatLogo({ name: info.name || cr.name, logo: info.logo || cr.logo });
     $("#chat-msgs").innerHTML = "<p class='muted small chat-note'>Loading…</p>";
@@ -7269,7 +7270,7 @@
       if (CHAT) { CHAT.sending = false; } $("#chat-send").disabled = false;
       if (!r || !r.ok) { toast("Couldn't send", (r && r.error) || ""); return; }
       if (isDm && CHAT && CHAT.id === crew) {   // first message creates the chat: start live updates now
-        if (!CHAT.tid && r.thread) { CHAT.tid = r.thread; if (!CHAT.requester) CHAT.requester = CHAT.me; CHAT.stop = BE.dmSubscribe(r.thread, onLive); }
+        if (!CHAT.tid && r.thread) { $("#chat-del").hidden = false; CHAT.tid = r.thread; if (!CHAT.requester) CHAT.requester = CHAT.me; CHAT.stop = BE.dmSubscribe(r.thread, onLive); }
         if (r.status) CHAT.status = r.status; DM_AT = 0;
         if (CHAT.status === "open") { CHAT.readId = 0; }
       }
@@ -7350,7 +7351,7 @@
     if (CHAT && CHAT.stop) CHAT.stop();
     var key = threadId ? "dm:" + threadId : "dmu:" + userId, me = (BE.user() || {}).id;
     CHAT = { kind: "dm", id: key, tid: threadId ? +threadId : 0, other: { id: userId || "" }, items: [], who: {}, lead: false, more: false, loading: false, me: me };
-    $("#chat-name").textContent = "Message"; $("#chat-sub").textContent = "Direct message"; $("#chat-logo").innerHTML = "";
+    $("#chat-name").textContent = "Message"; $("#chat-sub").textContent = "Direct message"; $("#chat-logo").innerHTML = ""; $("#chat-del").hidden = true;
     $("#chat-msgs").innerHTML = "<p class='muted small chat-note'>Loading…</p>"; $("#chat-form").hidden = true;
     s.hidden = false; document.body.classList.add("chat-open"); map.closePopup();
     try { history.pushState({ chat: key }, "", location.pathname + location.search + (threadId ? "#dm=" + threadId : "#dmu=" + encodeURIComponent(userId))); } catch (e) {}
@@ -7368,6 +7369,7 @@
         CHAT.items = r.items || []; CHAT.more = CHAT.items.length >= 50;
         $("#chat-sub").textContent = r.status === "request" ? "Message request" : "Direct message";
         $("#chat-form").hidden = !!r.blocked || r.status === "declined";
+        $("#chat-del").hidden = false;
         drawChat(true); markRead();
         CHAT.stop = BE.dmSubscribe(r.thread, onLive);
         if (!("ontouchstart" in window) && !$("#chat-form").hidden) $("#chat-in").focus();
@@ -7397,6 +7399,15 @@
         if (ok) { CHAT.status = "open"; $("#chat-sub").textContent = "Direct message"; drawChat(false); markRead(true); toast("Accepted", "This chat is in your inbox now."); }
         else { toast("Request deleted", ""); closeChat(); }
       }).catch(function () { an.disabled = false; });
+      return;
+    }
+    if (e.target.closest("[data-dm-clear]") && CHAT && CHAT.kind === "dm" && CHAT.tid) {   // Jan 2 (update-103): delete the chat for me only
+      if (!confirmSoft("Delete this chat? It's removed for you only — " + (CHAT.other.name || "they").split(" ")[0] + " keeps their copy. If either of you sends a new message, the chat comes back.")) return;
+      var tid = CHAT.tid;
+      api({ action: "dm_clear", thread: tid }).then(function (r) {
+        if (!r || !r.ok) { toast("Couldn't delete it", (r && r.error) || ""); return; }
+        DM_AT = 0; toast("Chat deleted", ""); closeChat();
+      }).catch(function (er) { toast("Couldn't delete it", (er && er.message) || ""); });
       return;
     }
     if (e.target.closest("[data-dm-block]") && CHAT && CHAT.kind === "dm") {
