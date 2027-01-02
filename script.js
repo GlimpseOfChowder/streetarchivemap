@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20270102b";
+  var BUILD = "20270102c";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -4302,7 +4302,9 @@
       "<span class='cv-name'>" + esc(me ? "You" : (p.name || "Someone")) + (p.exact ? "" : " · nearby") + "</span>";
   }
   function drawOut() {
-    var g = outLayer(); g.clearLayers();
+    var g = outLayer(), openId = null;
+    g.eachLayer(function (m) { if (m.isPopupOpen && m.isPopupOpen()) openId = m._pid; });   // Jan 2: the 30 s refresh used to close an open popup
+    g.clearLayers();
     OUT.list.forEach(function (p) {
       var me = p.id === OUT.me;
       var m = L.marker([p.lat, p.lng], { keyboard: false, zIndexOffset: 850, icon: L.divIcon({ className: "cv-wrap on-wrap", iconSize: [40, 40], iconAnchor: [20, 20], html: outDotHtml(p, me) }) });
@@ -4316,7 +4318,9 @@
             "<a href='#' class='btn sm' data-profile='" + esc(p.id) + "'>View profile</a>" + (p.msg ? "<button class='btn sm' data-out-report='" + esc(p.id) + "'>🚩 Report bubble</button>" : "")) +
           "</div></div>";
       }, { maxWidth: 280 });
+      m._pid = p.id;
       m.addTo(g);
+      if (openId && openId === p.id) m.openPopup();
     });
   }
   function outFeedHtml() {   // Jan 1: 📰 Potpot posts in the Feed (only people who ticked "Also post it in the Feed")
@@ -7309,7 +7313,7 @@
   }
   function dmRow(d) {
     var last = d.last_body ? (d.last_mine ? "You: " : "") + String(d.last_body).replace(/\s+/g, " ") : "";
-    return "<li><button type='button' class='chat-row" + (d.unread ? " unread" : "") + "' data-dm-open='" + esc(d.id) + "' data-dm-with='" + esc(d.other_id) + "'>" +
+    return "<li" + (d.incoming ? " class='dm-reqi'" : "") + "><button type='button' class='chat-row" + (d.unread ? " unread" : "") + "' data-dm-open='" + esc(d.id) + "' data-dm-with='" + esc(d.other_id) + "'>" +
       "<span class='chat-logo dm-av'>" + mavHtml("", d.avatar || "", d.name || "?") + "</span><span class='chat-mid'><b>" + esc(d.name || "Member") + "</b><small>" +
       esc(d.sent_request && d.status === "request" ? "Request sent · " + last : last) + "</small></span>" +
       "<span class='chat-end'>" + (d.last_at ? "<small>" + esc(agoText(d.last_at)) + "</small>" : "") + (d.unread ? "<b class='chat-badge'>" + (d.unread > 98 ? "99+" : d.unread) + "</b>" : "") + "</span></button></li>";
@@ -7324,7 +7328,7 @@
       "<span class='chat-sec-t'><b>✉️ Messages</b><small>" + esc(sub) + "</small></span>" +
       (DM_UNREAD + reqs.length ? "<b class='chat-badge'>" + Math.min(99, DM_UNREAD + reqs.length) + "</b>" : "") + "<i class='chev'>›</i></button>" +
       "<ul class='chat-list'>" + (reqs.length ? "<li><button type='button' class='chat-row dm-req-row' data-dm-reqs>" +
-        "<span class='chat-mid'><b>📨 Message requests (" + reqs.length + ")</b><small>From people you don't follow back</small></span><i class='chev'>" + (showReq ? "⌄" : "›") + "</i></button></li>" +
+        "<span class='chat-mid'><b>📨 Message requests (" + reqs.length + ")</b><small>From people you don't follow back</small></span><i class='chev" + (showReq ? " open" : "") + "'>›</i></button></li>" +
         (showReq ? reqs.map(dmRow).join("") : "") : "") +
       (inbox.length ? inbox.map(dmRow).join("") : "<li class='muted small dm-none'>No messages yet. Open someone's profile and tap 💬 Message.</li>") + "</ul></div>";
   }
