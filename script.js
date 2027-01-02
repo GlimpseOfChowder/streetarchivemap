@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20270101n";
+  var BUILD = "20270102a";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -4258,28 +4258,42 @@
      Only others pulling up to the same meet see it. Positions are polled every 10 s (no realtime needed); sharing sends
      at most one update every 5 s (and only after moving ~20 m or every 20 s). The app must stay open on screen. */
   /* ---------------- Potpot (car horn icon) (first called "Out now") (Jan 1, 2027 · update-99) ----------------
-     Show yourself on the map for 1 hour with an optional 60-character bubble. Seen by people you follow + your crew
-     mates (blocks respected). Exact spot or rough area (~500 m, rounded on the server). Position updates while the app
-     is open (every 30 s at most, after moving ~50 m); when you close the app your last spot stays until the hour ends.
-     Everyone signed in sees the "Out now" dots of people who let them (polled every 30 s). */
+     Jan 2 (update-102): works like Instagram's map. Who sees you: Friends (mutuals + crew mates) / Public (everyone signed in) /
+     Private (people you pick). Stays on until you stop it, or 24 h after you last opened the app. Position updates while the
+     app is open (after ~50 m, at most every 30 s, and at least every 5 min); if the app is closed your dot hides after 2 h.
+     Optional 60-character bubble. Exact spot or rough area (~500 m, rounded on the server). Blocks respected. Polled every 30 s. */
   var HORN = "<span class='horn-ic'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M10 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 2a6 6 0 0 1 5.9 5H13a3 3 0 0 0-6 0H4.1A6 6 0 0 1 10 5Zm0 4a1.6 1.6 0 1 1 0 3.2A1.6 1.6 0 0 1 10 9Zm-5.9 3H7a3 3 0 0 0 2 2.8v2.1A6 6 0 0 1 4.1 12Zm6.9 4.9v-2.1a3 3 0 0 0 2-2.8h2.9a6 6 0 0 1-4.9 4.9Z'/><path d='M19.2 6.3l1.2-1.6A9.5 9.5 0 0 1 23 11a9.5 9.5 0 0 1-2.6 6.3l-1.2-1.6A7.5 7.5 0 0 0 21 11a7.5 7.5 0 0 0-1.8-4.7Z' opacity='.9'/></svg></span>";   // car horn = steering wheel + sound waves (there's no car-horn emoji)
-  var OUT = { mine: null, list: [], me: null, watch: null, last: null, lastSent: 0, timer: null, layer: null };
+  var OUT = { mine: null, list: [], me: null, watch: null, last: null, lastSent: 0, timer: null, layer: null, people: null, pick: null };
+  var OUT_AUD = { friends: { ic: "👥", t: "Friends", d: "Mutuals (you follow each other) + your crew mates" },
+                  public: { ic: "🌏", t: "Public", d: "Everyone signed in to Street Archive" },
+                  private: { ic: "⭐", t: "Private", d: "Only people you pick" } };
   function outLayer() { if (!OUT.layer) OUT.layer = L.layerGroup().addTo(map); return OUT.layer; }
+  function outAgo(s) { s = +s || 0; return s < 90 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"; }
   function outPoll() {
     if (!BE || !authValid() || document.hidden) return;
     api({ action: "out_list" }).then(function (r) {
       if (!r || r.ok === false) return;
       OUT.list = r.list || []; OUT.me = r.me;
       var mine = OUT.list.filter(function (x) { return x.id === OUT.me; })[0] || null;
-      if (OUT.mine && !mine) outWatch(false);   // the hour ran out (or stopped on another device)
+      if (OUT.mine && !mine) outWatch(false);   // stopped (here or on another device), or 24 h passed
       OUT.mine = mine; outBtn(); drawOut(); outFeedSync();
+      if (mine && OUT.watch == null) outResume();   // Jan 2: app opened again while sharing → keep the spot fresh
     }).catch(function () {});
+  }
+  function outResume() {   // start following the phone again, but only if location is already allowed (never pops a permission ask by itself)
+    if (!navigator.geolocation || OUT.resuming) return;
+    OUT.resuming = true;
+    var go = function () { OUT.resuming = false; if (OUT.mine && OUT.watch == null) outWatch(true); };
+    try {
+      if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: "geolocation" }).then(function (p) { if (p.state === "granted") go(); else OUT.resuming = false; }, function () { OUT.resuming = false; });
+      else OUT.resuming = false;
+    } catch (e) { OUT.resuming = false; }
   }
   function outBtn() {
     var b = $("#btn-out"); if (!b || !OUT) return;
     b.hidden = !(BE && authValid());
     b.classList.toggle("active", !!OUT.mine); b.setAttribute("aria-pressed", OUT.mine ? "true" : "false");
-    b.title = OUT.mine ? "You're on the road · " + Math.max(1, Math.round(OUT.mine.left / 60)) + " min left (tap to change or stop)" : "Potpot: let your crew mates and mutuals see you on the road for 1 hour";
+    b.title = OUT.mine ? "You're sharing your location · " + (OUT_AUD[OUT.mine.aud] || OUT_AUD.friends).t + " (tap to change or stop)" : "Potpot: share your location on the map";
   }
   function outDotHtml(p, me) {
     return "<div class='cv-dot on-dot" + (me ? " me" : "") + (p.exact ? "" : " rough") + "'>" +
@@ -4295,11 +4309,13 @@
       m.bindPopup(function () {
         return "<div class='pop on-pop'><h3>" + HORN + " " + esc(me ? "You're sharing your location" : (p.name || "Someone") + " is sharing their location") + "</h3>" +
           (p.msg ? "<p class='on-msg'>“" + esc(p.msg) + "”</p>" : "") +
-          "<p class='muted small'>" + (p.exact ? "Exact spot" : "Rough area (within about 500 m)") + " · " + Math.max(1, Math.round(p.left / 60)) + " min left</p>" +
+          "<p class='muted small'>" + (p.exact ? "Exact spot" : "Rough area (within about 500 m)") + " · updated " + outAgo(p.age) +
+          (me ? " · " + (OUT_AUD[p.aud] || OUT_AUD.friends).ic + " " + (OUT_AUD[p.aud] || OUT_AUD.friends).t : "") + "</p>" +
           "<div class='actions'>" + (me ? "<button class='btn sm' data-out-open>Change or stop</button>" :
+            (dmOn() ? "<button class='btn sm btn-accent' data-dm-user='" + esc(p.id) + "'>💬 Message</button>" : "") +
             "<a href='#' class='btn sm' data-profile='" + esc(p.id) + "'>View profile</a>" + (p.msg ? "<button class='btn sm' data-out-report='" + esc(p.id) + "'>🚩 Report bubble</button>" : "")) +
           "</div></div>";
-      }, { maxWidth: 260 });
+      }, { maxWidth: 280 });
       m.addTo(g);
     });
   }
@@ -4312,37 +4328,79 @@
         "<div class='feed-txt'><span class='feed-line'>" + (me ? "<b>You</b> <span class='feed-act'>are on the road</span>" :
           "<a href='#' data-profile='" + esc(p.id) + "'><b>" + esc(p.name || "Someone") + "</b></a> <span class='feed-act'>is on the road</span>") + "</span>" +
         (p.msg ? "<span class='on-msg'>“" + esc(p.msg) + "”</span>" : "") +
-        "<small class='feed-foot'>" + (p.exact ? "📍 Exact spot" : "〰️ Rough area") + " · " + Math.max(1, Math.round(p.left / 60)) + " min left" +
-        "<a href='#' data-out-see='" + esc(p.id) + "'>📍 See on map</a>" + (me || !p.msg ? "" : "<a href='#' data-out-report='" + esc(p.id) + "'>🚩 Report</a>") + "</small></div></li>";
+        "<small class='feed-foot'>" + (p.exact ? "📍 Exact spot" : "〰️ Rough area") + " · " + outAgo(p.age) +
+        "<a href='#' data-out-see='" + esc(p.id) + "'>📍 See on map</a>" + (me || !dmOn() ? "" : "<a href='#' data-dm-user='" + esc(p.id) + "'>💬 Message</a>") +
+        (me || !p.msg ? "" : "<a href='#' data-out-report='" + esc(p.id) + "'>🚩 Report</a>") + "</small></div></li>";
     }).join("") + "</ul>";
   }
   function outFeedSync() { var b = $("#on-feed-box"); if (b) b.innerHTML = outFeedHtml(); }
   function outSee(id) {
-    var p = (OUT.list || []).filter(function (x) { return x.id === id; })[0]; if (!p) { toast("Not on the road anymore", ""); return; }
+    var p = (OUT.list || []).filter(function (x) { return x.id === id; })[0]; if (!p) { toast("Not sharing anymore", ""); return; }
     closePanelOnMobile(); map.closePopup();
     map.flyTo([p.lat, p.lng], Math.max(map.getZoom(), 15), { duration: 0.8 });
     map.once("moveend", function () { outLayer().eachLayer(function (m) { var q = m.getLatLng(); if (Math.abs(q.lat - p.lat) < 1e-7 && Math.abs(q.lng - p.lng) < 1e-7) m.openPopup(); }); });
   }
+  function outAud() { var c = $("input[name=out-aud]:checked"); return c ? c.value : "friends"; }
+  function outWarn() {   // the warning under Exact / Rough changes with who can see you
+    var w = $("#out-warn"); if (!w) return;
+    var ex = ($("input[name=out-ex]:checked") || {}).value !== "0", aud = outAud();
+    w.textContent = ex && aud === "public" ? "⚠️ Public + Exact shows exactly where you are to EVERYONE signed in. Never use it at home — pick Rough area or Friends there."
+      : ex ? "⚠️ Exact spot shows exactly where you are. Don't use it at home — pick Rough area there." : "〰️ Rough area shows a spot within about 500 m of you.";
+    w.classList.toggle("hot", ex && aud === "public");
+    var pk = $("#out-pick-row"); if (pk) pk.hidden = aud !== "private";
+  }
+  function outPickTxt() { var n = OUT.pick ? OUT.pick.length : (OUT.people || []).filter(function (x) { return x.on; }).length; return n ? "⭐ " + n + " " + (n === 1 ? "person" : "people") + " picked · Change" : "⭐ Pick people"; }
   function outSheet() {
     var s = $("#out-sheet"); if (!s) { s = document.createElement("div"); s.id = "out-sheet"; s.className = "out-sheet"; document.body.appendChild(s); }
-    var on = OUT.mine, ex = on ? on.exact : store.get("outExact", 1) !== 0;
+    var on = OUT.mine, ex = on ? on.exact : store.get("outExact", 1) !== 0, aud = on ? (on.aud || "friends") : store.get("outAud", "friends");
+    var feed = on ? on.feed : store.get("outFeed", 0) === 1;
     s.innerHTML = "<div class='os-card'><div class='os-h'><b>" + HORN + " Potpot</b><button type='button' class='btn sm' data-out-x aria-label='Close'>✕</button></div>" +
-      (on ? "<p class='small'>You're on the road · <b>" + Math.max(1, Math.round(on.left / 60)) + " min left</b>.</p>" :
-            "<p class='small muted'>On the road? Let <b>your crew mates and mutuals</b> (people you follow who follow you back) see you on the map for 1 hour.</p>") +
+      (on ? "<p class='small'>You're sharing your location · <b>" + OUT_AUD[aud].ic + " " + OUT_AUD[aud].t + "</b></p>" :
+            "<p class='small muted'>Share where you are on the map. It stays on until you stop it, or 24 hours after you last open the app. If you close the app, your dot hides after 2 hours.</p>") +
+      "<div class='os-l'>Who can see you</div><div class='os-aud'>" + ["friends", "public", "private"].map(function (k) {
+        return "<label class='os-aud-o'><input type='radio' name='out-aud' value='" + k + "'" + (aud === k ? " checked" : "") + "><span><b>" + OUT_AUD[k].ic + " " + OUT_AUD[k].t + "</b><small>" + OUT_AUD[k].d + "</small></span></label>";
+      }).join("") + "</div>" +
+      "<div id='out-pick-row' class='os-pick'" + (aud === "private" ? "" : " hidden") + "><button type='button' class='btn sm' data-out-pick>" + outPickTxt() + "</button></div>" +
       "<label class='os-l'>Bubble (optional)<input id='out-msg' maxlength='60' placeholder=\"e.g. bored, carmeet anyone? 🚗\" value='" + esc(on ? on.msg : store.get("outMsg", "")) + "'></label>" +
       "<div class='os-ex'><label><input type='radio' name='out-ex' value='1'" + (ex ? " checked" : "") + "> 📍 Exact spot</label>" +
       "<label><input type='radio' name='out-ex' value='0'" + (ex ? "" : " checked") + "> 〰️ Rough area (~500 m)</label></div>" +
-      "<p class='os-warn small'>⚠️ Exact spot shows exactly where you are. Don't use it at home — pick Rough area there.</p>" +
-      "<label class='os-feed small'><input type='checkbox' id='out-feed'" + ((on ? on.feed : store.get("outFeed", 0) === 1) ? " checked" : "") + "> 📰 Also post it in the Feed <span class='muted'>(same people only)</span></label>" +
+      "<p class='os-warn small' id='out-warn'></p>" +
+      "<label class='os-feed small'><input type='checkbox' id='out-feed'" + (feed ? " checked" : "") + "> 📰 Also post it in the Feed <span class='muted'>(same people only)</span></label>" +
       "<div class='crew-actions'><button type='button' class='btn sm btn-accent' data-out-go>" + (on ? "Update" : HORN + " Potpot!") + "</button>" +
-      (on ? "<button type='button' class='btn sm' data-out-stop>⏹ Stop</button>" : "") + "</div></div>";
-    s.hidden = false;
+      (on ? "<button type='button' class='btn sm' data-out-stop>⏹ Stop sharing</button>" : "") + "</div></div>";
+    s.hidden = false; outWarn();
+    if (!OUT.people) api({ action: "out_people" }).then(function (r) { if (r && r.ok) { OUT.people = r.items; var b = $("[data-out-pick]"); if (b) b.textContent = outPickTxt(); } }).catch(function () {});
   }
+  function outPicker() {   // ⭐ Private: tick the people who can see you (people you follow, your followers, your crew mates)
+    var o = $("#out-pick"); if (!o) { o = document.createElement("div"); o.id = "out-pick"; o.className = "modal"; document.body.appendChild(o); }
+    var list = OUT.people || [], chosen = {};
+    (OUT.pick || list.filter(function (x) { return x.on; }).map(function (x) { return x.id; })).forEach(function (id) { chosen[id] = 1; });
+    var row = function (p) { return "<label class='op-row' data-name='" + esc(String(p.name || "").toLowerCase()) + "'><input type='checkbox' value='" + esc(p.id) + "'" + (chosen[p.id] ? " checked" : "") + ">" + mavHtml("sm", p.av || "", p.name || "?") + "<span>" + esc(p.name || "Member") + "</span></label>"; };
+    o.innerHTML = "<div class='modal-card op-card'><button class='modal-x' data-op-x aria-label='Close'>×</button><h2>⭐ Who can see you</h2>" +
+      "<p class='muted small'>People you follow, your followers and your crew mates. Only the people you tick see your dot.</p>" +
+      "<input type='search' class='op-q' placeholder='🔍 Search' autocomplete='off'>" +
+      "<div class='op-list'>" + (list.length ? list.map(row).join("") : "<p class='muted small'>Follow people or join a crew first — they'll show up here.</p>") + "</div>" +
+      "<div class='crew-actions'><button type='button' class='btn sm btn-accent' data-op-done>Done</button></div></div>";
+    o.hidden = false;
+    o.querySelector(".op-q").addEventListener("input", function () { var q = this.value.trim().toLowerCase(); $$("#out-pick .op-row").forEach(function (r) { r.hidden = q && r.dataset.name.indexOf(q) < 0; }); });
+  }
+  document.addEventListener("click", function (e) {
+    var o = e.target.closest("#out-pick"); if (!o) return;
+    if (e.target === o || e.target.closest("[data-op-x]")) { o.hidden = true; return; }
+    if (e.target.closest("[data-op-done]")) {
+      OUT.pick = $$("#out-pick .op-list input:checked").map(function (i) { return i.value; });
+      o.hidden = true; var b = $("[data-out-pick]"); if (b) b.textContent = outPickTxt();
+    }
+  });
+  document.addEventListener("change", function (e) { if (e.target.closest && e.target.closest("#out-sheet") && (e.target.name === "out-aud" || e.target.name === "out-ex")) outWarn(); });
   function outWatch(on) {
     if (on) {
       if (OUT.watch == null && navigator.geolocation) OUT.watch = navigator.geolocation.watchPosition(function (p) {
         var ll = [p.coords.latitude, p.coords.longitude], now = Date.now(); myPos = ll;
-        if (!OUT.mine || (OUT.last && now - OUT.lastSent < 30000) || (OUT.last && km(OUT.last, ll) < 0.05)) return;
+        if (!OUT.mine) return;
+        // Jan 2: send after moving ~50 m (at most every 30 s), and at least every 5 min while the app is open, so the dot stays fresh
+        var moved = !OUT.last || km(OUT.last, ll) >= 0.05;
+        if (OUT.last && (now - OUT.lastSent < 30000 || (!moved && now - OUT.lastSent < 300000))) return;
         OUT.last = ll; OUT.lastSent = now;
         api({ action: "out_ping", lat: ll[0], lng: ll[1] }).then(function (r) { if (r && r.active === false) { OUT.mine = null; outWatch(false); outBtn(); } }).catch(function () {});
       }, function () {}, { enableHighAccuracy: true, maximumAge: 20000, timeout: 20000 });
@@ -4353,27 +4411,31 @@
   }
   function outGo() {
     var msg = ($("#out-msg") && $("#out-msg").value || "").trim().slice(0, 60);
-    var ex = ($("input[name=out-ex]:checked") || {}).value !== "0";
+    var ex = ($("input[name=out-ex]:checked") || {}).value !== "0", aud = outAud();
     var fd = !!($("#out-feed") && $("#out-feed").checked);
-    store.set("outMsg", msg); store.set("outExact", ex ? 1 : 0); store.set("outFeed", fd ? 1 : 0);
+    var viewers = OUT.pick ? OUT.pick.slice() : null;
+    if (aud === "private" && !(viewers ? viewers.length : (OUT.people || []).some(function (x) { return x.on; }))) { toast("Pick people first", "Tap ⭐ Pick people to choose who can see you."); return; }
+    store.set("outMsg", msg); store.set("outExact", ex ? 1 : 0); store.set("outFeed", fd ? 1 : 0); store.set("outAud", aud);
     if (!navigator.geolocation) { toast("Location isn't available", "This browser can't share your location."); return; }
-    var go = $("[data-out-go]"); if (go) { go.disabled = true; go.textContent = "Finding you…"; }
+    var go = $("[data-out-go]"), was = go ? go.innerHTML : ""; if (go) { go.disabled = true; go.textContent = "Finding you…"; }
     navigator.geolocation.getCurrentPosition(function (p) {
       var ll = [p.coords.latitude, p.coords.longitude]; myPos = ll;
-      api({ action: "out_set", lat: ll[0], lng: ll[1], exact: ex, msg: msg, feed: fd }).then(function () {
+      api({ action: "out_set", lat: ll[0], lng: ll[1], exact: ex, msg: msg, feed: fd, audience: aud, viewers: viewers }).then(function () {
         OUT.last = ll; OUT.lastSent = Date.now();
+        if (viewers) { OUT.people = null; OUT.pick = null; }
         var s = $("#out-sheet"); if (s) s.hidden = true;
-        toast("Potpot! 🚗💨", (ex ? "Your spot" : "Your rough area") + " shows for 1 hour to your crew mates and mutuals" + (fd ? ", on the map and in the Feed." : "."), 4500);
-        outPoll(); outWatch(true); if (fd) setTimeout(outFeedSync, 1500);
+        toast("Potpot! 🚗💨", (ex ? "Your spot" : "Your rough area") + " shows to " + (aud === "public" ? "everyone signed in" : aud === "private" ? "the people you picked" : "your mutuals and crew mates") + (fd ? ", on the map and in the Feed." : ".") + " Stop it any time from the horn button.", 6000);
+        outPoll(); outWatch(true);
         map.flyTo(ll, Math.max(map.getZoom(), 14));
-      }).catch(function (er) { toast("Couldn't start Potpot", (er && er.message) || ""); if (go) { go.disabled = false; go.innerHTML = HORN + " Potpot!"; } });
-    }, function () { toast("Couldn't get your location", "Allow location for this site, then try again."); if (go) { go.disabled = false; go.innerHTML = HORN + " Potpot!"; } },
+      }).catch(function (er) { toast("Couldn't start Potpot", (er && er.message) || ""); if (go) { go.disabled = false; go.innerHTML = was; } });
+    }, function () { toast("Couldn't get your location", "Allow location for this site, then try again."); if (go) { go.disabled = false; go.innerHTML = was; } },
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 });
   }
   document.addEventListener("click", function (ev) {
-    var t = ev.target.closest("#btn-out,[data-out-open],[data-out-x],[data-out-go],[data-out-stop],[data-out-report],[data-out-see]"); if (!t) return;
+    var t = ev.target.closest("#btn-out,[data-out-open],[data-out-x],[data-out-go],[data-out-stop],[data-out-report],[data-out-see],[data-out-pick]"); if (!t) return;
     ev.preventDefault();
     if (t.dataset.outSee) { outSee(t.dataset.outSee); return; }
+    if (t.hasAttribute("data-out-pick")) { if (OUT.people) outPicker(); else api({ action: "out_people" }).then(function (r) { OUT.people = (r && r.items) || []; outPicker(); }).catch(function () { toast("Couldn't load your people", ""); }); return; }
     if (t.id === "btn-out" || t.hasAttribute("data-out-open")) {
       if (!authValid()) { toast("Sign in first", "Tap the account button at the top right."); return; }
       map.closePopup(); outSheet(); return;
@@ -4821,6 +4883,7 @@
     if (!st.me) {
       h += st.iBlocked ? "<span class='tag tag-type'>Blocked</span>"
         : "<button type='button' class='btn sm " + (st.iFollow ? "" : "btn-accent") + " follow-btn' data-follow-toggle='" + esc(id) + "'>" + (st.iFollow ? "✓ Following" : "+ Follow") + "</button>";
+      if (authValid() && !st.iBlocked && dmOn()) h += "<button type='button' class='btn sm fmsg' data-dm-user='" + esc(id) + "'>💬 Message</button>";   // Jan 2: DMs
       if (authValid()) h += "<button type='button' class='btn sm fmore' data-follow-more='" + esc(id) + "' aria-label='More'>⋯</button>";
     }
     h += "</div><div class='follow-extra' data-follow-extra='" + esc(id) + "'></div>";
@@ -4947,7 +5010,7 @@
       FEED_NEWEST = r.at;
       var seenAt = store.get("feedSeen", "");
       dot.hidden = !!seenAt && new Date(r.at) <= new Date(seenAt) || ($(".tab.active") || {}).dataset && $(".tab.active").dataset.tab === "feed";
-      if (CHAT_UNREAD > 0) dot.hidden = false;   // unread crew chat (Dec 21)
+      if (CHAT_UNREAD > 0 || DM_UNREAD > 0 || DM_REQ > 0) dot.hidden = false;   // unread crew chat (Dec 21) / DMs (Jan 2)
     }).catch(function () {});
   }
   function agoText(at) {
@@ -5040,7 +5103,7 @@
     Promise.all([api({ action: "feed" }), api({ action: "suggestions" }).catch(function () { return { ok: true, items: [] }; }),
                  api({ action: "rotw" }).catch(function () { return null; }),
                  api({ action: "crew_rankings" }).catch(function () { return null; })]).then(function (res) {
-      var f = res[0], sg = res[1], h = chatOn() ? "<div id='chat-sec'></div>" : "", w = res[2] && res[2].ok ? res[2].item : null;
+      var f = res[0], sg = res[1], h = (dmOn() ? "<div id='dm-sec'></div>" : "") + (chatOn() ? "<div id='chat-sec'></div>" : ""), w = res[2] && res[2].ok ? res[2].item : null;
       if (res[3] && res[3].ok) RANKS = res[3].data;
       var cm = RANKS && RANKS.last, cmDay = new Date(Date.now() + 8 * 36e5).getUTCDate();
       if (cm && cm.name && cmDay <= 10 && monthName(cm.month) === new Date(Date.UTC(new Date().getUTCFullYear(), new Date(Date.now() + 8 * 36e5).getUTCMonth() - 1, 1)).toLocaleString("en-US", { month: "long", timeZone: "UTC" })) {
@@ -5071,6 +5134,7 @@
       if (lines.length && !Object.keys(MYFOLLOWS).length) h += "<p class='muted small feed-tip'>Follow people to see their rides, meets and crews here too.</p>";
       box.innerHTML = h;
       if (chatOn()) { renderChatSec(); loadChats(true); }   // 💬 Crew chats (Dec 21)
+      if (dmOn()) { renderDmSec(); loadDms(true); }   // 💬 DMs (Jan 2)
       fillRespects(box);
       var newest = f.items[0] ? f.items[0].at : FEED_NEWEST;
       if (newest) store.set("feedSeen", newest);
@@ -6890,7 +6954,9 @@
     else if (/chattest/.test(location.hash)) { try { localStorage.setItem("sa-chattest", "1"); } catch (e) {} }
   })();
   function chatOn() { var p = false; try { p = localStorage.getItem("sa-chattest") === "1"; } catch (e) {} return !!BE && !!BE.chatSubscribe && (CHAT_LIVE || p); }
-  var CHATS = null, CHAT_UNREAD = 0, CHAT_AT = 0, CHAT = null;   // CHAT = the open chat
+  var CHATS = null, CHAT_UNREAD = 0, CHAT_AT = 0, CHAT = null;   // CHAT = the open chat (crew chat, or a DM when CHAT.kind === 'dm')
+  var DMS = null, DM_UNREAD = 0, DM_REQ = 0, DM_AT = 0;   // 💬 DMs (Jan 2, update-102)
+  function dmOn() { return chatOn() && !!BE.dmSubscribe; }
   function chatTime(at) {
     var d = new Date(at), now = new Date();
     var t = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
@@ -6899,7 +6965,7 @@
   }
   function chatLogo(c) { var l = goodLogo(c.logo || ""); return l ? "<img src='" + esc(thumb(l)) + "' alt=''>" : "<b>" + esc(initials(c.name || "?")) + "</b>"; }
   function setChatDot() {
-    var dot = $("#feed-dot"); if (dot && CHAT_UNREAD > 0) dot.hidden = false;
+    var dot = $("#feed-dot"); if (dot && (CHAT_UNREAD > 0 || DM_UNREAD > 0 || DM_REQ > 0)) dot.hidden = false;
   }
   function loadChats(force) {
     if (!chatOn() || !authValid()) return Promise.resolve(null);
@@ -6976,7 +7042,8 @@
     var cr = crewById[crewId] || {};
     var s = chatSheet();
     if (CHAT && CHAT.stop) CHAT.stop();
-    CHAT = { id: crewId, items: [], who: {}, lead: false, more: false, loading: false, readT: null };
+    CHAT = { kind: "crew", id: crewId, items: [], who: {}, lead: false, more: false, loading: false, readT: null };
+    $("#chat-sub").textContent = "Crew chat · members only"; $("#chat-in").placeholder = "Message your crew…"; $("#chat-form").hidden = false;
     $("#chat-name").textContent = info.name || cr.name || "Crew chat";
     $("#chat-logo").innerHTML = chatLogo({ name: info.name || cr.name, logo: info.logo || cr.logo });
     $("#chat-msgs").innerHTML = "<p class='muted small chat-note'>Loading…</p>";
@@ -7086,12 +7153,13 @@
     var s = $("#chat-sheet"); if (!s || s.hidden) return;
     if (CHAT && CHAT.stop) CHAT.stop();
     if (CHAT) { clearTimeout(CHAT.seenT); markRead(true); }
+    var wasDm = CHAT && CHAT.kind === "dm";
     CHAT = null; s.hidden = true; document.body.classList.remove("chat-open");
-    if (!fromPop && /^#chat=/.test(location.hash)) { try { history.back(); } catch (e) {} }
-    setTimeout(function () { loadChats(true); }, 600);
+    if (!fromPop && /^#(chat|dm|dmu)=/.test(location.hash)) { try { history.back(); } catch (e) {} }
+    setTimeout(function () { if (wasDm) loadDms(true); else loadChats(true); }, 600);
   }
   function onLive(ev, row) {
-    if (!CHAT || row.crew_id !== CHAT.id) return;
+    if (!CHAT || (CHAT.kind === "dm" ? row.thread_id !== CHAT.tid : row.crew_id !== CHAT.id)) return;
     var have = CHAT.items.filter(function (m) { return m.id === row.id; })[0];
     if (ev === "UPDATE" && have) { have.deleted = row.deleted; have.body = row.deleted ? "" : row.body; drawChat(false); return; }
     if (ev !== "INSERT" || have) return;
@@ -7102,6 +7170,7 @@
       drawChat(nearBottom()); markRead();
       if (CHAT.seenT) { clearTimeout(CHAT.seenT); CHAT.seenT = setTimeout(loadSeen, 4000); }
     };
+    if (CHAT.kind === "dm" && row.user_id && row.user_id !== CHAT.me) CHAT.otherRead = Math.max(CHAT.otherRead || 0, row.id);   // they wrote, so they've read
     if (CHAT.who[row.user_id]) add(CHAT.who[row.user_id]);
     else BE.chatWho(row.user_id).then(function (w) { if (CHAT) CHAT.who[row.user_id] = w; add(w); });
   }
@@ -7111,14 +7180,22 @@
     var id = CHAT.items[CHAT.items.length - 1].id, crew = CHAT.id;
     if (CHAT.readId >= id) return;
     clearTimeout(CHAT.readT);
-    var go = function () { if (CHAT && CHAT.id === crew) CHAT.readId = id; api({ action: "chat_read", crew_id: crew, id: id }).catch(function () {}); };
+    var dm = CHAT.kind === "dm" ? CHAT.tid : 0;
+    if (dm && CHAT.status === "request" && CHAT.requester !== CHAT.me) return;   // a request isn't marked "Seen" until it's accepted
+    var go = function () { if (CHAT && CHAT.id === crew) CHAT.readId = id; api(dm ? { action: "dm_read", thread: dm, id: id } : { action: "chat_read", crew_id: crew, id: id }).catch(function () {}); };
     if (now) go(); else CHAT.readT = setTimeout(go, 2500);
   }
   function drawChat(toBottom) {
     var box = $("#chat-msgs"); if (!box || !CHAT) return;
     var keep = box.scrollHeight - box.scrollTop;
-    if (!CHAT.items.length) { box.innerHTML = "<div class='chat-empty'><b>💬 This is your crew's chat</b><p class='muted small'>Only members of this crew can see it. Plan meets, share spots, hype each other up.</p></div>"; return; }
+    if (!CHAT.items.length) {
+      box.innerHTML = CHAT.kind === "dm" ? "<div class='chat-empty'><b>💬 Say hi to " + esc((CHAT.other.name || "them").split(" ")[0]) + "</b><p class='muted small'>" +
+          (CHAT.status === "request" ? "You don't follow each other yet, so your message goes to their <b>message requests</b>. You can send up to 3 messages until they accept." : "Only the two of you can see this chat.") + "</p></div>"
+        : "<div class='chat-empty'><b>💬 This is your crew's chat</b><p class='muted small'>Only members of this crew can see it. Plan meets, share spots, hype each other up.</p></div>";
+      return;
+    }
     var h = CHAT.more ? "<p class='muted small chat-note'>Scroll up for older messages</p>" : "<p class='muted small chat-note'>Messages are kept for 60 days.</p>", prev = null;
+    if (CHAT.kind === "dm") CHAT.items.forEach(function (m) { if (!m.name) { var w = m.user_id === CHAT.me ? {} : CHAT.other; m.name = w.name; m.avatar = w.avatar; } });
     CHAT.items.forEach(function (m) {
       var mine = m.user_id && m.user_id === CHAT.me;
       var gap = !prev || prev.user_id !== m.user_id || prev.sys || new Date(m.at) - new Date(prev.at) > 10 * 60000;
@@ -7137,11 +7214,16 @@
       prev = m;
     });
     h += seenHtml();
+    if (CHAT.kind === "dm") h = dmBanner() + h;
     box.innerHTML = h;
     box.scrollTop = toBottom ? box.scrollHeight : box.scrollHeight - keep;
   }
   // Dec 29: 👀 "Seen by" under the latest message (like Messenger). Refreshed on open, when a message arrives, and every 30 s while open.
   function seenHtml() {
+    if (CHAT && CHAT.kind === "dm") {   // DM: "Seen" under my last message once they've read it
+      var lm = CHAT.items.length && CHAT.items[CHAT.items.length - 1];
+      return lm && lm.user_id === CHAT.me && (CHAT.otherRead || 0) >= lm.id ? "<div class='chat-seen mine'><span>Seen</span></div>" : "";
+    }
     if (!CHAT || !CHAT.seen || !CHAT.items.length) return "";
     var last = CHAT.items[CHAT.items.length - 1];
     var who = CHAT.seen.filter(function (s) { return s.read_id >= last.id && s.user_id !== CHAT.me && s.user_id !== last.user_id; });
@@ -7152,7 +7234,7 @@
       who.slice(0, 4).map(function (s) { return mavHtml("seen", s.avatar, s.name); }).join("") + "<span>Seen by " + esc(txt) + "</span></div>";
   }
   function loadSeen() {
-    if (!CHAT) return; var crew = CHAT.id;
+    if (!CHAT || CHAT.kind === "dm") return; var crew = CHAT.id;
     clearTimeout(CHAT.seenT);
     api({ action: "chat_seen", crew_id: crew }).then(function (r) {
       if (!CHAT || CHAT.id !== crew || !r || !r.ok) return;
@@ -7167,7 +7249,7 @@
   function loadOlder() {
     if (!CHAT || !CHAT.items.length) return;
     CHAT.loading = true; var crew = CHAT.id;
-    api({ action: "chat_page", crew_id: crew, before: CHAT.items[0].id }).then(function (r) {
+    api(CHAT.kind === "dm" ? { action: "dm_page", thread: CHAT.tid, before: CHAT.items[0].id } : { action: "chat_page", crew_id: crew, before: CHAT.items[0].id }).then(function (r) {
       if (!CHAT || CHAT.id !== crew) return;
       CHAT.loading = false;
       if (!r || !r.ok) return;
@@ -7178,10 +7260,15 @@
   }
   function sendChat() {
     var inp = $("#chat-in"), body = (inp.value || "").trim(); if (!body || !CHAT || CHAT.sending) return;
-    CHAT.sending = true; $("#chat-send").disabled = true; var crew = CHAT.id;
-    api({ action: "chat_send", crew_id: crew, body: body }).then(function (r) {
+    CHAT.sending = true; $("#chat-send").disabled = true; var crew = CHAT.id, isDm = CHAT.kind === "dm";
+    api(isDm ? { action: "dm_send", user_id: CHAT.other.id, body: body } : { action: "chat_send", crew_id: crew, body: body }).then(function (r) {
       if (CHAT) { CHAT.sending = false; } $("#chat-send").disabled = false;
       if (!r || !r.ok) { toast("Couldn't send", (r && r.error) || ""); return; }
+      if (isDm && CHAT && CHAT.id === crew) {   // first message creates the chat: start live updates now
+        if (!CHAT.tid && r.thread) { CHAT.tid = r.thread; if (!CHAT.requester) CHAT.requester = CHAT.me; CHAT.stop = BE.dmSubscribe(r.thread, onLive); }
+        if (r.status) CHAT.status = r.status; DM_AT = 0;
+        if (CHAT.status === "open") { CHAT.readId = 0; }
+      }
       inp.value = ""; inp.style.height = "auto";
       if (CHAT && CHAT.id === crew && !CHAT.items.some(function (m) { return m.id === r.id; })) {   // show it now; the live update may arrive a moment later
         var me = BE.user() || {};
@@ -7193,7 +7280,7 @@
   function chatAct(what, id) {
     if (what === "del") {
       if (!confirmSoft("Remove this message for everyone?")) return;
-      api({ action: "chat_delete", id: id }).then(function (r) {
+      api({ action: CHAT && CHAT.kind === "dm" ? "dm_delete" : "chat_delete", id: id }).then(function (r) {
         if (!r || !r.ok) { toast("Couldn't remove it", (r && r.error) || ""); return; }
         var m = CHAT && CHAT.items.filter(function (x) { return x.id === id; })[0]; if (m) { m.deleted = true; m.body = ""; drawChat(false); }
       });
@@ -7201,12 +7288,128 @@
     if (what === "report") {
       var why = window.prompt("Report this message to Street Archive? Add a reason (optional):", "");
       if (why === null) return;
-      api({ action: "chat_report", id: id, reason: why }).then(function (r) {
+      api({ action: CHAT && CHAT.kind === "dm" ? "dm_report" : "chat_report", id: id, reason: why }).then(function (r) {
         toast(r && r.ok ? "Reported" : "Couldn't report it", r && r.ok ? "Thanks — Street Archive will take a look." : (r && r.error) || "");
       });
     }
   }
   function confirmSoft(q) { try { return window.confirm(q); } catch (e) { return true; } }
+  // ===== 💬 DMs (Jan 2, update-102): one-to-one chats in the same chat screen. Mutuals / crew mates go straight in; anyone else = a request. =====
+  function loadDms(force) {
+    if (!dmOn() || !authValid()) return Promise.resolve(null);
+    if (!force && DMS && Date.now() - DM_AT < 120000) { renderDmSec(); return Promise.resolve(DMS); }
+    return api({ action: "dm_list" }).then(function (r) {
+      if (!r || !r.ok) return null;
+      DMS = r.items; DM_AT = Date.now();
+      DM_UNREAD = DMS.filter(function (d) { return !d.incoming; }).reduce(function (t, d) { return t + (d.unread || 0); }, 0);
+      DM_REQ = DMS.filter(function (d) { return d.incoming; }).length;
+      renderDmSec(); setChatDot();
+      return DMS;
+    }).catch(function () { return null; });
+  }
+  function dmRow(d) {
+    var last = d.last_body ? (d.last_mine ? "You: " : "") + String(d.last_body).replace(/\s+/g, " ") : "";
+    return "<li><button type='button' class='chat-row" + (d.unread ? " unread" : "") + "' data-dm-open='" + esc(d.id) + "' data-dm-with='" + esc(d.other_id) + "'>" +
+      "<span class='chat-logo dm-av'>" + mavHtml("", d.avatar || "", d.name || "?") + "</span><span class='chat-mid'><b>" + esc(d.name || "Member") + "</b><small>" +
+      esc(d.sent_request && d.status === "request" ? "Request sent · " + last : last) + "</small></span>" +
+      "<span class='chat-end'>" + (d.last_at ? "<small>" + esc(agoText(d.last_at)) + "</small>" : "") + (d.unread ? "<b class='chat-badge'>" + (d.unread > 98 ? "99+" : d.unread) + "</b>" : "") + "</span></button></li>";
+  }
+  function renderDmSec() {
+    var sec = $("#dm-sec"); if (!sec) return;
+    var inbox = (DMS || []).filter(function (d) { return !d.incoming; }), reqs = (DMS || []).filter(function (d) { return d.incoming; });
+    var shut = store.get("dmShut", false), showReq = sec.dataset.req === "1";
+    var sub = DM_UNREAD ? DM_UNREAD + " new message" + (DM_UNREAD === 1 ? "" : "s") : reqs.length ? reqs.length + " message request" + (reqs.length === 1 ? "" : "s") :
+      inbox.length ? inbox.slice(0, 2).map(function (d) { return (d.name || "").split(" ")[0]; }).join(", ") + (inbox.length > 2 ? " +" + (inbox.length - 2) : "") : "Message anyone from their profile";
+    sec.innerHTML = "<div class='chat-sec dm-sec" + (shut ? " shut" : "") + (DM_UNREAD || reqs.length ? " has-new" : "") + "'><button type='button' class='chat-sec-h' data-dm-shut>" +
+      "<span class='chat-sec-t'><b>✉️ Messages</b><small>" + esc(sub) + "</small></span>" +
+      (DM_UNREAD + reqs.length ? "<b class='chat-badge'>" + Math.min(99, DM_UNREAD + reqs.length) + "</b>" : "") + "<i class='chev'>›</i></button>" +
+      "<ul class='chat-list'>" + (reqs.length ? "<li><button type='button' class='chat-row dm-req-row' data-dm-reqs>" +
+        "<span class='chat-mid'><b>📨 Message requests (" + reqs.length + ")</b><small>From people you don't follow back</small></span><i class='chev'>" + (showReq ? "⌄" : "›") + "</i></button></li>" +
+        (showReq ? reqs.map(dmRow).join("") : "") : "") +
+      (inbox.length ? inbox.map(dmRow).join("") : "<li class='muted small dm-none'>No messages yet. Open someone's profile and tap 💬 Message.</li>") + "</ul></div>";
+  }
+  function dmBanner() {
+    if (!CHAT || CHAT.kind !== "dm" || !CHAT.tid) return "";
+    var first = esc((CHAT.other.name || "They").split(" ")[0]);
+    if (CHAT.blocked) return "<div class='dm-banner'>🚫 You can't message each other.</div>";
+    if (CHAT.status === "request" && CHAT.requester !== CHAT.me)
+      return "<div class='dm-banner'><b>📨 " + first + " wants to message you</b><span class='muted small'>You don't follow each other. Reply or accept to move this to your inbox — they won't know you've seen it until you do.</span>" +
+        "<div class='sh-btns'><button type='button' class='btn sm btn-accent' data-dm-answer='1'>Accept</button><button type='button' class='btn sm' data-dm-answer='0'>Delete</button>" +
+        "<button type='button' class='btn sm' data-dm-block>🚫 Block</button></div></div>";
+    if (CHAT.status === "request") return "<div class='dm-banner muted small'>📨 Sent as a message request. " + first + " sees it once they open their requests. You can send up to 3 messages until they accept.</div>";
+    return "";
+  }
+  function openDm(userId, threadId) {
+    if (!dmOn()) return;
+    if (!authValid()) { toast("Sign in to message", "Tap the account button at the top right."); return; }
+    var s = chatSheet();
+    if (CHAT && CHAT.stop) CHAT.stop();
+    var key = threadId ? "dm:" + threadId : "dmu:" + userId, me = (BE.user() || {}).id;
+    CHAT = { kind: "dm", id: key, tid: threadId ? +threadId : 0, other: { id: userId || "" }, items: [], who: {}, lead: false, more: false, loading: false, me: me };
+    $("#chat-name").textContent = "Message"; $("#chat-sub").textContent = "Direct message"; $("#chat-logo").innerHTML = "";
+    $("#chat-msgs").innerHTML = "<p class='muted small chat-note'>Loading…</p>"; $("#chat-form").hidden = true;
+    s.hidden = false; document.body.classList.add("chat-open"); map.closePopup();
+    try { history.pushState({ chat: key }, "", location.pathname + location.search + (threadId ? "#dm=" + threadId : "#dmu=" + encodeURIComponent(userId))); } catch (e) {}
+    var head = function (o) {
+      CHAT.other = { id: o.id, name: o.name || "Member", avatar: o.avatar || "" };
+      $("#chat-name").innerHTML = "<a href='#' data-profile='" + esc(o.id) + "'>" + esc(o.name || "Member") + "</a>";
+      $("#chat-logo").innerHTML = mavHtml("", o.avatar || "", o.name || "?");
+      $("#chat-in").placeholder = "Message " + (o.name || "them").split(" ")[0] + "…";
+    };
+    var page = function (tid) {
+      return api({ action: "dm_page", thread: tid }).then(function (r) {
+        if (!CHAT || CHAT.id !== key) return;
+        if (!r || !r.ok) { $("#chat-msgs").innerHTML = "<p class='muted small chat-note'>" + esc((r && r.error) || "Couldn't open this chat.") + "</p>"; return; }
+        head(r.other || {}); CHAT.tid = r.thread; CHAT.status = r.status; CHAT.requester = r.requester; CHAT.blocked = r.blocked; CHAT.otherRead = r.other_read || 0;
+        CHAT.items = r.items || []; CHAT.more = CHAT.items.length >= 50;
+        $("#chat-sub").textContent = r.status === "request" ? "Message request" : "Direct message";
+        $("#chat-form").hidden = !!r.blocked || r.status === "declined";
+        drawChat(true); markRead();
+        CHAT.stop = BE.dmSubscribe(r.thread, onLive);
+        if (!("ontouchstart" in window) && !$("#chat-form").hidden) $("#chat-in").focus();
+      });
+    };
+    if (threadId) { page(+threadId); return; }
+    api({ action: "dm_open", user_id: userId }).then(function (r) {
+      if (!CHAT || CHAT.id !== key) return;
+      if (!r || !r.ok) { $("#chat-msgs").innerHTML = "<p class='muted small chat-note'>" + esc((r && r.error) || "Couldn't open this chat.") + "</p>"; return; }
+      head(r.other || {});
+      if (r.id) { CHAT.id = key; return page(r.id); }
+      CHAT.status = r.status; $("#chat-sub").textContent = r.status === "request" ? "New message request" : "Direct message";
+      $("#chat-form").hidden = false; drawChat(true);
+      if (!("ontouchstart" in window)) $("#chat-in").focus();
+    });
+  }
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-dm-shut]")) { var s = e.target.closest(".dm-sec"); s.classList.toggle("shut"); store.set("dmShut", s.classList.contains("shut")); return; }
+    if (e.target.closest("[data-dm-reqs]")) { var sec = $("#dm-sec"); sec.dataset.req = sec.dataset.req === "1" ? "" : "1"; renderDmSec(); return; }
+    var o = e.target.closest("[data-dm-open]"); if (o) { e.preventDefault(); openDm(o.dataset.dmWith, o.dataset.dmOpen); return; }
+    var u = e.target.closest("[data-dm-user]"); if (u) { e.preventDefault(); e.stopPropagation(); openDm(u.dataset.dmUser); return; }
+    var an = e.target.closest("[data-dm-answer]");
+    if (an && CHAT && CHAT.kind === "dm") {
+      var ok = an.dataset.dmAnswer === "1"; an.disabled = true;
+      api({ action: "dm_answer", thread: CHAT.tid, accept: ok }).then(function () {
+        DM_AT = 0;
+        if (ok) { CHAT.status = "open"; $("#chat-sub").textContent = "Direct message"; drawChat(false); markRead(true); toast("Accepted", "This chat is in your inbox now."); }
+        else { toast("Request deleted", ""); closeChat(); }
+      }).catch(function () { an.disabled = false; });
+      return;
+    }
+    if (e.target.closest("[data-dm-block]") && CHAT && CHAT.kind === "dm") {
+      if (!confirmSoft("Block " + (CHAT.other.name || "this person") + "? They won't be able to message you or see your Potpot, and you won't see theirs.")) return;
+      var who = CHAT.other.id;
+      api({ action: "block", user_id: who }).then(function () { DM_AT = 0; toast("Blocked", ""); closeChat(); }).catch(function () {});
+    }
+  });
+  // DM badge: a small check a few seconds after load, then every 2 minutes while the app is open
+  setTimeout(function () { if (dmOn() && authValid()) loadDms(); }, 4500);
+  setInterval(function () { if (dmOn() && authValid() && !document.hidden) loadDms(true); }, 120000);
+  // open from a phone notification: #dm=<chat id>, or #dmu=<person> from a share
+  setTimeout(function () {
+    var m = /^#dm=(\d+)$/.exec(location.hash), u = /^#dmu=(.+)$/.exec(location.hash); if ((!m && !u) || !dmOn()) return;
+    var tries = 0;
+    (function go() { if (authValid()) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} if (m) openDm("", m[1]); else openDm(decodeURIComponent(u[1])); return; } if (++tries < 20) setTimeout(go, 500); })();
+  }, 1200);
   // check for unread crew messages a few seconds after the map loads (one small read, then every 2 minutes at most)
   setTimeout(function () { if (chatOn() && authValid()) loadChats(); }, 4000);
   // Dec 28: open the Feed from an update notification: #feed

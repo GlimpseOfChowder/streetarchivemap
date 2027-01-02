@@ -1888,3 +1888,30 @@ body.v3-open #convoy-bar { display: none; }
 .feed-h .horn-ic { vertical-align: -2px; }
 .on-feed .feed-txt small.feed-foot { flex-wrap: wrap; gap: 2px 8px; }
 .on-feed .feed-foot a { white-space: nowrap; }
+
+/* Jan 2: Potpot audiences + DMs */
+.out-sheet .os-card { max-height: 86dvh; overflow-y: auto; }
+.out-sheet .os-aud { display: grid; gap: 6px; margin: 4px 0 8px; }
+.out-sheet .os-aud-o { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.out-sheet .os-aud-o:has(input:checked) { border-color: #3ddc84; background: rgba(61,220,132,.08); }
+.out-sheet .os-aud-o input { margin: 3px 0 0; flex: none; }
+.out-sheet .os-aud-o span { display: flex; flex-direction: column; min-width: 0; }
+.out-sheet .os-aud-o b { font-size: 14px; }
+.out-sheet .os-aud-o small { color: var(--muted); font-size: 12px; }
+.out-sheet .os-pick { margin: -2px 0 8px; }
+.out-sheet .os-warn.hot { color: #ff6b6b; font-weight: 700; }
+.op-card { max-width: 420px; }
+.op-card .op-q { width: 100%; margin: 6px 0 8px; }
+.op-list { max-height: 50vh; overflow-y: auto; display: grid; gap: 2px; margin-bottom: 10px; }
+.op-row { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 8px; cursor: pointer; }
+.op-row:hover { background: rgba(255,255,255,.04); }
+.op-row[hidden] { display: none; }
+.op-row input { margin: 0; flex: none; }
+.dm-sec { border-color: rgba(61,220,132,.45); background: linear-gradient(180deg, rgba(61,220,132,.10), rgba(61,220,132,.03)); }
+.dm-av .mav { width: 100%; height: 100%; }
+.dm-av .mav img, .chat-top .chat-logo .mav img { width: 100%; height: 100%; object-fit: cover; }
+.dm-req-row .chev { margin-left: auto; font-style: normal; color: var(--muted); }
+.dm-none { padding: 8px 2px; list-style: none; }
+.dm-banner { display: flex; flex-direction: column; gap: 6px; margin: 8px auto 12px; padding: 10px 12px; max-width: 420px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.03); text-align: center; }
+.chat-title b a { color: inherit; text-decoration: none; }
+.follow-row .fmsg { white-space: nowrap; }
