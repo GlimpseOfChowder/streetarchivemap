@@ -683,7 +683,20 @@
   function convoyList(d) { return rpcJ("convoy_list", { p_meet: d.meet_id }); }
   function convoyStop(d) { return rpcJ("convoy_stop", { p_meet: d.meet_id }); }
   // 📍 Out now (Jan 1, update-99)
-  function outSet(d) { return rpcJ("out_now_set", { p_lat: +d.lat, p_lng: +d.lng, p_exact: !!d.exact, p_msg: String(d.msg || "").slice(0, 60), p_feed: !!d.feed }); }
+  function outSet(d) {   // Jan 2 (update-102): who sees you + your picked list
+    var a = { p_lat: +d.lat, p_lng: +d.lng, p_exact: !!d.exact, p_msg: String(d.msg || "").slice(0, 60), p_feed: !!d.feed,
+              p_audience: ["friends", "public", "private"].indexOf(d.audience) > -1 ? d.audience : "friends" };
+    if (Array.isArray(d.viewers)) a.p_viewers = d.viewers.slice(0, 100);
+    return rpcJ("out_now_set", a);
+  }
+  // 💬 DMs (Jan 2, update-102)
+  function dmList() { return rpcJ("my_dms").then(function (x) { return { ok: true, items: x || [] }; }); }
+  function dmSubscribe(thread, fn) {
+    var ch = sb.channel("dm-" + thread + "-" + Date.now())
+      .on("postgres_changes", { event: "*", schema: "public", table: "dm_messages", filter: "thread_id=eq." + thread }, function (p) { try { fn(p.eventType, p.new || {}); } catch (e) {} })
+      .subscribe();
+    return function () { try { sb.removeChannel(ch); } catch (e) {} };
+  }
   function outPing(d) { return rpcJ("out_now_ping", { p_lat: +d.lat, p_lng: +d.lng }); }
   function chatSeen(d) { return rpcJ("crew_chat_seen", { p_crew: d.crew_id }); }   // Dec 29 (update-95)
   function chatDelete(d) { return rpcJ("crew_chat_delete", { p_id: d.id }); }
@@ -1233,7 +1246,7 @@
   // Actions that only read. Anything else may change what the map shows, so the saved map copy (script.js, 2 min) is marked stale.
   var READS = {}; ("admin_counts admin_list admin_stats alerts_get crew_panel crew_rankings digest_pings_get feed feed_newest feedback_list follow_list " +
     "follow_pings_get follow_state get goal_get join_requests media_requests mine my_basics my_crews my_follows my_rsvps plook_mine plus_admin plus_orders " +
-    "profile respect_counts rotw suggestions people_search chat_list chat_page chat_send chat_read chat_seen route_path convoy_ping convoy_list convoy_stop out_set out_ping out_stop out_list out_report chat_delete chat_report my_album_meets updates_list whoami track_visit look_suggestions").split(" ").forEach(function (k) { READS[k] = 1; });
+    "profile respect_counts rotw suggestions people_search chat_list chat_page chat_send chat_read chat_seen route_path convoy_ping convoy_list convoy_stop out_set out_ping out_stop out_list out_report out_people dm_list dm_open dm_page dm_send dm_read dm_answer dm_delete dm_report chat_delete chat_report my_album_meets updates_list whoami track_visit look_suggestions").split(" ").forEach(function (k) { READS[k] = 1; });
   function call(d) {
     if (d && !READS[d.action]) { MYD = null; ADC = null; try { localStorage.setItem("sa:dirty", "1"); } catch (e) {} }
     return ready.then(function () {
@@ -1274,6 +1287,15 @@
       if (d.action === "out_ping") return outPing(d);
       if (d.action === "out_stop") return rpcJ("out_now_stop");
       if (d.action === "out_list") return rpcJ("out_now_list");
+      if (d.action === "out_people") return rpcJ("out_now_people").then(function (x) { return { ok: true, items: x || [] }; });
+      if (d.action === "dm_list") return dmList();
+      if (d.action === "dm_open") return rpcJ("dm_open", { p_user: d.user_id });
+      if (d.action === "dm_page") return rpcJ("dm_page", { p_thread: +d.thread, p_before: d.before || null });
+      if (d.action === "dm_send") return rpcJ("dm_send", { p_user: d.user_id, p_body: d.body });
+      if (d.action === "dm_read") return rpcJ("dm_read", { p_thread: +d.thread, p_id: d.id || 0 }).then(function () { return { ok: true }; });
+      if (d.action === "dm_answer") return rpcJ("dm_answer", { p_thread: +d.thread, p_accept: !!d.accept });
+      if (d.action === "dm_delete") return rpcJ("dm_delete", { p_id: d.id });
+      if (d.action === "dm_report") return rpcJ("dm_report", { p_id: d.id, p_reason: d.reason || "" });
       if (d.action === "out_report") return rpcJ("out_now_report", { p_user: d.user_id, p_reason: d.reason || "" });
       if (d.action === "convoy_ping") return convoyPing(d);
       if (d.action === "convoy_list") return convoyList(d);
@@ -1407,6 +1429,7 @@
     goalGet: function () { return ready.then(goalGet).catch(function (e) { return { ok: false, error: friendly(e) }; }); },   // public: one tiny read for the goal bar
     call: call,
     chatSubscribe: chatSubscribe,
+    dmSubscribe: dmSubscribe,
     chatWho: chatWho,
     user: user,
     isSignedIn: function () { return !!(session && session.user); },
