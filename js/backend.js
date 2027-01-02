@@ -1246,7 +1246,7 @@
   // Actions that only read. Anything else may change what the map shows, so the saved map copy (script.js, 2 min) is marked stale.
   var READS = {}; ("admin_counts admin_list admin_stats alerts_get crew_panel crew_rankings digest_pings_get feed feed_newest feedback_list follow_list " +
     "follow_pings_get follow_state get goal_get join_requests media_requests mine my_basics my_crews my_follows my_rsvps plook_mine plus_admin plus_orders " +
-    "profile respect_counts rotw suggestions people_search chat_list chat_page chat_send chat_read chat_seen route_path convoy_ping convoy_list convoy_stop out_set out_ping out_stop out_list out_report out_people dm_list dm_open dm_page dm_send dm_read dm_answer dm_delete dm_report chat_delete chat_report my_album_meets updates_list whoami track_visit look_suggestions").split(" ").forEach(function (k) { READS[k] = 1; });
+    "profile respect_counts rotw suggestions people_search chat_list chat_page chat_send chat_read chat_seen route_path convoy_ping convoy_list convoy_stop out_set out_ping out_stop out_list out_report out_people dm_list dm_open dm_page dm_send dm_read dm_answer dm_delete dm_report dm_clear chat_delete chat_report my_album_meets updates_list whoami track_visit look_suggestions").split(" ").forEach(function (k) { READS[k] = 1; });
   function call(d) {
     if (d && !READS[d.action]) { MYD = null; ADC = null; try { localStorage.setItem("sa:dirty", "1"); } catch (e) {} }
     return ready.then(function () {
@@ -1295,6 +1295,7 @@
       if (d.action === "dm_read") return rpcJ("dm_read", { p_thread: +d.thread, p_id: d.id || 0 }).then(function () { return { ok: true }; });
       if (d.action === "dm_answer") return rpcJ("dm_answer", { p_thread: +d.thread, p_accept: !!d.accept });
       if (d.action === "dm_delete") return rpcJ("dm_delete", { p_id: d.id });
+      if (d.action === "dm_clear") return rpcJ("dm_clear", { p_thread: +d.thread });
       if (d.action === "dm_report") return rpcJ("dm_report", { p_id: d.id, p_reason: d.reason || "" });
       if (d.action === "out_report") return rpcJ("out_now_report", { p_user: d.user_id, p_reason: d.reason || "" });
       if (d.action === "convoy_ping") return convoyPing(d);
