@@ -1924,3 +1924,4 @@ body.v3-open #convoy-bar { display: none; }
 .chat-top .chat-del:hover { color: #ff6b6b; border-color: rgba(255,107,107,.5); }
 .on-st { font-style: normal; margin-right: 3px; }   /* 🚗 / 🅿️ in front of the name under a Potpot dot */
 .on-st-t { color: var(--text); font-weight: 700; }
+.legend, .legend:empty { background: none !important; padding: 0 !important; backdrop-filter: none !important; box-shadow: none !important; }   /* Jan 2: key removed, box is just the anchor for the phone support card */

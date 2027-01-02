@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   // Dec 27: this file's version. If a saved (older) page loaded a newer script.js, reload once so page + script match.
-  var BUILD = "20270102e";
+  var BUILD = "20270102g";
   (function () {
     var tag = document.querySelector("script[src*='script.js?v=']"), v = tag && (tag.getAttribute("src").match(/[?&]v=(\w+)/) || [])[1];
     try {
@@ -4370,7 +4370,7 @@
       "<div class='os-ex'><label><input type='radio' name='out-ex' value='1'" + (ex ? " checked" : "") + "> 📍 Exact spot</label>" +
       "<label><input type='radio' name='out-ex' value='0'" + (ex ? "" : " checked") + "> 〰️ Rough area (~500 m)</label></div>" +
       "<p class='os-warn small' id='out-warn'></p>" +
-      "<label class='os-feed small'><input type='checkbox' id='out-feed'" + (feed ? " checked" : "") + "> 📰 Also post it in the Feed <span class='muted'>(same people only)</span></label>" +
+      "<label class='os-feed small'><input type='checkbox' id='out-feed'" + (feed ? " checked" : "") + "> 📰 Also post it in the Feed</label>" +
       "<div class='crew-actions'><button type='button' class='btn sm btn-accent' data-out-go>" + (on ? "Update" : HORN + " Potpot!") + "</button>" +
       (on ? "<button type='button' class='btn sm' data-out-stop>⏹ Stop sharing</button>" : "") + "</div></div>";
     s.hidden = false; outWarn();
